@@ -141,6 +141,9 @@ RESEND_FROM_EMAIL = "DONOTREPLY@the147.co.uk"
 [userenv.development]
 FEATURE_APPEARANCE_THEMES = "true"
 
+[userenv.production]
+EXPO_PUBLIC_DOMAIN = "the147bradford.replit.app"
+
 [nix]
 channel = "stable-25_05"
 packages = ["glib", "nss", "nspr", "atk", "cups", "libdrm", "pango", "cairo", "libxkbcommon", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "xorg.libX11", "mesa", "libglvnd"]
