@@ -32,6 +32,7 @@ interface CustomerAuthContextValue {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (name: string, email: string, phone: string, password: string, dateOfBirth?: string | null) => Promise<{ success: boolean; pending?: boolean; error?: string }>;
   logout: () => Promise<void>;
+  clearLocalSession: () => Promise<void>;
   updateProfile: (data: { name?: string; phone?: string; dateOfBirth?: string | null }) => Promise<{ success: boolean; error?: string }>;
   deleteAccount: () => Promise<{ success: boolean; error?: string }>;
   refreshProfile: () => Promise<void>;
@@ -245,8 +246,11 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const logout = useCallback(async () => {
-    if (token) {
+  const logout = useCallback(async (options?: { localOnly?: boolean }) => {
+    setLastLoginCredentials(null);
+    setToken(null);
+    setCustomer(null);
+    if (token && !options?.localOnly) {
       try {
         const baseUrl = getApiUrl();
         const url = new URL("/api/customers/logout", baseUrl);
@@ -258,7 +262,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       }
     }
     await AsyncStorage.removeItem(TOKEN_KEY);
-    AsyncStorage.removeItem(PROFILE_CACHE_KEY).catch(() => {});
+    await AsyncStorage.removeItem(PROFILE_CACHE_KEY);
     setLastLoginCredentials(null);
     setToken(null);
     setCustomer(null);
@@ -425,7 +429,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       customer,
       login,
       register,
-      logout,
+      logout: () => logout(),
+      clearLocalSession: () => logout({ localOnly: true }),
       updateProfile,
       deleteAccount,
       refreshProfile,

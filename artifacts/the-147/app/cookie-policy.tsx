@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -6,7 +6,20 @@ import {
   ScrollView,
   Pressable,
   Platform,
+  Alert,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import { reloadAppAsync } from "expo";
+import { Image } from "expo-image";
+import { useStaffAuth } from "@/contexts/StaffAuthContext";
+import { useCart } from "@/contexts/CartContext";
+import { useKiosk } from "@/contexts/KioskContext";
+import { useNotifications } from "@/contexts/NotificationContext";
+import { queryClient } from "@/lib/query-client";
+import { clearNativeAnalyticsIdentifier } from "@/lib/analytics";
+import { clearLocalAppData, LOCAL_RESET_MESSAGE } from "@/lib/local-data-reset";
+import { clearLocalFiles } from "@/lib/local-files";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
@@ -51,7 +64,77 @@ export default function CookiePolicyScreen() {
   const { tabletPad } = useResponsive();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const { revokeConsent } = useConsent();
-  const { logout } = useCustomerAuth();
+  const { logout, clearLocalSession } = useCustomerAuth();
+  const { clearLocalSession: clearLocalStaffSession } = useStaffAuth();
+  const { clearCart } = useCart();
+  const { isKioskMode } = useKiosk();
+  const { unregisterForPushNotifications } = useNotifications();
+  const [clearing, setClearing] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const resetLock = useRef(false);
+
+  async function clearEverything() {
+    if (resetLock.current) return;
+    if (isKioskMode) {
+      setResetError("Ask staff to exit kiosk mode before clearing this device.");
+      return;
+    }
+    resetLock.current = true;
+    setClearing(true);
+    setResetError("");
+    try {
+      // Remove the device binding before deleting its proof. Otherwise this
+      // device could keep receiving private pushes and could not re-register.
+      if (Platform.OS !== "web" && !await unregisterForPushNotifications()) {
+        throw new Error("Connect to the internet so we can disconnect this device’s notifications before clearing its data.");
+      }
+      await clearLocalAppData({
+        signOut: async () => {
+          // Local reset works offline; it does not mutate server or Square records.
+          const results = await Promise.allSettled([
+            clearLocalSession(), clearLocalStaffSession(),
+          ]);
+          if (results.some(result => result.status === "rejected")) throw new Error("Sign out failed");
+        },
+        clearMemory: async () => {
+          clearCart();
+          await queryClient.cancelQueries();
+          queryClient.clear();
+        },
+        clearAnalytics: clearNativeAnalyticsIdentifier,
+        clearFiles: clearLocalFiles,
+        removeStorage: keys => AsyncStorage.multiRemove(keys),
+        removeSecure: async key => {
+          if (Platform.OS !== "web") await SecureStore.deleteItemAsync(key);
+        },
+        clearImages: async () => {
+          if (Platform.OS !== "web") {
+            const results = await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]);
+            if (results.some(result => !result)) throw new Error("Image cache could not be cleared");
+          }
+        },
+      });
+      // Reload all providers/screens: no stale profile, loyalty session or preferences in memory.
+      if (Platform.OS === "web") window.location.replace(new URL("./", window.location.href).href);
+      else await reloadAppAsync();
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : "Unable to clear local data. Please try again.");
+      resetLock.current = false;
+      setClearing(false);
+    }
+  }
+
+  function confirmFullReset() {
+    if (resetLock.current) return;
+    if (Platform.OS === "web") {
+      if (window.confirm(LOCAL_RESET_MESSAGE)) void clearEverything();
+    } else {
+      Alert.alert("Clear all local app data?", LOCAL_RESET_MESSAGE, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Clear & Sign Out", style: "destructive", onPress: () => void clearEverything() },
+      ]);
+    }
+  }
 
   async function doClear() {
     await Promise.all([revokeConsent(), logout()]);
@@ -168,6 +251,7 @@ export default function CookiePolicyScreen() {
           </Text>
           <Pressable
             onPress={handleClearLocalData}
+            disabled={clearing}
             style={({ pressed }) => [styles.clearButton, { opacity: pressed ? 0.8 : 1 }]}
           >
             <Ionicons name="trash-outline" size={16} color={Colors.brand.red} />
@@ -177,6 +261,27 @@ export default function CookiePolicyScreen() {
             Resetting preferences here signs you out automatically. To sign out without clearing
             consent preferences, use the Sign Out option in My Account.
           </Text>
+        </Section>
+        <Section title="Clear All Local App Data">
+          <Text style={styles.bodyText}>
+            Remove this device’s saved sign-ins, basket, preferences, app caches, local staff-document copies and
+            native analytics identifier. This is not account deletion: memberships,
+            payments, bookings, orders and Square records remain unchanged.
+          </Text>
+          <Text style={styles.bodyText}>
+            The app restarts afterwards. This does not disable analytics; a new identifier
+            may be created when you use the app again. Device permissions and third-party
+            browser cookies are not cleared. Your browser manages its own image cache.
+            This device’s push registration is disconnected before clearing; an internet
+            connection is needed if notifications are registered.
+          </Text>
+          <Pressable testID="clear-all-local-data" accessibilityRole="button"
+            disabled={clearing} onPress={confirmFullReset}
+            style={[styles.clearButton, { opacity: clearing ? 0.5 : 1 }]}>
+            <Ionicons name="trash-outline" size={16} color={Colors.brand.red} />
+            <Text style={styles.clearButtonText}>{clearing ? "Clearing…" : "Clear All Local App Data"}</Text>
+          </Pressable>
+          {!!resetError && <Text accessibilityRole="alert" style={styles.bodyText}>{resetError}</Text>}
         </Section>
       </ScrollView>
     </View>

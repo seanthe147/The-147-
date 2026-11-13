@@ -25,6 +25,7 @@ interface StaffAuthContextValue {
   register: (masterPin: string, username: string, password: string, displayName?: string, role?: StaffRole) => Promise<{ success: boolean; error?: string }>;
   setPassword: (newPassword: string, currentPassword?: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
+  clearLocalSession: () => Promise<void>;
 }
 
 const StaffAuthContext = createContext<StaffAuthContextValue | null>(null);
@@ -215,8 +216,14 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token]);
 
-  const logout = useCallback(async () => {
-    if (token) {
+  const logout = useCallback(async (options?: { localOnly?: boolean }) => {
+    setStaffToken(null);
+    setToken(null);
+    setUsername(null);
+    setDisplayName(null);
+    setRole("staff");
+    setMustChangePassword(false);
+    if (token && !options?.localOnly) {
       try {
         const baseUrl = getApiUrl();
         const url = new URL("/api/staff/logout", baseUrl);
@@ -255,7 +262,8 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       setPassword,
-      logout,
+      logout: () => logout(),
+      clearLocalSession: () => logout({ localOnly: true }),
     }),
     [token, isLoading, username, displayName, role, mustChangePassword, login, register, setPassword, logout]
   );

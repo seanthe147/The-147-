@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
+import { createAnalyticsIdentity } from "./analytics-identity";
 
 import {
   deliverNativeAnalyticsEvent,
   type AnalyticsData,
 } from "./analytics-core";
 
-const ANONYMOUS_ID_STORAGE_KEY = "the147.analytics.anonymous_id";
 
 declare global {
   interface Window {
@@ -16,7 +16,6 @@ declare global {
   }
 }
 
-let anonymousIdPromise: Promise<string> | null = null;
 
 function createAnonymousId(): string {
   // Keep this dependency-free and compatible with Expo Go. This identifier is
@@ -26,21 +25,8 @@ function createAnonymousId(): string {
     .slice(2, 12)}`;
 }
 
-async function getAnonymousId(): Promise<string> {
-  if (!anonymousIdPromise) {
-    anonymousIdPromise = AsyncStorage.getItem(ANONYMOUS_ID_STORAGE_KEY)
-      .then(async (storedId) => {
-        if (storedId) return storedId;
-
-        const newId = createAnonymousId();
-        await AsyncStorage.setItem(ANONYMOUS_ID_STORAGE_KEY, newId);
-        return newId;
-      })
-      .catch(() => createAnonymousId());
-  }
-
-  return anonymousIdPromise;
-}
+const identity = createAnalyticsIdentity(AsyncStorage, createAnonymousId);
+export const clearNativeAnalyticsIdentifier = () => identity.clear();
 
 async function sendNativeAnalyticsEvent(
   name: string,
@@ -49,7 +35,8 @@ async function sendNativeAnalyticsEvent(
   const apiKey = process.env.EXPO_PUBLIC_POSTHOG_PROJECT_KEY?.trim();
   if (!apiKey) return;
 
-  const distinctId = await getAnonymousId();
+  const distinctId = await identity.get();
+  if (!distinctId) return;
   await deliverNativeAnalyticsEvent(name, data, {
     apiKey,
     distinctId,

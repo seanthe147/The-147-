@@ -9,7 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResponsive } from "@/hooks/useResponsive";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
+import { trackPickedFile, saveLocalHrDocument } from "@/lib/local-files";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { getApiUrl, getStaffToken } from "@/lib/query-client";
 import Colors from "@/constants/colors";
@@ -116,6 +117,7 @@ export default function AdminStaffDocsScreen() {
       });
       if (result.canceled) return;
       const asset = result.assets[0];
+      await trackPickedFile(asset.uri);
       if (asset.size && asset.size > 10 * 1024 * 1024) {
         Alert.alert("File Too Large", "Please choose a file smaller than 10 MB.");
         return;
@@ -203,9 +205,7 @@ export default function AdminStaffDocsScreen() {
         a.download = full.fileName;
         a.click();
       } else {
-        const cacheDir = (FileSystem as any).cacheDirectory || (FileSystem as any).documentDirectory || '';
-        const path = cacheDir + full.fileName;
-        await FileSystem.writeAsStringAsync(path, full.fileData, { encoding: 'base64' as any });
+        const path = await saveLocalHrDocument(full.fileName, full.fileData);
         Alert.alert("Saved", `Saved to ${path}`);
       }
     } catch (e: any) {
