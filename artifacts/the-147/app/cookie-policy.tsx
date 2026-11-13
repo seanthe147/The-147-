@@ -60,14 +60,14 @@ export default function CookiePolicyScreen() {
   function handleClearLocalData() {
     if (Platform.OS === "web") {
       const confirmed = window.confirm(
-        "This will sign you out and clear all consent preferences and local app data. You will be asked to consent again next time you open the app. Continue?"
+        "This will sign you out and reset your saved privacy preferences. It does not delete your account, all cached data or the analytics identifier. Continue?"
       );
       if (confirmed) doClear();
     } else {
       const { Alert } = require("react-native");
       Alert.alert(
         "Clear Local Data",
-        "This will sign you out and clear all consent preferences and local app data. You will be asked to consent again on next launch.",
+        "This will sign you out and reset your saved privacy preferences. It does not delete your account, all cached data or the analytics identifier.",
         [
           { text: "Cancel", style: "cancel" as const },
           { text: "Clear Data", style: "destructive" as const, onPress: doClear },
@@ -95,30 +95,39 @@ export default function CookiePolicyScreen() {
       >
         <View style={styles.topBadge}>
           <Ionicons name="phone-portrait-outline" size={18} color={colors.tint} />
-          <Text style={styles.topBadgeText}>Device Storage Only — No Tracking Cookies</Text>
+          <Text style={styles.topBadgeText}>App Storage & Analytics</Text>
         </View>
 
         <Text style={styles.lastUpdated}>Last Updated: {POLICY_DATES.cookiePolicy}</Text>
 
-        <Section title="No Web Cookies">
+        <Section title="Cookies and Analytics">
           <Text style={styles.bodyText}>
-            This is a native mobile app. We do not use web browser cookies or any
-            third-party tracking cookies. There are no advertising trackers, no
-            cross-site tracking, and no analytics cookies.
+            The native app uses device storage rather than browser cookies.
+            When configured, it sends usage events with a randomly generated
+            identifier to EU-hosted PostHog. Web builds use Replit-hosted Umami.
+            Not using cookies does not mean no usage data is collected. See
+            the Privacy Policy for details of data use and sharing.
           </Text>
         </Section>
 
         <Section title="What We Store on Your Device">
           <Text style={styles.bodyText}>
             The app stores a small amount of data locally on your device using
-            AsyncStorage (React Native's local storage). This data stays on your
-            device and is never sold or shared with third parties.
+            AsyncStorage (React Native's local storage). Some stored values,
+            such as your session token and analytics identifier, are sent to
+            our servers or service providers when needed to operate the app.
+            We do not sell your personal data.
           </Text>
 
           <StorageItem
             icon="shield-checkmark-outline"
             label="Consent Preferences"
-            description="Your privacy consent choices (analytics: yes/no, marketing: yes/no) and the date you gave consent. Stored so you are not asked every time you open the app."
+            description="Your saved privacy choices and the date you acknowledged the notice. The saved analytics preference does not currently control usage reporting."
+          />
+          <StorageItem
+            icon="bar-chart-outline"
+            label="Analytics Identifier"
+            description="When native analytics is configured, a randomly generated identifier is stored locally and sent with usage events to PostHog. It is not your account ID."
           />
           <StorageItem
             icon="key-outline"
@@ -134,36 +143,38 @@ export default function CookiePolicyScreen() {
 
         <Section title="What We Do Not Store">
           <Text style={styles.bodyText}>
-            We do not store payment card details, passwords (your password is never
-            stored on-device), or any sensitive personal data in local storage.
-            Booking and account data is held on our secure servers only.
+            We do not store full payment card details or your password in
+            local app storage. Booking and account records are held on our
+            servers. Customer details, including your date of birth, are also
+            shared with Square for linked customer records, payments,
+            memberships and loyalty, as described in the Privacy Policy.
           </Text>
         </Section>
 
         <Section title="Third-Party Content">
           <Text style={styles.bodyText}>
-            Some screens embed third-party services (OrderTab for food ordering,
-            TicketSource for event tickets). These load inside an in-app browser
+            Some screens open third-party services (Square for payments,
+            TicketSource for event tickets). These may load inside an in-app browser
             and may use their own cookies subject to their own privacy policies.
           </Text>
         </Section>
 
-        <Section title="Clear Your Local Data">
+        <Section title="Reset Your Privacy Preferences">
           <Text style={styles.bodyText}>
-            You can clear all locally stored data at any time. This will sign you out,
-            reset your privacy consent preferences, and clear any cached data on this
-            device. The app will ask for consent again on next launch. Your account
-            and booking data on our servers is unaffected.
+            This action signs you out and resets your saved privacy preferences.
+            It does not clear all cached data or the analytics identifier, and
+            does not turn off usage reporting. Your account and booking data
+            on our servers, and records held by Square, are unaffected.
           </Text>
           <Pressable
             onPress={handleClearLocalData}
             style={({ pressed }) => [styles.clearButton, { opacity: pressed ? 0.8 : 1 }]}
           >
             <Ionicons name="trash-outline" size={16} color={Colors.brand.red} />
-            <Text style={styles.clearButtonText}>Clear Local App Data</Text>
+            <Text style={styles.clearButtonText}>Sign Out & Reset Preferences</Text>
           </Pressable>
           <Text style={styles.clearNote}>
-            Clearing local data signs you out automatically. To sign out without clearing
+            Resetting preferences here signs you out automatically. To sign out without clearing
             consent preferences, use the Sign Out option in My Account.
           </Text>
         </Section>

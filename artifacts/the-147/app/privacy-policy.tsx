@@ -74,7 +74,7 @@ export default function PrivacyPolicyScreen() {
       >
         <View style={styles.topBadge}>
           <Ionicons name="shield-checkmark" size={18} color={colors.tint} />
-          <Text style={styles.topBadgeText}>UK GDPR Compliant</Text>
+          <Text style={styles.topBadgeText}>Your Personal Data</Text>
         </View>
 
         <Text style={styles.lastUpdated}>Last Updated: {POLICY_DATES.privacyPolicy}</Text>
@@ -122,11 +122,14 @@ export default function PrivacyPolicyScreen() {
             </Text>
             <Text style={styles.bulletItem}>
               Customer accounts: If you create an account, we store your name,
-              email address, phone number (optional), and a securely hashed
-              password. Your password is never stored in plain text. Account
-              data is retained until you delete your account. You can delete
-              your account and all associated data at any time from the
-              My Account screen.
+              email address, phone number (optional), required date of birth,
+              and a securely hashed password. Your password is never stored in
+              plain text. Date of birth is used for your customer record and
+              birthday rewards and communications, and is synced to your linked
+              Square customer record. Providing a birthday does not verify
+              your age; separate ID checks still apply to alcohol purchases.
+              You can delete your account from the My Account screen; see
+              Data Retention below for records held by service providers.
             </Text>
             <Text style={styles.bulletItem}>
               Food and drink ordering: When you place an order in the app we
@@ -141,6 +144,22 @@ export default function PrivacyPolicyScreen() {
               points balance, redemption history, and visit activity. This data
               is linked to your Square loyalty account. You can request deletion
               of your loyalty data at any time by contacting us.
+            </Text>
+            <Text style={styles.bulletItem}>
+              Memberships: We store your plan, subscription status, billing
+              history and membership agreement records. Square processes
+              membership payments and holds the linked customer and subscription
+              records. We retain payment references and limited card information,
+              such as card brand and last four digits, not full card details.
+            </Text>
+            <Text style={styles.bulletItem}>
+              Usage analytics: When configured, native apps send interaction
+              events (such as booking and checkout outcomes), device platform
+              and a randomly generated identifier to EU-hosted PostHog. Web
+              builds use Replit-hosted Umami. These events help us understand
+              app use; we do not include your name, email or birthday in them.
+              The saved analytics preference shown below does not currently
+              control this usage reporting.
             </Text>
             <Text style={styles.bulletItem}>
               Event tickets: Ticket purchases are handled by TicketSource
@@ -172,15 +191,15 @@ export default function PrivacyPolicyScreen() {
               6(1)(a)). You may withdraw consent at any time.
             </Text>
             <Text style={styles.bulletItem}>
-              Consent: For push notifications, optional analytics, or marketing
+              Consent: For push notifications or marketing
               communications, we rely on your explicit consent which you can
               withdraw at any time (Article 6(1)(a)).
             </Text>
             <Text style={styles.bulletItem}>
-              Consent: Enrolment in the loyalty programme is entirely voluntary.
-              By providing your phone number to join, you consent to us storing
-              your points balance and activity. You may request deletion at
-              any time (Article 6(1)(a)).
+              Loyalty: After email verification, we link your customer record
+              to Square and, if you provided a phone number, enrol it in
+              loyalty. We use your points balance, activity and birthday to
+              administer rewards. You may contact us to request deletion.
             </Text>
             <Text style={styles.bulletItem}>
               Legitimate interests: Operating the app and providing you with
@@ -191,22 +210,28 @@ export default function PrivacyPolicyScreen() {
 
         <Section title="4. Third-Party Services">
           <Text style={styles.bodyText}>
-            This app integrates with the following third-party services. Where
-            those services process your personal data, their respective privacy
-            policies apply:
+            We share data with service providers to operate the app and the
+            services you use. This includes the providers below, whose privacy
+            policies explain their own processing:
           </Text>
           <View style={styles.bulletList}>
             <Text style={styles.bulletItem}>
-              Square (squareup.com) — payment processing, loyalty programme
-              management, and point-of-sale integration. Square processes
-              payment card data on our behalf and operates its own loyalty
-              platform. Square's Privacy Policy applies to all payment and
-              loyalty transactions.
+              Square (squareup.com) — customer records, payment processing,
+              membership billing, loyalty and point-of-sale integration.
+              We send your name, email, phone number where provided, and date
+              of birth when creating or linking your Square customer record,
+              and sync birthday changes to that record. Square also processes
+              payment, subscription and loyalty information to provide these
+              services. This sharing is not a sale of your personal data.
             </Text>
             <Text style={styles.bulletItem}>
               Expo (expo.dev) — push notification delivery infrastructure.
               Your device push token is shared with Expo solely to deliver
               notifications you have consented to receive.
+            </Text>
+            <Text style={styles.bulletItem}>
+              PostHog (posthog.com) and Replit-hosted Umami — usage analytics
+              for native and web apps respectively, as described above.
             </Text>
             <Text style={styles.bulletItem}>
               TicketSource (ticketsource.com) — event ticket purchases.
@@ -281,11 +306,12 @@ export default function PrivacyPolicyScreen() {
             contacting us.
           </Text>
           <Text style={styles.bodyText}>
-            Customer account data (name, email, phone, hashed password) is
+            Customer account data (name, email, phone, date of birth, hashed password) is
             retained until you delete your account. You can delete your account
-            and all associated data at any time from the My Account screen.
-            Upon deletion, all personal data including booking history is
-            permanently removed.
+            from the My Account screen. Deleting your app account does not
+            automatically delete your Square customer, payment or subscription
+            records. Square retains data under its own retention policy.
+            Contact us for help with deletion requests involving linked records.
           </Text>
           <Text style={styles.bodyText}>
             Loyalty programme data (phone number, points balance, redemption
@@ -299,7 +325,9 @@ export default function PrivacyPolicyScreen() {
             or uninstall the app.
           </Text>
           <Text style={styles.bodyText}>
-            Payment card data is never stored by The 147. All card transactions
+            Full payment card details are never stored by The 147. We keep
+            payment references and limited card information for billing.
+            All card transactions
             are processed and stored by Square in accordance with their PCI-DSS
             obligations and their own data retention policy.
           </Text>
@@ -382,7 +410,7 @@ export default function PrivacyPolicyScreen() {
               </Text>
             </View>
             <Text style={styles.consentDetail}>
-              Analytics: {consent.analyticsConsent ? "Allowed" : "Not allowed"}
+              Saved analytics preference (not applied to usage reporting): {consent.analyticsConsent ? "Yes" : "No"}
               {"  |  "}
               Marketing: {consent.marketingConsent ? "Allowed" : "Not allowed"}
             </Text>

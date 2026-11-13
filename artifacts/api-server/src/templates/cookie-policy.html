@@ -69,20 +69,20 @@
   </header>
 
   <main>
-    <div class="badge">📱 Device Storage Only — No Tracking Cookies</div>
+    <div class="badge">App Storage &amp; Analytics</div>
     <p class="updated">Last Updated: {{COOKIE_POLICY_DATE}}</p>
 
-    <h2>No Web Cookies</h2>
-    <p>The 147 app is a native mobile application. We do not use web browser cookies or any third-party tracking cookies. There are no advertising trackers, no cross-site tracking, and no analytics cookies.</p>
+    <h2>Cookies and Analytics</h2>
+    <p>The native app uses device storage rather than browser cookies. When configured, it sends usage events with a randomly generated identifier to EU-hosted PostHog. Web builds use Replit-hosted Umami. Not using cookies does not mean no usage data is collected. See the Privacy Policy for details.</p>
 
     <h2>What We Store on Your Device</h2>
-    <p>The app stores a small amount of data locally on your device using AsyncStorage (React Native's local storage). This data stays on your device and is never sold or shared with third parties.</p>
+    <p>The app stores data locally using AsyncStorage. Some stored values, such as your session token and analytics identifier, are sent to our servers or service providers to operate the app. We do not sell your personal data.</p>
 
     <div class="storage-item">
       <div class="storage-icon">🔒</div>
       <div>
         <div class="storage-label">Consent Preferences</div>
-        <div class="storage-desc">Your privacy consent choices (analytics, marketing) and the date you gave consent. Stored so you are not asked every time you open the app.</div>
+        <div class="storage-desc">Your saved privacy choices and the date you acknowledged the notice. The saved analytics preference does not currently control usage reporting.</div>
       </div>
     </div>
     <div class="storage-item">
@@ -101,13 +101,17 @@
     </div>
 
     <h2>What We Do Not Store</h2>
-    <p>We do not store payment card details, passwords, or any sensitive personal data in local storage. Booking and account data is held on our secure servers only.</p>
+    <p>We do not store full payment card details or your password in local app storage. Booking and account records are held on our servers. Customer details, including your date of birth, are also shared with Square for linked customer records, payments, memberships and loyalty.</p>
+
+    <h2>Analytics Identifier</h2>
+    <p>When native analytics is configured, a randomly generated identifier is stored locally and sent with usage events to PostHog. It is not your account ID.</p>
 
     <h2>Third-Party Content</h2>
-    <p>Some screens embed third-party services (OrderTab for food ordering, TicketSource for event tickets). These load in an in-app browser and may use their own cookies subject to their own privacy policies.</p>
+    <p>Some screens open third-party services (Square for payments, TicketSource for event tickets). These may load in an in-app browser and use their own cookies subject to their own privacy policies.</p>
 
     <h2>Clearing Local Data</h2>
     <p>To clear locally stored consent preferences in the app, go to <strong>About → Privacy Policy → Reset Privacy Preferences</strong>. To clear your session, sign out from <strong>My Account</strong>.</p>
+    <p>Resetting preferences does not clear all cached data or the analytics identifier, and does not turn off usage reporting. Your account and booking data on our servers and records held by Square are unaffected.</p>
 
     <p>See also our <a href="/privacy-policy">Privacy Policy</a> and <a href="/gdpr-rights">UK GDPR Rights</a>.</p>
   </main>

@@ -38,10 +38,12 @@ export function ConsentBanner() {
         </View>
 
         <Text style={[styles.description, themeStyles.description]}>
-          We only collect the information you provide — such as your name, email
-          and phone number — to manage your bookings and account. We do not
-          track your activity, use cookies, or share your data with third
-          parties. View our{" "}
+          We use your account details, including your required date of birth,
+          and booking, order and loyalty activity to provide our services.
+          We share customer details, including birthdays, with Square for
+          customer records, payments, memberships and loyalty. Other providers
+          support notifications and usage analytics. We do not sell your
+          personal data. View our{" "}
           <Text
             style={[styles.link, themeStyles.link]}
             onPress={() => router.push("/privacy-policy")}

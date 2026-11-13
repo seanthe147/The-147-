@@ -722,7 +722,7 @@ function AuthView({ login, register, requestPasswordReset, resendVerificationEma
             >
               Terms & Conditions
             </Text>
-            , and consent to The 147 processing my personal data to manage my account. You can delete your account and all data at any time.
+            , and consent to The 147 processing my personal data to manage my account. You can delete your app account at any time. This does not automatically delete records held by Square; see the Privacy Policy.
           </Text>
         </Pressable>
       )}
