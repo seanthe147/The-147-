@@ -600,6 +600,18 @@ export const membershipBillingStates = pgTable("membership_billing_states", {
   migrationReviewedBy: text("migration_reviewed_by"),
 });
 
+// One outstanding remote mutation per subscription. Ambiguous outcomes remain
+// reserved until provider reconciliation; never expire and blindly resend.
+export const membershipBillingOperations = pgTable("membership_billing_operations", {
+  subscriptionId: integer("subscription_id").primaryKey().references(() => membershipSubscriptions.id, { onDelete: "cascade" }),
+  id: text("id").notNull(),
+  intent: text("intent").notNull(),
+  phase: text("phase").notNull(),
+  snapshot: text("snapshot").notNull(),
+  result: jsonb("result"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Provider references are immutable, deduplicated payment evidence. Till sales
 // may exist before the customer creates/verifies their app account.
 export const membershipPurchaseRecords = pgTable("membership_purchase_records", {

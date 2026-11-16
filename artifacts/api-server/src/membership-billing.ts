@@ -4,10 +4,11 @@ import { staffPlanChangePolicy } from "./staff-membership-change-policy";
 import { sendMarketingEmail } from "./email-helpers";
 import { ReplaceMembershipCardBody, EnableMembershipAutoRenewBody, ReactivateMembershipBody } from "@workspace/api-zod";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { membershipBillingStates as states, membershipSubscriptions as subscriptions, membershipAuditLog, membershipPlanVariationAliases } from "@workspace/db/schema";
+import { membershipBillingStates as states, membershipSubscriptions as subscriptions, membershipAuditLog, membershipPlanVariationAliases, membershipPlans } from "@workspace/db/schema";
 import { db, storage } from "./storage";
 import * as square from "./square";
 import { birthdayError } from "./customer-birthday";
+import { billingOperation } from "./membership-operation";
 import {
   BILLING_TERMS_VERSION, cancellationAllowed, commitmentEnd, minimumTermMonths, isPlatinumConsolidation,
   addCalendarMonths, billingPeriodEnd, squareCadenceForPlan, validDate, variationForFrequency, membershipBusinessDate,
@@ -405,12 +406,14 @@ export async function membershipBillingDetails(sub: BillingSubscription | null |
 // operations. Neither can grant an upgrade early or bypass an accepted term.
 export async function scheduleMembershipChange(sub: BillingSubscription, planId: number, frequency: BillingFrequency, actor: string, staffContext?: { role: string; reason: string }) {
   if (!sub.squareSubscriptionId || sub.status !== "active") throw new Error("An active Square subscription is required. Use the reviewed migration process for Wix memberships.");
-  return db.transaction(async tx => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(14702, ${sub.id})`);
+  return billingOperation(sub.id, JSON.stringify(["change", planId, frequency, actor, staffContext]), async tx => {
+    const [fresh] = await tx.select().from(subscriptions).where(eq(subscriptions.id, sub.id));
+    if (!fresh?.squareSubscriptionId || fresh.status !== "active") throw new Error("Membership changed; refresh before retrying.");
+    sub = fresh;
     const state = await billingState(sub.id, tx);
     if (state?.pendingPlanId || state?.cancellationDate) throw new Error("A billing change is already scheduled.");
-    const target = await storage.getMembershipPlan(planId);
-    const current = await storage.getMembershipPlan(sub.planId);
+    const [target] = await tx.select().from(membershipPlans).where(eq(membershipPlans.id, planId));
+    const [current] = await tx.select().from(membershipPlans).where(eq(membershipPlans.id, sub.planId));
     if (!target?.active || target.hideFromSignup || isVipTier(target.tier) || !current) throw new Error("Plan is not available.");
     const downgrade = target.id !== current.id && target.priceMonthly <= current.priceMonthly && !isPlatinumConsolidation(current, target);
     if (staffContext && target.id !== current.id) {
@@ -422,20 +425,25 @@ export async function scheduleMembershipChange(sub: BillingSubscription, planId:
     }
     const currentFrequency = state?.billingFrequency ?? (sub.source.includes("annual") ? "annual" : "monthly");
     if (target.id === current.id && currentFrequency === frequency) throw new Error("This plan and billing frequency are already in use.");
+    return async (mutate, recovering) => {
     const remote = await square.getSquareSubscription(sub.squareSubscriptionId!);
     if (!sub.squareCustomerId || remote.customer_id !== sub.squareCustomerId) throw new Error("Subscription ownership could not be verified.");
+    const variation = variationForFrequency(target, frequency);
+    const recoveredAction = recovering ? remote.actions?.find((a: any) =>
+      a.type === "SWAP_PLAN" && a.new_plan_variation_id === variation && validDate(a.effective_date)) : null;
     if (remote.status !== "ACTIVE" || remote.canceled_date ||
-        remote.actions?.some((a: any) => a.type === "SWAP_PLAN" || a.type === "CANCEL")) {
+        (!recoveredAction &&
+        remote.actions?.some((a: any) => a.type === "SWAP_PLAN" || a.type === "CANCEL"))) {
       throw new Error("Square already has a billing change or cancellation, or the subscription is not active. Refresh before retrying.");
     }
-    const variation = variationForFrequency(target, frequency);
     await square.validateSquareBillingVariation(
       variation, frequency, frequency === "annual" ? target.priceAnnual! : target.priceMonthly,
       squareCadenceForPlan(target, frequency),
     );
-    const result = await square.swapSquareSubscriptionPlan(sub.squareSubscriptionId!, variation);
+    const result = recoveredAction ? { actions: [recoveredAction] } : await mutate(() => square.swapSquareSubscriptionPlan(sub.squareSubscriptionId!, variation));
     const action = result.actions?.find((a: any) => a.type === "SWAP_PLAN");
     if (!validDate(action?.effective_date)) throw new Error("Square did not confirm the upgrade date. Refresh billing before trying again.");
+    return async tx => {
     await tx.insert(states).values({
       subscriptionId: sub.id, billingFrequency: currentFrequency,
       pendingPlanId: target.id, pendingFrequency: frequency, pendingEffectiveDate: action.effective_date,
@@ -448,14 +456,19 @@ export async function scheduleMembershipChange(sub: BillingSubscription, planId:
       action: downgrade ? "downgrade_scheduled" : "upgrade_scheduled", staffUsername: actor,
       note: `${target.name}; ${frequency}; effective ${action.effective_date}; terms ${BILLING_TERMS_VERSION}; customer authorisation confirmed${staffContext ? "; reason: " + staffContext.reason : ""}` });
     return { message: "The change is scheduled for the next renewal. Current benefits remain until the new plan is paid.", effectiveDate: action.effective_date };
+    };
+    };
   });
 }
 
 export async function scheduleMembershipCancellation(sub: BillingSubscription, actor: string) {
   if (!sub.squareSubscriptionId || sub.status === "cancelled") throw new Error("A current Square subscription is required. Use the reviewed migration process for Wix memberships.");
-  return db.transaction(async tx => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(14702, ${sub.id})`);
+  return billingOperation(sub.id, JSON.stringify(["cancel", actor]), async tx => {
+    const [fresh] = await tx.select().from(subscriptions).where(eq(subscriptions.id, sub.id));
+    if (!fresh?.squareSubscriptionId || fresh.status === "cancelled") throw new Error("Membership changed; refresh before retrying.");
+    sub = fresh;
     const state = await billingState(sub.id, tx);
+    return async mutate => {
     const remote = await square.getSquareSubscription(sub.squareSubscriptionId!);
     if (!sub.squareCustomerId || remote.customer_id !== sub.squareCustomerId) throw new Error("Subscription ownership could not be verified.");
     const futurePrepaidRenewal = sub.source === "square_pos" && (state?.recurringStartDate ?? "") > today();
@@ -464,12 +477,13 @@ export async function scheduleMembershipCancellation(sub: BillingSubscription, a
       throw new Error(`The minimum term runs until ${state!.commitmentEndDate}. Cancellation is not yet available.`);
     }
     if (state?.pendingPlanId || remote.actions?.some((a: any) => a.type === "SWAP_PLAN")) throw new Error("An upgrade is already scheduled.");
-    const result = remote.canceled_date ? remote : await square.cancelSquareSubscription(sub.squareSubscriptionId!);
+    const result = remote.canceled_date ? remote : await mutate(() => square.cancelSquareSubscription(sub.squareSubscriptionId!));
     if (!validDate(result.canceled_date)) throw new Error("Square did not confirm the cancellation date. Refresh billing before retrying.");
     if (futurePrepaidRenewal && result.canceled_date > state!.recurringStartDate!)
       throw new Error("Square has not confirmed stopping billing before the first charge. Ask staff to review; prepaid access is unchanged.");
     const effectiveDate = futurePrepaidRenewal && (sub.prepaidUntilDate ?? "") > result.canceled_date
       ? sub.prepaidUntilDate! : result.canceled_date;
+    return async tx => {
     await tx.insert(states).values({
       subscriptionId: sub.id, cancellationDate: effectiveDate,
       billingFrequency: sub.source.includes("annual") ? "annual" : "monthly",
@@ -480,6 +494,8 @@ export async function scheduleMembershipCancellation(sub: BillingSubscription, a
     await tx.insert(membershipAuditLog).values({ subscriptionId: sub.id, customerId: sub.customerId,
       action: "cancellation_scheduled", staffUsername: actor, note: `Effective ${effectiveDate}` });
     return { message: "Cancellation is scheduled. Access continues through the paid billing period.", effectiveDate };
+    };
+    };
   });
 }
 
@@ -487,8 +503,10 @@ export async function reverseScheduledMembershipCancellation(sub: BillingSubscri
   if (!sub.squareSubscriptionId || sub.status !== "active") {
     throw new Error("An active Square subscription is required to keep this membership.");
   }
-  return db.transaction(async tx => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(14702, ${sub.id})`);
+  return billingOperation(sub.id, JSON.stringify(["reverse", actor]), async tx => {
+    const [fresh] = await tx.select().from(subscriptions).where(eq(subscriptions.id, sub.id));
+    if (!fresh?.squareSubscriptionId || fresh.status !== "active") throw new Error("Membership changed; refresh before retrying.");
+    sub = fresh;
     const state = await billingState(sub.id, tx);
     const scheduledDate = state?.cancellationDate;
     if (!validDate(scheduledDate) || scheduledDate < today()) {
@@ -496,6 +514,7 @@ export async function reverseScheduledMembershipCancellation(sub: BillingSubscri
     }
     if (state?.pendingPlanId) throw new Error("A plan change is also scheduled. Refresh billing and contact the club.");
 
+    return async mutate => {
     const remote = await square.getSquareSubscription(sub.squareSubscriptionId!);
     if (!sub.squareCustomerId || remote.customer_id !== sub.squareCustomerId) {
       throw new Error("Subscription ownership could not be verified.");
@@ -504,12 +523,14 @@ export async function reverseScheduledMembershipCancellation(sub: BillingSubscri
 
     // Recover safely if Square already removed the action but the local save did not complete.
     if (!remote.canceled_date && !remote.actions?.some((action: any) => action.type === "CANCEL")) {
+      return async tx => {
       await tx.update(states).set({ cancellationDate: null }).where(eq(states.subscriptionId, sub.id));
       await tx.insert(membershipAuditLog).values({
         subscriptionId: sub.id, customerId: sub.customerId, action: "cancellation_reversed",
         staffUsername: actor, note: "Square already had no scheduled cancellation; local billing state reconciled",
       });
       return { message: "Your scheduled cancellation has been removed. Your billing schedule is unchanged, and no payment was taken today." };
+      };
     }
 
     const cancelAction = remote.actions?.find((action: any) =>
@@ -519,19 +540,22 @@ export async function reverseScheduledMembershipCancellation(sub: BillingSubscri
       throw new Error("Square's scheduled cancellation could not be safely verified. Contact the club before retrying.");
     }
 
-    await square.deleteSquareSubscriptionAction(sub.squareSubscriptionId!, cancelAction.id);
+    await mutate(() => square.deleteSquareSubscriptionAction(sub.squareSubscriptionId!, cancelAction.id));
     const confirmed = await square.getSquareSubscription(sub.squareSubscriptionId!);
     if (confirmed.status !== "ACTIVE" || confirmed.canceled_date ||
         confirmed.actions?.some((action: any) => action.type === "CANCEL")) {
       throw new Error("Square did not confirm removing the scheduled cancellation. Refresh billing before retrying.");
     }
 
+    return async tx => {
     await tx.update(states).set({ cancellationDate: null }).where(eq(states.subscriptionId, sub.id));
     await tx.insert(membershipAuditLog).values({
       subscriptionId: sub.id, customerId: sub.customerId, action: "cancellation_reversed",
       staffUsername: actor, note: `Scheduled cancellation removed; existing billing dates retained through ${scheduledDate}`,
     });
     return { message: "Your scheduled cancellation has been removed. Your billing schedule is unchanged, and no payment was taken today." };
+    };
+    };
   });
 }
 

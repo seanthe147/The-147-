@@ -260,6 +260,11 @@ export async function runStartupMigrations() {
       );
     `);
     await client.query(`ALTER TABLE membership_billing_states ADD COLUMN IF NOT EXISTS recurring_start_date TEXT;`);
+    await client.query(`CREATE TABLE IF NOT EXISTS membership_billing_operations (
+      subscription_id INTEGER PRIMARY KEY REFERENCES membership_subscriptions(id) ON DELETE CASCADE,
+      id TEXT NOT NULL, intent TEXT NOT NULL, phase TEXT NOT NULL, snapshot TEXT NOT NULL,
+      result JSONB, updated_at TIMESTAMP NOT NULL DEFAULT now()
+    );`);
     // Add columns introduced after initial deployment
     await client.query(`
       ALTER TABLE offers
@@ -2553,12 +2558,13 @@ export class DatabaseStorage implements IStorage {
       .where(eq(membershipSubscriptions.id, id));
   }
 
-  async getMembershipStats(): Promise<{ total: number; active: number; paused: number; cancelled: number; mrr: number }> {
+  async getMembershipStats(): Promise<{ total: number; active: number; paused: number; cancelled: number; attention: number; mrr: number }> {
     const [result] = await db.select({
       total: sql<number>`count(*)`.mapWith(Number),
       active: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'active')`.mapWith(Number),
       paused: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'paused')`.mapWith(Number),
       cancelled: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'cancelled')`.mapWith(Number),
+      attention: sql<number>`count(*) filter (where ${membershipSubscriptions.status} in ('pending','pending_payment','past_due','frozen'))`.mapWith(Number),
       mrr: sql<number>`coalesce(sum(case when ${membershipSubscriptions.status} = 'active'
         and coalesce(${membershipSubscriptions.source}, '') <> 'complimentary'
         and not (coalesce(${membershipSubscriptions.source}, '') = 'staff'

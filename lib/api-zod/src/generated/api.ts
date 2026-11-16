@@ -8,6 +8,30 @@
 import * as zod from 'zod';
 
 
+
+
+export const getMembershipDirectoryPageQueryQMax = 200;
+
+
+
+export const GetMembershipDirectoryPageQueryParams = zod.object({
+  "cursor": zod.coerce.number().int().min(1).optional(),
+  "status": zod.coerce.string().optional(),
+  "plan": zod.coerce.number().int().min(1).optional(),
+  "source": zod.coerce.string().optional(),
+  "q": zod.coerce.string().max(getMembershipDirectoryPageQueryQMax).optional()
+})
+
+export const GetMembershipDirectoryPageResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "status": zod.string(),
+  "planId": zod.number().int()
+}).passthrough()),
+  "nextCursor": zod.number().int().nullable()
+})
+
+
 export const enableMembershipAutoRenewBodySourceIdMax = 256;
 
 export const enableMembershipAutoRenewBodyVerificationTokenMax = 2048;

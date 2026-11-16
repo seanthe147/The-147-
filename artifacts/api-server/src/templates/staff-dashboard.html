@@ -4242,6 +4242,9 @@
       delay=4*60*60*1000;
     }
 
+    // Browsers clamp delays above signed 32-bit range to ~1ms. A distant
+    // fixture must not turn this into a continuous refresh/re-render loop.
+    delay=Math.min(4*60*60*1000,Math.max(15*1000,delay));
     fixturesPollTimeout=setTimeout(()=>{fixturesPollTimeout=null;loadFixturesBar();},delay);
   }
 
@@ -11149,17 +11152,37 @@
     return d;
   }
   let mdFilters={q:'',status:'active',plan:'all',source:'all'};
+  let mdNextCursor=null,mdRequest=0,mdRenderPage=null;
+  function mdPageUrl(cursor){
+    const p=new URLSearchParams();
+    for(const [k,v] of Object.entries(mdFilters))if(v&&v!=='all')p.set(k,v);
+    if(cursor)p.set('cursor',cursor);
+    return '/api/staff/membership/directory?'+p;
+  }
+  async function mdLoadPage(append=false){
+    const request=++mdRequest;
+    const note=el('mdResultNote');
+    if(note)note.textContent='Loading members…';
+    try{
+      const page=await mdFetchJson(mdPageUrl(append?mdNextCursor:null),'object');
+      if(request!==mdRequest)return;
+      mdNextCursor=page.nextCursor;
+      membershipsData.subs=append?[...membershipsData.subs,...page.items]:page.items;
+      if(mdRenderPage)mdRenderPage();
+    }catch(e){if(request===mdRequest&&note)note.textContent='Could not load members: '+e.message;}
+  }
 
   async function loadMemberships(){
     const box=el('membershipsContent');
     box.innerHTML='<div class="md-skel" aria-busy="true" aria-label="Loading memberships"><div></div><div></div><div></div><div></div></div>';
     const isManager=state.role==='manager'||state.role==='owner';
     try{
-      const [stats,plans,subs]=await Promise.all([
+      const [stats,plans,page]=await Promise.all([
         isManager?mdFetchJson('/api/staff/membership/stats','object'):Promise.resolve(null),
         mdFetchJson('/api/staff/membership/plans','array'),
-        mdFetchJson('/api/staff/membership/subscriptions','array'),
+        mdFetchJson(mdPageUrl(null),'object'),
       ]);
+      const subs=page.items;mdNextCursor=page.nextCursor;
       membershipsData={plans,subs};
       renderMemberships(stats||{},plans,subs);
       box.insertAdjacentHTML('afterbegin','<div id="membershipGroupSyncPanel" style="margin-bottom:20px" aria-live="polite"></div>');
@@ -11307,7 +11330,7 @@
     if(!isManager){renderMembershipsStaff(plans,subs);return;}
     const needsSeed=plans.length===0;
     const isOwnerRole=state.role==='owner';
-    const counts=mdCounts(subs);
+    const counts={all:stats.total,active:stats.active,attention:stats.attention||0,paused:stats.paused,cancelled:stats.cancelled};
     const mrr=((Number(stats.mrr)||0)/100).toFixed(2);
     const signupPlans=plans.filter(p=>p.active!==false&&!p.hideFromSignup);
     let html=`
@@ -11334,7 +11357,7 @@
     </div>
     <section aria-labelledby="mdDirTitle">
       <div class="md-dir-head">
-        <h2 id="mdDirTitle" class="md-h">Customer directory <span class="md-s">(${subs.length})</span></h2>
+        <h2 id="mdDirTitle" class="md-h">Customer directory</h2>
       </div>
       <div class="md-toolbar">
         <label class="md-search"><span class="sr-only">Search members</span>
@@ -11345,7 +11368,7 @@
         </select></label>
         <label><span class="sr-only">Payment source</span><select id="mdSource" class="form-input" data-testid="select-member-source">
           <option value="all">All payment sources</option>
-          ${[['card','Card, central billing'],['till','Till prepaid'],['comp','Complimentary'],['wix','Wix (legacy)'],['group','Square group'],['manual','Manual']].map(([k,l])=>`<option value="${k}">${l} (${subs.filter(s=>mdSource(s).key===k).length})</option>`).join('')}
+          ${[['card','Card, central billing'],['till','Till prepaid'],['comp','Complimentary'],['wix','Wix (legacy)'],['group','Square group'],['manual','Manual']].map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}
         </select></label>
       </div>
       <div id="memberTabs" class="md-chips" role="tablist" aria-label="Status">
@@ -11353,6 +11376,7 @@
       </div>
       <div id="mdResultNote" class="md-s" aria-live="polite" style="margin:4px 0 8px"></div>
       <div id="memberListContainer"></div>
+      <button class="btn btn-secondary btn-sm" id="mdLoadMore" hidden>Load more</button>
     </section>
 
     <details class="md-fold" id="mdPlansFold">
@@ -11408,25 +11432,24 @@
     el('mdSource').value=mdFilters.source;
 
     function paint(){
-      const list=mdFilter(subs,mdFilters);
+      const list=membershipsData.subs;
       const c=el('memberListContainer');
       document.querySelectorAll('#memberTabs .member-tab').forEach(b=>{const on=b.dataset.tab===mdFilters.status;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});
-      const limit=150;
-      el('mdResultNote').textContent=subs.length?`Showing ${Math.min(list.length,limit)} of ${list.length} matching`+(list.length>limit?'. Refine the search to see more.':''):'';
-      if(subs.length===0){
-        c.innerHTML='<div class="empty-state"><div class="empty-title">No members yet</div><div class="empty-desc">Use Sign up member above. Till purchases appear once imported from the tools section.</div></div>';return;
-      }
+      el('mdResultNote').textContent=`${list.length} matching members loaded.`+(mdNextCursor?' More records are available. Search checks encrypted records in batches; use Load more to continue.':'');
+      el('mdLoadMore').hidden=!mdNextCursor;
       if(list.length===0){
         c.innerHTML='<div class="empty-state" style="padding:28px"><div class="empty-title" style="font-size:14px">No matching members</div><div class="empty-desc">Try All statuses, or they may not be a member yet. <button class="btn btn-secondary btn-sm" id="mdClear" style="margin-left:6px">Clear filters</button></div></div>';
-        el('mdClear').onclick=()=>{mdFilters={q:'',status:'all',plan:'all',source:'all'};el('mdSearch').value='';el('mdPlan').value='all';el('mdSource').value='all';paint();};
+        el('mdClear').onclick=()=>{mdFilters={q:'',status:'all',plan:'all',source:'all'};el('mdSearch').value='';el('mdPlan').value='all';el('mdSource').value='all';mdLoadPage();};
         return;
       }
-      c.innerHTML='<ul class="md-list">'+list.slice(0,limit).map(mdRowHtml).join('')+'</ul>';
+      c.innerHTML='<ul class="md-list">'+list.map(mdRowHtml).join('')+'</ul>';
     }
-    document.querySelectorAll('#memberTabs .member-tab').forEach(b=>b.addEventListener('click',()=>{mdFilters.status=b.dataset.tab;paint();}));
-    let t;el('mdSearch').addEventListener('input',e=>{clearTimeout(t);t=setTimeout(()=>{mdFilters.q=e.target.value;paint();},120);});
-    el('mdPlan').addEventListener('change',e=>{mdFilters.plan=e.target.value;paint();});
-    el('mdSource').addEventListener('change',e=>{mdFilters.source=e.target.value;paint();});
+    mdRenderPage=paint;
+    el('mdLoadMore').onclick=()=>mdLoadPage(true);
+    document.querySelectorAll('#memberTabs .member-tab').forEach(b=>b.addEventListener('click',()=>{mdFilters.status=b.dataset.tab;mdLoadPage();}));
+    let t;el('mdSearch').addEventListener('input',e=>{clearTimeout(t);t=setTimeout(()=>{mdFilters.q=e.target.value;mdLoadPage();},250);});
+    el('mdPlan').addEventListener('change',e=>{mdFilters.plan=e.target.value;mdLoadPage();});
+    el('mdSource').addEventListener('change',e=>{mdFilters.source=e.target.value;mdLoadPage();});
     paint();
   }
 

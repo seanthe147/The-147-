@@ -25,6 +25,36 @@ const subs = [
 test("classifies payment sources", () => {
   assert.deepEqual(subs.map((s) => h.mdSource(s).key), ["card", "till", "comp", "wix"]);
 });
+
+test("directory paging advances empty encrypted-search batches and ignores stale responses", async () => {
+  const begin = html.indexOf("  let mdFilters=");
+  const finish = html.indexOf("  async function loadMemberships()", begin);
+  assert.ok(begin > 0 && finish > begin);
+  const pending: Array<{ url: string; resolve: (page: any) => void }> = [];
+  const data = { subs: [] as any[] };
+  const pager = new Function("el", "mdFetchJson", "membershipsData",
+    html.slice(begin, finish) + `
+      return {load:mdLoadPage,url:mdPageUrl,setFilters:f=>{mdFilters=f;},next:()=>mdNextCursor};`
+  )(() => ({ textContent: "" }), (url: string) => new Promise(resolve => pending.push({ url, resolve })), data);
+  pager.setFilters({ q: "Name", status: "all", plan: "all", source: "all" });
+  const first = pager.load();
+  pending.shift()!.resolve({ items: [], nextCursor: 101 });
+  await first;
+  assert.equal(pager.next(), 101);
+  const next = pager.load(true);
+  assert.match(pending[0].url, /cursor=101/);
+  pending.shift()!.resolve({ items: [{ id: 9 }], nextCursor: null });
+  await next;
+  assert.equal(data.subs[0].id, 9);
+  const old = pager.load();
+  pager.setFilters({ q: "", status: "paused" });
+  const fresh = pager.load();
+  pending[1].resolve({ items: [{ id: 3 }], nextCursor: null });
+  await fresh;
+  pending[0].resolve({ items: [{ id: 99 }], nextCursor: null });
+  await old;
+  assert.equal(data.subs[0].id, 3);
+});
 test("counts and filters by status, plan, source and search", () => {
   assert.deepEqual(h.mdCounts(subs), { all: 4, active: 2, attention: 1, paused: 0, cancelled: 1 });
   assert.equal(h.mdFilter(subs, { status: "attention" }).length, 1);

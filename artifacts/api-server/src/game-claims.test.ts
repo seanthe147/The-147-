@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { inArray } from "drizzle-orm";
-import { customers, gamePlays, gamePrizes } from "@workspace/db/schema";
+import { customers, gamePlays, gamePrizes, venueRewardClaims, venueRewardTiers } from "@workspace/db/schema";
 import { db, storage } from "./storage";
 
 if (process.env.MEMBERSHIP_BILLING_ISOLATED_TEST !== "yes") {
@@ -108,6 +108,31 @@ test("staff winners use one query regardless of page size and decrypt customer n
     assert.ok(page.every(row => row.prize?.id === row.prizeId));
   } finally {
     Object.defineProperty(db, "select", { configurable: true, value: originalSelect });
+  }
+});
+
+test("venue claim history uses one query for a populated page and retains missing relations", async () => {
+  const [tier] = await db.insert(venueRewardTiers).values({ name: tag, pointsCost: 10 }).returning();
+  const claims = await db.insert(venueRewardClaims).values(Array.from({ length: 20 }, (_, n) => ({
+    customerId: n ? firstCustomer.id : -999, tierId: n ? tier.id : -999,
+    claimCode: `${tag}-${n}`, pointsDeducted: 10, expiresAt: new Date(Date.now() + 60000),
+  }))).returning({ id: venueRewardClaims.id });
+  const originalSelect = db.select.bind(db);
+  let queries = 0;
+  Object.defineProperty(db, "select", { configurable: true, value: (...args: Parameters<typeof db.select>) => {
+    queries++; return originalSelect(...args);
+  } });
+  try {
+    const page = await storage.getAllVenueRewardClaims();
+    assert.equal(queries, 1);
+    const own = page.filter(row => claims.some(c => c.id === row.id));
+    assert.equal(own.length, 20);
+    assert.equal(own.filter(row => row.customerName === "Game Claims One" && row.tierName === tag).length, 19);
+    assert.equal(own.find(row => row.customerId === -999)?.customerName, undefined);
+  } finally {
+    Object.defineProperty(db, "select", { configurable: true, value: originalSelect });
+    await db.delete(venueRewardClaims).where(inArray(venueRewardClaims.id, claims.map(c => c.id)));
+    await db.delete(venueRewardTiers).where(inArray(venueRewardTiers.id, [tier.id]));
   }
 });
 

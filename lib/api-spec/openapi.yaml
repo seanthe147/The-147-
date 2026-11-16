@@ -11,6 +11,23 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /staff/membership/directory:
+    get:
+      operationId: getMembershipDirectoryPage
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: plan, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: source, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: A bounded page; encrypted search may require further pages to find matches.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MembershipDirectoryPage" }
+        "400": { description: Invalid filters }
+        "403": { description: Manager required }
   /membership/enable-auto-renew:
     post:
       operationId: enableMembershipAutoRenew
@@ -262,6 +279,22 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    MembershipDirectoryEntry:
+      type: object
+      required: [id, status, planId]
+      additionalProperties: true
+      properties:
+        id: { type: integer }
+        status: { type: string }
+        planId: { type: integer }
+    MembershipDirectoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MembershipDirectoryEntry" }
+        nextCursor: { type: ["integer", "null"] }
     MembershipPosImport:
       type: object
       additionalProperties: false

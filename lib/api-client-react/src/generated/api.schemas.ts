@@ -5,6 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface MembershipDirectoryEntry {
+  id: number;
+  status: string;
+  planId: number;
+  [key: string]: unknown;
+ }
+
+export interface MembershipDirectoryPage {
+  items: MembershipDirectoryEntry[];
+  /** @nullable */
+  nextCursor: number | null;
+}
+
 export interface MembershipPosImport {
   /**
      * @minLength 1
@@ -267,6 +280,23 @@ export interface MembershipActionResult {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetMembershipDirectoryPageParams = {
+/**
+ * @minimum 1
+ */
+cursor?: number;
+status?: string;
+/**
+ * @minimum 1
+ */
+plan?: number;
+source?: string;
+/**
+ * @maxLength 200
+ */
+q?: string;
+};
 
 export type GetMembershipPosCatalog200 = {
   items: MembershipPosItem[];

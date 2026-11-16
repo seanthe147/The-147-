@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './getMembershipDirectoryPageParams';
 export * from './getMembershipPosCatalog200';
 export * from './getMembershipPosPurchases200';
 export * from './healthStatus';
@@ -20,6 +21,8 @@ export * from './membershipCancellation';
 export * from './membershipCardReplacement';
 export * from './membershipChange';
 export * from './membershipChangeBillingFrequency';
+export * from './membershipDirectoryEntry';
+export * from './membershipDirectoryPage';
 export * from './membershipMigrationReview';
 export * from './membershipPaymentCard';
 export * from './membershipPosImport';

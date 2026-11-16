@@ -12935,6 +12935,15 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     }
   });
 
+  app.get("/api/staff/membership/directory", staffAuth, managerAuth, async (req, res) => {
+    const { GetMembershipDirectoryPageQueryParams } = await import("@workspace/api-zod");
+    const parsed = GetMembershipDirectoryPageQueryParams.safeParse(req.query);
+    if (!parsed.success) { res.status(400).json({ message: "Invalid directory filters" }); return; }
+    const { membershipDirectoryPage } = await import("../membership-directory-page");
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await membershipDirectoryPage(parsed.data));
+  });
+
   app.get("/api/staff/membership/subscriptions", staffAuth, managerAuth, async (_req, res) => {
     const subs = await storage.getMembershipSubscriptions();
     res.json(subs);

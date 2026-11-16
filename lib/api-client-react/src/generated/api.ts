@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  GetMembershipDirectoryPageParams,
   GetMembershipPosCatalog200,
   GetMembershipPosPurchases200,
   HealthStatus,
@@ -29,6 +30,7 @@ import type {
   MembershipCancellation,
   MembershipCardReplacement,
   MembershipChange,
+  MembershipDirectoryPage,
   MembershipMigrationReview,
   MembershipPosImport,
   MembershipReactivation,
@@ -63,6 +65,84 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetMembershipDirectoryPageUrl = (params?: GetMembershipDirectoryPageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/staff/membership/directory?${stringifiedParams}` : `/api/staff/membership/directory`
+}
+
+export const getMembershipDirectoryPage = async (params?: GetMembershipDirectoryPageParams, options?: Parameters<typeof customFetch>[1]): Promise<MembershipDirectoryPage> => {
+
+  return customFetch<MembershipDirectoryPage>(getGetMembershipDirectoryPageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMembershipDirectoryPageQueryKey = (params?: GetMembershipDirectoryPageParams,) => {
+    return [
+    `/api/staff/membership/directory`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMembershipDirectoryPageQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(params?: GetMembershipDirectoryPageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMembershipDirectoryPageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMembershipDirectoryPage>>> = ({ signal }) => getMembershipDirectoryPage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMembershipDirectoryPageQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipDirectoryPage>>>
+export type GetMembershipDirectoryPageQueryError = ErrorType<void>
+
+
+
+export function useGetMembershipDirectoryPage<TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(
+ params?: GetMembershipDirectoryPageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMembershipDirectoryPageQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getEnableMembershipAutoRenewUrl = () => {
 
