@@ -14687,7 +14687,20 @@
     else h+='<thead><tr><th>When</th><th>Action</th><th>Staff</th><th>Note</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+dt(x.createdAt)+'</td><td>'+esc(String(x.action||'').replace(/_/g,' '))+'</td><td>'+esc(x.staffUsername||'system')+'</td><td style="color:var(--text-2)">'+esc(x.note||'')+'</td></tr>').join('');
     return h+'</tbody></table></div></div>';
   }
-  function orderItems(j){try{const arr=typeof j==='string'?JSON.parse(j):j;if(!Array.isArray(arr))return '—';return arr.map(i=>(i.quantity||i.qty||1)+' x '+(i.name||i.title||'item')).join(', ')}catch(_){return '—'}}
+  function orderItems(j){
+    try{
+      const arr=typeof j==='string'?JSON.parse(j):j;
+      if(!Array.isArray(arr))return '—';
+      // Return plain text: renderHistory escapes the complete item summary once.
+      return arr.filter(i=>i&&typeof i==='object').map(i=>{
+        const modifiers=(Array.isArray(i.modifiers)?i.modifiers:[])
+          .map(m=>typeof m==='string'?m:(m&&typeof m.name==='string'?m.name:''))
+          .filter(name=>name.trim());
+        return (i.quantity||i.qty||1)+' x '+(i.name||i.title||'item')+
+          (modifiers.length?' ('+modifiers.join(', ')+')':'');
+      }).join(', ')||'—';
+    }catch(_){return '—'}
+  }
 })();
   /* Initialise after the account module has registered its handlers. */
   updateDateUI();
