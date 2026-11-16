@@ -12,6 +12,152 @@ const cliRequire = createRequire(mobileRequire.resolve("@expo/cli/package.json")
 const forge = cliRequire("node-forge");
 const keys = forge.pki.rsa.generateKeyPair({ bits: 1024, e: 65537 });
 
+// All denial-of-service probes run in a separate, time-limited process.
+function runProbe(source, timeout = 5000) {
+  const result = spawnSync(process.execPath, ["-e", source], {
+    timeout, encoding: "utf8", cwd: root,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+}
+
+test("deepmerge blocks prototype poisoning in both distributed entrypoints", () => {
+  const kioskRequire = createRequire(path.join(root, "artifacts/the-147-kiosk/package.json"));
+  const kioskCliRequire = createRequire(kioskRequire.resolve("@expo/cli/package.json"));
+  const configRequire = createRequire(kioskCliRequire.resolve("@expo/config/package.json"));
+  const mergeRoot = path.dirname(configRequire.resolve("deepmerge/package.json"));
+  for (const entry of ["dist/cjs.js", "dist/umd.js"]) {
+    const merge = require(path.join(mergeRoot, entry));
+    const malicious = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true},"safe":1}');
+    for (const target of [{}, Object.create(null), malicious]) {
+      for (const options of [{}, { clone: false }]) {
+        const result = merge(target, malicious, options);
+        assert.equal(Object.getPrototypeOf(result), Object.prototype);
+        assert.equal(result.polluted, undefined);
+        for (const key of ["__proto__", "constructor", "prototype"]) {
+          assert.equal(Object.hasOwn(result, key), false, `${entry}: unsafe ${key}`);
+        }
+        assert.equal(result.safe, 1);
+      }
+    }
+    const nested = merge({ settings: malicious }, { list: [malicious] });
+    assert.equal(nested.settings.polluted, undefined);
+    assert.equal(nested.list[0].polluted, undefined);
+    assert.equal({}.polluted, undefined);
+    const symbol = Symbol("config");
+    const target = { plugins: ["a"], nested: { a: 1 }, [symbol]: { a: 1 } };
+    const source = { plugins: ["b"], nested: { b: 2 }, [symbol]: { b: 2 } };
+    assert.deepEqual(merge(target, source), {
+      plugins: ["a", "b"], nested: { a: 1, b: 2 }, [symbol]: { a: 1, b: 2 },
+    });
+    assert.deepEqual(target.plugins, ["a"]);
+    assert.deepEqual(merge.all([{ a: 1 }, { b: 2 }]), { a: 1, b: 2 });
+    assert.deepEqual(merge({ plugins: ["a"] }, { plugins: ["b"] }, {
+      arrayMerge: (_target, source) => source,
+    }), { plugins: ["b"] });
+  }
+});
+
+test("Zod rejects oversized constrained arrays before validating their elements", () => {
+  runProbe(`
+    const assert = require("node:assert/strict");
+    const { z } = require("./artifacts/api-server/node_modules/zod");
+    let calls = 0;
+    const schema = z.array(z.any().superRefine(() => { calls++; })).max(10);
+    const result = schema.safeParse(new Array(100000).fill("invalid"));
+    assert.equal(result.success, false);
+    assert.equal(calls, 0);
+    assert.equal(result.error.issues.length, 1);
+    assert.equal(schema.safeParse(["valid"]).success, true);
+  `);
+});
+
+test("URI decoding and glob pattern preprocessing handle adversarial input promptly", () => {
+  runProbe(`
+    const assert = require("node:assert/strict");
+    const { createRequire } = require("node:module");
+    const cliRequire = createRequire(${JSON.stringify(mobileRequire.resolve("@expo/cli/package.json"))});
+    const globRequire = createRequire(cliRequire.resolve("glob/package.json"));
+    const { minimatch } = globRequire("minimatch");
+    minimatch("file.txt", "**/../".repeat(40) + "*.txt", { optimizationLevel: 2 });
+    assert.equal(minimatch("file.txt", "*.txt"), true);
+    const navigationRequire = createRequire(${JSON.stringify(mobileRequire.resolve("@react-navigation/bottom-tabs/package.json"))});
+    const nativeRequire = createRequire(navigationRequire.resolve("@react-navigation/native/package.json"));
+    const coreRequire = createRequire(nativeRequire.resolve("@react-navigation/core/package.json"));
+    const queryRequire = createRequire(coreRequire.resolve("query-string/package.json"));
+    (async () => {
+      const { default: decode } = await import(require("node:url").pathToFileURL(queryRequire.resolve("decode-uri-component")).href);
+      let input = "";
+      for (let i = 0; i < 32000; i++) {
+        input += "%" + Math.floor(i / 256).toString(16).padStart(2, "0")
+          + "%" + (i % 256).toString(16).padStart(2, "0") + "x";
+      }
+      decode(input + "%zz");
+      assert.equal(decode("hello%20world"), "hello world");
+    })().catch(e => { console.error(e); process.exit(1); });
+  `);
+});
+
+test("aborted glob traversal performs no directory reads", () => {
+  runProbe(`
+    const assert = require("node:assert/strict");
+    const { createRequire } = require("node:module");
+    const cliRequire = createRequire(${JSON.stringify(mobileRequire.resolve("@expo/cli/package.json"))});
+    const { glob } = cliRequire("glob");
+    let reads = 0;
+    const controller = new AbortController();
+    controller.abort(new Error("probe-abort"));
+    (async () => {
+      await assert.rejects(glob("**/*", {
+        signal: controller.signal,
+        fs: { ...require("node:fs"), readdir() { reads++; throw Error("Unexpected read"); } },
+      }), /probe-abort/);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      assert.equal(reads, 0);
+    })().catch(e => { console.error(e); process.exit(1); });
+  `);
+});
+
+test("body-parser survives trailing bytes after a compressed request", () => {
+  runProbe(`
+    const assert = require("node:assert/strict");
+    const http = require("node:http");
+    const zlib = require("node:zlib");
+    const express = require("./artifacts/api-server/node_modules/express");
+    const app = express();
+    app.use(express.json());
+    app.post("/", (_req, res) => res.json({ ok: true }));
+    app.use((err, _req, res, _next) => res.status(400).json({ error: err.type }));
+    const server = app.listen(0, "127.0.0.1", async () => {
+      try {
+        const body = Buffer.concat([zlib.gzipSync('{"test":true}'), Buffer.from("trailing-garbage")]);
+        const send = data => new Promise((resolve, reject) => {
+          const req = http.request({
+            host: "127.0.0.1", port: server.address().port, method: "POST",
+            headers: { "content-type": "application/json", "content-encoding": "gzip", "content-length": data.length },
+          }, res => { res.resume(); res.on("end", () => resolve(res.statusCode)); });
+          req.on("error", reject); req.end(data);
+        });
+        await send(body);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        assert.equal(await send(zlib.gzipSync('{"test":true}')), 200);
+      } catch(e) { console.error(e); process.exitCode = 1; }
+      finally { server.close(); }
+    });
+  `);
+});
+
+test("node-forge rejects small-order Ed25519 keys and out-of-range OID arcs", () => {
+  const identity = Buffer.alloc(32);
+  identity[0] = 1;
+  const signature = Buffer.alloc(64);
+  identity.copy(signature);
+  assert.equal(forge.ed25519.verify({
+    message: "admin=true", encoding: "utf8", signature, publicKey: identity,
+  }), false);
+  assert.throws(() => forge.asn1.oidToDer("0.42.840.113549.1.1.1"));
+});
+
 function digestInfo(hash, parameters = true) {
   const { asn1 } = forge;
   const algorithm = [

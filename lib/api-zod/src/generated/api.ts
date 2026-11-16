@@ -23,12 +23,12 @@ export const GetMembershipDirectoryPageQueryParams = zod.object({
 })
 
 export const GetMembershipDirectoryPageResponse = zod.object({
-  "items": zod.array(zod.object({
-  "id": zod.number().int(),
+  "items": zod.array(zod.looseObject({
+  "id": zod.int(),
   "status": zod.string(),
-  "planId": zod.number().int()
-}).passthrough()),
-  "nextCursor": zod.number().int().nullable()
+  "planId": zod.int()
+})),
+  "nextCursor": zod.int().nullable()
 })
 
 
@@ -57,7 +57,7 @@ export const GetMembershipPosCatalogResponse = zod.object({
   "variationId": zod.string(),
   "itemName": zod.string(),
   "variationName": zod.string(),
-  "pricePence": zod.number().int().nullable(),
+  "pricePence": zod.int().nullable(),
   "currency": zod.string().nullable()
 }))
 })
@@ -111,16 +111,16 @@ export const GetStaffMembershipBillingParams = zod.object({
 
 export const GetStaffMembershipBillingResponse = zod.object({
   "pendingUpgrade": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "planName": zod.string(),
   "canManage": zod.boolean()
 }),zod.null()]).optional(),
   "subscription": zod.union([zod.object({
-  "id": zod.number().int(),
-  "planId": zod.number().int(),
+  "id": zod.int(),
+  "planId": zod.int(),
   "planName": zod.string(),
   "currentTier": zod.string().nullable(),
-  "currentMonthlyPence": zod.number().int().nullable(),
+  "currentMonthlyPence": zod.int().nullable(),
   "source": zod.string().optional(),
   "frequency": zod.enum(['monthly', 'annual']),
   "status": zod.string(),
@@ -143,25 +143,25 @@ export const GetStaffMembershipBillingResponse = zod.object({
   "paymentCard": zod.union([zod.object({
   "brand": zod.string().nullable(),
   "last4": zod.string().nullable(),
-  "expiryMonth": zod.number().int().nullable(),
-  "expiryYear": zod.number().int().nullable()
+  "expiryMonth": zod.int().nullable(),
+  "expiryYear": zod.int().nullable()
 }),zod.null()]).optional()
 }),zod.null()]),
   "plans": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "tier": zod.string(),
-  "monthlyPence": zod.number().int(),
-  "annualPence": zod.number().int().nullable(),
-  "minimumTermMonths": zod.number().int()
+  "monthlyPence": zod.int(),
+  "annualPence": zod.int().nullable(),
+  "minimumTermMonths": zod.int()
 })),
   "reactivation": zod.union([zod.object({
   "available": zod.boolean(),
-  "planId": zod.number().int(),
+  "planId": zod.int(),
   "planName": zod.string(),
   "frequency": zod.enum(['monthly', 'annual']),
-  "pricePence": zod.number().int(),
-  "minimumTermMonths": zod.number().int(),
+  "pricePence": zod.int(),
+  "minimumTermMonths": zod.int(),
   "paidThroughDate": zod.coerce.date(),
   "deadline": zod.coerce.date()
 }),zod.null()])
@@ -179,7 +179,7 @@ export const ChangeStaffMembershipPlanParams = zod.object({
 
 
 export const ChangeStaffMembershipPlanBody = zod.object({
-  "planId": zod.number().int().min(1),
+  "planId": zod.int().min(1),
   "billingFrequency": zod.enum(['monthly', 'annual']),
   "termsAccepted": zod.boolean(),
   "customerAuthorised": zod.boolean()
@@ -228,16 +228,16 @@ export const ReplaceMembershipCardResponse = zod.object({
 
 export const GetMembershipBillingResponse = zod.object({
   "pendingUpgrade": zod.union([zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "planName": zod.string(),
   "canManage": zod.boolean()
 }),zod.null()]).optional(),
   "subscription": zod.union([zod.object({
-  "id": zod.number().int(),
-  "planId": zod.number().int(),
+  "id": zod.int(),
+  "planId": zod.int(),
   "planName": zod.string(),
   "currentTier": zod.string().nullable(),
-  "currentMonthlyPence": zod.number().int().nullable(),
+  "currentMonthlyPence": zod.int().nullable(),
   "source": zod.string().optional(),
   "frequency": zod.enum(['monthly', 'annual']),
   "status": zod.string(),
@@ -260,25 +260,25 @@ export const GetMembershipBillingResponse = zod.object({
   "paymentCard": zod.union([zod.object({
   "brand": zod.string().nullable(),
   "last4": zod.string().nullable(),
-  "expiryMonth": zod.number().int().nullable(),
-  "expiryYear": zod.number().int().nullable()
+  "expiryMonth": zod.int().nullable(),
+  "expiryYear": zod.int().nullable()
 }),zod.null()]).optional()
 }),zod.null()]),
   "plans": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "tier": zod.string(),
-  "monthlyPence": zod.number().int(),
-  "annualPence": zod.number().int().nullable(),
-  "minimumTermMonths": zod.number().int()
+  "monthlyPence": zod.int(),
+  "annualPence": zod.int().nullable(),
+  "minimumTermMonths": zod.int()
 })),
   "reactivation": zod.union([zod.object({
   "available": zod.boolean(),
-  "planId": zod.number().int(),
+  "planId": zod.int(),
   "planName": zod.string(),
   "frequency": zod.enum(['monthly', 'annual']),
-  "pricePence": zod.number().int(),
-  "minimumTermMonths": zod.number().int(),
+  "pricePence": zod.int(),
+  "minimumTermMonths": zod.int(),
   "paidThroughDate": zod.coerce.date(),
   "deadline": zod.coerce.date()
 }),zod.null()])
@@ -286,7 +286,7 @@ export const GetMembershipBillingResponse = zod.object({
 
 
 export const ManageVipUpgradeCheckoutBody = zod.object({
-  "attemptId": zod.number().int(),
+  "attemptId": zod.int(),
   "action": zod.enum(['resume', 'abandon'])
 })
 
@@ -304,7 +304,7 @@ export const reactivateMembershipBodyVerificationTokenMax = 2048;
 
 
 export const ReactivateMembershipBody = zod.object({
-  "planId": zod.number().int().min(1),
+  "planId": zod.int().min(1),
   "billingFrequency": zod.enum(['monthly', 'annual']),
   "termsAccepted": zod.boolean(),
   "minimumTermAccepted": zod.boolean().optional(),
@@ -319,7 +319,7 @@ export const ReactivateMembershipResponse = zod.object({
 
 
 export const ChangeMembershipPlanBody = zod.object({
-  "planId": zod.number().int(),
+  "planId": zod.int(),
   "billingFrequency": zod.enum(['monthly', 'annual']),
   "termsAccepted": zod.boolean()
 })

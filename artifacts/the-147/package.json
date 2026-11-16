@@ -35,7 +35,7 @@
     "@babel/core": "^7.25.2",
     "@expo-google-fonts/inter": "^0.4.0",
     "@expo-google-fonts/montserrat": "^0.4.2",
-    "@expo/cli": "57.0.32",
+    "@expo/cli": "57.0.34",
     "@expo/ngrok": "^4.1.0",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -91,8 +91,8 @@
     "react-native-webview": "~13.16.1",
     "react-native-worklets": "0.10.1",
     "typescript": "~6.0.3",
-    "zod": "^3.25.76",
-    "zod-validation-error": "^3.4.0"
+    "zod": "^4.6.7",
+    "zod-validation-error": "^5.0.0"
   },
   "dependencies": {
     "expo-navigation-bar": "~57.0.3",

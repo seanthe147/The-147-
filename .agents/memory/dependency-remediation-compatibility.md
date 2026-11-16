@@ -23,4 +23,14 @@ Orval's inferred Zod major can differ from the consuming workspace package.
 **Why:** A regenerated client selected Zod 4 APIs while the server schema package
 still used Zod 3; generated fetch helpers also started requiring DOM iterables.
 **How to apply:** Explicitly target the consumer's Zod major and run workspace
-type checks after generation, not just before dependency updates.
+type checks after generation, not just before dependency updates. Security
+migrations to Zod 4 must use the fixed implementation, not merely install a
+newer package while continuing to import its bundled legacy `zod/v3` API.
+
+Local security repairs must cover the files consumers actually execute.
+**Why:** deepmerge ships separate source, CommonJS and UMD implementations;
+patching only the source leaves its default runtime entrypoint vulnerable.
+Also, filtering source keys alone misses poisoning while cloning a target.
+**How to apply:** Test every distributed runtime entrypoint with hostile values
+on both sides of a merge. Keep version-only scanner exceptions explicitly
+linked to the tested patch and remove both when an upstream fix is available.

@@ -1,7 +1,30 @@
 # Dependency security maintenance
 
-Updated: 2026-10-23. Owner: The 147 project maintainers.
-Review local patches and exceptions by 2026-11-23, or when their upstream packages release fixes.
+Updated: 2026-11-16. Owner: The 147 project maintainers.
+Review local patches and exceptions by 2026-12-16, or when their upstream packages release fixes.
+
+## Current remediation
+
+All 28 requested findings have a code fix: 27 are removed by upstream updates;
+deepmerge is repaired locally because its latest release remains vulnerable.
+
+| Dependency | Installed fix | Coverage |
+| --- | --- | --- |
+| body-parser | 2.4.0, via Express 5.3.0 | GHSA-27r3-jxmh-p828 |
+| node-forge | 1.4.3 | All 20 requested Forge findings, including the previous RSA backport |
+| Zod | 4.6.7 | GHSA-mrhx-c7xc-m3w5 |
+| decode-uri-component | 0.5.1 | GHSA-qr28-fpjm-wq7f |
+| glob | 14.0.6 for consumers of glob >=9 | GHSA-3g3m-2fjr-6pw4 |
+| minimatch | 11.0.8 for consumers of minimatch >=9 | Both reported versions of GHSA-g3hv-75wg-m249 |
+| deepmerge | 4.3.1 with a pnpm patch | GHSA-gcqx-w48m-w2h4 |
+
+The customer app's CLI is updated within SDK 57 to 57.0.34. The kiosk remains
+on its existing SDK 54. No SDK, native runtime, app version, or bundle identity
+is changed. Older glob/minimatch consumers retain their existing major APIs;
+the advisory-affected modern consumers use the fixed named-export API.
+Global Zod and Forge overrides prevent older transitive copies returning.
+Orval explicitly generates Zod 4 schemas, and zod-validation-error 5 supports
+the new error representation. The existing Drizzle schemas already use Zod 4.
 
 ## Updates
 
@@ -26,21 +49,30 @@ measuring file-backed assets. No parser is forked.
 When updating Metro, remove a patch only when the new version already uses
 the named export. Run `pnpm test:dependency-security` and an Expo web export.
 
-## node-forge local backport
+## deepmerge local repair and scanner limitation
 
-There is no published fixed node-forge version for GHSA-86w9-cpqp-85rv
-(CVE-2026-85393). The version-scoped pnpm patch rejects extra elements in the
-nested RSA PKCS#1 v1.5 DigestAlgorithm sequence, and rejects nonempty NULL
-parameters. Valid signatures, including SHA-256 with absent NULL parameters,
-remain supported. Regression tests use real RSA signatures over malformed
-DigestInfo structures, not only source-text assertions.
+There is no published fixed deepmerge release: latest is still 4.3.1.
+The version-scoped pnpm patch blocks `__proto__`, `constructor`, and `prototype`
+keys in **both target cloning and source merging**. This prevents poisoned
+targets and null-prototype sources from assigning to the returned object's
+prototype. The source file and both shipped CJS/UMD distributions are patched.
+Ordinary nested merges, arrays, symbols, cloning options, `.all()`, and custom
+array merges retain their behavior.
 
-The corresponding CVE is excluded from pnpm's version-based audit **only
-because the installed package is patched**. The platform scanner can still
-report node-forge 1.4.0 because it does not inspect patch contents; this is a
-known version-based finding, not an upstream fix. Do not remove the patch
-while retaining the audit exclusion. Replace both with an upstream update
-once a fixed release is available.
+The kiosk's SDK 54 tooling still requires this package. Upgrading the customer
+app's CLI removes its old config dependency but cannot remove the kiosk's copy
+without an unrelated SDK migration. Tests resolve the installed patch through
+the kiosk CLI and exercise both distributed entrypoints with hostile source,
+target, nested and array values.
+
+CVE-2026-93753 is excluded from pnpm's version-only audit **only because the
+installed package is patched**, not because the original implementation is
+considered safe. The platform dependency scan still reports
+GHSA-gcqx-w48m-w2h4 at moderate severity because the original version is retained;
+the registry currently labels it low. Neither scanner inspects patch contents.
+Do not describe this as zero version-based findings. Remove the exception and
+patch together when an upstream fix becomes available. The previous node-forge
+patch and CVE exception are removed now that upstream 1.4.3 includes the fix.
 
 ## Withdrawn advisory
 
@@ -53,7 +85,34 @@ Source: https://github.com/advisories/GHSA-vfj7-8cjw-p6xm
 
 - `pnpm install --frozen-lockfile` verifies reproducibility and patch application.
 - `pnpm audit` checks for actionable version-based advisories.
-- `pnpm test:dependency-security` checks the RSA backport, Metro asset processing,
+- `pnpm test:dependency-security` checks deepmerge poisoning, Zod collection
+  limits, malformed URI decoding, minimatch preprocessing, glob cancellation,
+  compressed request handling, RSA/Ed25519/OID validation, Metro assets,
   malformed image termination, and offline email composition.
 - `pnpm typecheck`, `pnpm validate:release`, Expo dependency checks and web
   export provide compatibility checks.
+
+### Verification on 2026-11-16
+
+Passed: frozen installation, OpenAPI generation, full workspace type checks,
+all 13 dependency regression tests, release/privacy/membership-billing checks,
+all 31 stock tests, customer Expo dependency alignment, and customer web,
+iOS and Android JavaScript exports. The customer web preview renders and the
+API rebuild starts and serves requests. These checks do not prove native
+compilation or physical-device behavior; no native build or publishing was run.
+
+Additional checks exposed unrelated verification gaps, not suppressed failures:
+
+- The standalone `test:membership-admin` runner bundles Pino's CommonJS internals
+  as ESM and fails before tests with a dynamic `node:os` require error. Injecting
+  a CommonJS require then exposes its bundled worker's missing `__dirname`.
+  The release suite's separate membership integration runner passed.
+- Kiosk export needs its existing workspace-watch build mode (`EAS_BUILD=1`) to
+  resolve pnpm packages. With that mode, bundling reaches a cross-SDK React Native
+  resolution/codegen error (`Unable to determine event arguments for
+  "onModeChange"` in React Native 0.86.3). The kiosk declares React Native 0.81.5;
+  neither native package version changed here. Kiosk exports are not claimed
+  as passing, and its bundler configuration is outside this dependency fix.
+- The customer preview logs a missing GTK library for optional native DevTools
+  and font/resource 404s. The application renders; signed-in screens and native
+  device behavior were not visually verified.
