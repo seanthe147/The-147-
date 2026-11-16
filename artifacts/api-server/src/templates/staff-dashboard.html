@@ -305,6 +305,12 @@
     .b-redeem-panel{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
     .b-redeem-inner{background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.2);border-radius:10px;padding:10px 12px}
 
+    /* Order preparation details stay grouped per item, including free additions. */
+    .kds-items{min-width:160px;max-width:320px;white-space:normal;overflow-wrap:anywhere}
+    .kds-item+.kds-item{margin-top:10px}
+    .kds-item-name{font-weight:600}
+    .kds-modifiers{margin:3px 0 0 18px;padding:0;color:var(--text-2);font-size:12px;line-height:1.5}
+
     /* ── Empty / loading ── */
     .empty-state{text-align:center;padding:80px 20px}
     .empty-jump{margin-top:28px;padding-top:24px;border-top:1px solid var(--border)}
@@ -8143,8 +8149,16 @@
     function fmtTotal(p){return'£'+(p/100).toFixed(2);}
     function fmtItems(json){
       try{
-        const items=JSON.parse(json);
-        return items.map(i=>`${i.quantity}× ${i.name}`).join(', ');
+        const items=typeof json==='string'?JSON.parse(json):json;
+        if(!Array.isArray(items)||!items.length)return'—';
+        return items.map(i=>{
+          if(!i||typeof i!=='object')return'';
+          // Persisted orders contain names; provisional orders contain modifier objects.
+          const modifiers=(Array.isArray(i.modifiers)?i.modifiers:[])
+            .map(m=>typeof m==='string'?m:(m&&typeof m.name==='string'?m.name:''))
+            .filter(name=>name.trim());
+          return `<div class="kds-item"><div class="kds-item-name">${esc(i.quantity??1)}× ${esc(i.name??'Item')}</div>${modifiers.length?`<ul class="kds-modifiers">${modifiers.map(name=>`<li>${esc(name)}</li>`).join('')}</ul>`:''}</div>`;
+        }).join('')||'—';
       }catch(e){return'—';}
     }
     function fmtActions(o){
@@ -8212,7 +8226,7 @@
                 <div style="font-size:11px;color:var(--text-2);text-align:right">${fmtTime(o.createdAt)}<br><strong style="color:var(--text)">${fmtTotal(o.totalPence)}</strong></div>
               </div>
               <div style="font-size:13px;color:var(--text);font-weight:600">${esc(o.customerName||'Guest')} · ${esc(o.tableNote||'—')}</div>
-              <div style="font-size:12px;color:var(--text-2);line-height:1.4">${esc(fmtItems(o.itemsJson))}</div>
+              <div class="kds-items" style="font-size:12px;line-height:1.4">${fmtItems(o.itemsJson)}</div>
               <div style="display:flex;gap:6px;margin-top:4px">
                 <button class="btn btn-sm" style="flex:1;font-size:11px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:var(--r);cursor:pointer;font-weight:700" onclick="markKioskPaid(${o.id},${o.ticketNumber||0})">Mark Paid</button>
                 <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:6px 10px" onclick="cancelOrder(${o.id},'${(o.tableNote||'').replace(/'/g,"\\'")}',${o.totalPence})">Cancel</button>
@@ -8233,7 +8247,7 @@
       return`<tr>
         <td style="white-space:nowrap;color:var(--text-2);font-size:12px">${ticketTag}${fmtTime(o.createdAt)}</td>
         <td><strong>${o.tableNote||'—'}</strong></td>
-        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fmtItems(o.itemsJson)}</td>
+        <td class="kds-items">${fmtItems(o.itemsJson)}</td>
         <td style="white-space:nowrap;font-weight:600">${fmtTotal(o.totalPence)}${fmtDiscount(o)}</td>
         <td style="color:var(--text-2);font-size:12px">${o.customerName||'Guest'}</td>
         <td><span class="pill ${sc.cls}">${sc.label}</span></td>
