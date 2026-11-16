@@ -1,5 +1,7 @@
 import { accumulateStockOrder } from "./stock-sales";
 import { createHash } from "node:crypto";
+import { mapConcurrent } from "./bounded-work";
+import { logger } from "./lib/logger";
 
 const SQUARE_BASE_URL = process.env.SQUARE_ENVIRONMENT === "production"
   ? "https://connect.squareup.com"
@@ -24,6 +26,7 @@ function getHeaders(apiVersion = "2024-01-18"): Record<string, string> {
 }
 
 async function squareRequest(method: string, path: string, body?: unknown, apiVersion?: string): Promise<any> {
+  const started = Date.now();
   const url = `${SQUARE_BASE_URL}${path}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
@@ -37,6 +40,9 @@ async function squareRequest(method: string, path: string, body?: unknown, apiVe
     clearTimeout(timer);
     if (err?.name === "AbortError") throw new SquareError("Square API request timed out (15 s)", "TIMEOUT", 504);
     throw err;
+  } finally {
+    logger.debug({ method, resource: path.split("/")[2]?.split("?")[0],
+      responseHeadersMs: Date.now() - started }, "Square request timing");
   }
   clearTimeout(timer);
   const data: any = await response.json();
@@ -102,11 +108,21 @@ export function toE164(phone: string): string {
   return `+${digits}`;
 }
 
+let programGeneration = 0;
+let programCache: { value: any; expires: number } | null = null;
+let programFlight: Promise<any> | null = null;
+export function invalidateLoyaltyProgram() { programGeneration++; programCache = null; programFlight = null; }
 export async function getLoyaltyProgram() {
-  const data = await squareRequest("GET", "/v2/loyalty/programs");
-  const program = data.programs?.[0] || data.program;
-  if (!program) return null;
-  return program;
+  if (programCache && Date.now() < programCache.expires) return programCache.value;
+  if (programFlight) return programFlight;
+  const generation = programGeneration;
+  const pending = squareRequest("GET", "/v2/loyalty/programs").then(data => {
+    const value = data.programs?.[0] || data.program || null;
+    if (generation === programGeneration) programCache = { value, expires: Date.now() + 60_000 };
+    return value;
+  });
+  programFlight = pending;
+  try { return await pending; } finally { if (programFlight === pending) programFlight = null; }
 }
 
 export async function searchLoyaltyAccount(phone: string) {
@@ -341,6 +357,7 @@ export async function createLoyaltyRewardTier(
       reward_tier: { name, definition },
     },
   );
+  invalidateLoyaltyProgram();
   return data.reward_tier as { id: string; name: string };
 }
 
@@ -349,6 +366,7 @@ export async function createLoyaltyRewardTier(
 export async function deleteLoyaltyRewardTier(programId: string, tierId: string): Promise<void> {
   try {
     await squareRequest("DELETE", `/v2/loyalty/programs/${programId}/reward-tiers/${tierId}`);
+    invalidateLoyaltyProgram();
   } catch (err: any) {
     console.warn(`[LOYALTY] Could not delete reward tier ${tierId}:`, err?.message);
   }
@@ -1603,6 +1621,8 @@ export interface MenuCategory {
 }
 
 const menuCache = new Map<string, { data: MenuCategory[]; expiry: number }>();
+const menuFlights = new Map<string, Promise<MenuCategory[]>>();
+let menuGeneration = 0;
 
 export function isActiveMenuCatalogObject(object: any): boolean {
   if (object?.is_deleted) return false;
@@ -1646,10 +1666,19 @@ export function itemUsesAnyMenuCategory(
 export async function getMenuFromSquare(
   preferredCategoryIds: ReadonlySet<string> = new Set<string>(),
 ): Promise<MenuCategory[]> {
-  const locationId = getLocationId();
   const cacheKey = Array.from(preferredCategoryIds).sort().join(",");
   const cached = menuCache.get(cacheKey);
   if (cached && Date.now() < cached.expiry) return cached.data;
+  const existing = menuFlights.get(cacheKey);
+  if (existing) return existing;
+  const pending = refreshMenu(preferredCategoryIds, cacheKey, menuGeneration);
+  menuFlights.set(cacheKey, pending);
+  try { return await pending; }
+  finally { if (menuFlights.get(cacheKey) === pending) menuFlights.delete(cacheKey); }
+}
+async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: string, generation: number): Promise<MenuCategory[]> {
+  const refreshStarted = Date.now();
+  const locationId = getLocationId();
 
   let allItems: any[] = [];
   let cursor: string | null = null;
@@ -1678,7 +1707,7 @@ export async function getMenuFromSquare(
   const catNames: Record<string, string> = {};
   const catImageIds: Record<string, string> = {};
   const catUpdatedAt: Record<string, string> = {};
-  if (subcatIds.size > 0) {
+  const categoriesReady = (async () => { if (subcatIds.size > 0) {
     const catData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
       object_ids: Array.from(subcatIds),
     });
@@ -1692,13 +1721,13 @@ export async function getMenuFromSquare(
         catUpdatedAt[o.id] = o.updated_at;
       }
     });
-  }
+  } })();
 
   // Fetch modifier lists
   const modifierListMap: Record<string, ModifierList> = {};
-  if (modifierListIds.size > 0) {
+  const modifiersReady = (async () => { if (modifierListIds.size > 0) {
     const modIds = Array.from(modifierListIds);
-    for (let i = 0; i < modIds.length; i += 100) {
+    await mapConcurrent(Array.from({ length: Math.ceil(modIds.length / 100) }, (_, n) => n * 100), 2, async i => {
       try {
         const chunk = modIds.slice(i, i + 100);
         const modData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
@@ -1723,11 +1752,13 @@ export async function getMenuFromSquare(
       } catch {
         // Non-fatal — continue without modifiers for this chunk
       }
-    }
-  }
-
-  // Collect all image IDs referenced by items and categories
+    });
+  } })();
+  const imageUrlMap: Record<string, string> = {};
   const itemImageIds: Record<string, string> = {};
+  await Promise.all([modifiersReady, (async () => {
+  await categoriesReady;
+  // Collect all image IDs referenced by items and categories
   items.forEach((item) => {
     if (item.item_data?.image_ids?.[0]) {
       itemImageIds[item.id] = item.item_data.image_ids[0];
@@ -1737,9 +1768,8 @@ export async function getMenuFromSquare(
   const allImageObjectIds = [
     ...new Set([...Object.values(itemImageIds), ...Object.values(catImageIds)]),
   ];
-  const imageUrlMap: Record<string, string> = {};
   if (allImageObjectIds.length > 0) {
-    for (let i = 0; i < allImageObjectIds.length; i += 100) {
+    await mapConcurrent(Array.from({ length: Math.ceil(allImageObjectIds.length / 100) }, (_, n) => n * 100), 2, async i => {
       try {
         const chunk = allImageObjectIds.slice(i, i + 100);
         const imgData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
@@ -1751,8 +1781,9 @@ export async function getMenuFromSquare(
       } catch {
         // Non-fatal — continue without images for this chunk
       }
-    }
+    });
   }
+  })()]);
 
   const categoryMap: Record<string, { name: string; imageUrl?: string; updatedAt?: string; items: MenuItem[] }> = {};
   items.forEach((item) => {
@@ -1830,11 +1861,14 @@ export async function getMenuFromSquare(
 
   // Square catalog webhooks clear this immediately. The short TTL is a fallback
   // for venues whose webhook subscription does not include catalog updates.
-  menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60 * 1000 });
+  if (generation === menuGeneration) menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60 * 1000 });
+  logger.info({ refreshMs: Date.now() - refreshStarted, categories: result.length }, "Square menu refresh completed");
   return result;
 }
 
 export function invalidateMenuCache() {
+  menuGeneration++;
+  menuFlights.clear();
   menuCache.clear();
 }
 

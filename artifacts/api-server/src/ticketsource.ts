@@ -1,3 +1,5 @@
+import { mapConcurrent } from "./bounded-work";
+import { logger } from "./lib/logger";
 interface TicketSourceEvent {
   id: string;
   type: string;
@@ -50,6 +52,8 @@ export interface AppEvent {
 
 let cachedEvents: AppEvent[] = [];
 let lastFetchTime = 0;
+let refresh: Promise<AppEvent[]> | null = null;
+let generation = 0;
 const CACHE_DURATION_MS = 10 * 60 * 1000;
 
 function parseIso(iso: string): { date: string; time: string } {
@@ -61,8 +65,17 @@ function parseIso(iso: string): { date: string; time: string } {
 }
 
 export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
+  if (lastFetchTime && Date.now() - lastFetchTime < CACHE_DURATION_MS) return cachedEvents;
+  if (refresh) return refresh;
+  const pending = refreshEvents(generation);
+  refresh = pending;
+  try { return await pending; }
+  finally { if (refresh === pending) refresh = null; }
+}
+
+async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
   const now = Date.now();
-  if (cachedEvents.length > 0 && now - lastFetchTime < CACHE_DURATION_MS) {
+  if (lastFetchTime && now - lastFetchTime < CACHE_DURATION_MS) {
     return cachedEvents;
   }
 
@@ -75,6 +88,7 @@ export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
   try {
     const eventsRes = await fetch("https://api.ticketsource.io/events?per_page=100", {
       headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!eventsRes.ok) {
@@ -87,9 +101,7 @@ export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
 
     const allAppEvents: AppEvent[] = [];
 
-    for (const event of tsEvents) {
-      if (event.attributes.archived) continue;
-      if (!event.attributes.activated) continue;
+    await mapConcurrent(tsEvents.filter(event => !event.attributes.archived && event.attributes.activated), 3, async event => {
 
       const imageUrl = event.attributes.images?.find(i => i.type === "banner")?.src
         ?? event.attributes.images?.[0]?.src
@@ -98,10 +110,10 @@ export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
       try {
         const datesRes = await fetch(
           `https://api.ticketsource.io/events/${event.id}/dates?per_page=100`,
-          { headers: { Authorization: `Bearer ${apiKey}` } }
+          { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(15_000) }
         );
 
-        if (!datesRes.ok) continue;
+        if (!datesRes.ok) return;
 
         const datesData: any = await datesRes.json();
         const dates: TicketSourceDate[] = datesData.data || [];
@@ -152,19 +164,22 @@ export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
       } catch (err) {
         console.error(`Error fetching dates for event ${event.id}:`, err);
       }
-    }
+    });
 
     allAppEvents.sort((a, b) => {
+      if (!a.date && !b.date) return a.id.localeCompare(b.id);
       if (!a.date) return 1;
       if (!b.date) return -1;
       const dateCompare = a.date.localeCompare(b.date);
       if (dateCompare !== 0) return dateCompare;
-      return (a.time || "").localeCompare(b.time || "");
+      return (a.time || "").localeCompare(b.time || "") || a.id.localeCompare(b.id);
     });
 
-    cachedEvents = allAppEvents;
-    lastFetchTime = now;
-    console.log(`TicketSource: fetched ${allAppEvents.length} event dates from ${tsEvents.length} events`);
+    if (generation === startGeneration) {
+      cachedEvents = allAppEvents;
+      lastFetchTime = Date.now();
+    }
+    logger.info({ eventCount: tsEvents.length, dateCount: allAppEvents.length, refreshMs: Date.now() - now }, "TicketSource refresh completed");
     return allAppEvents;
   } catch (err) {
     console.error("TicketSource fetch error:", err);
@@ -173,6 +188,8 @@ export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
 }
 
 export function clearEventCache() {
+  generation++;
+  refresh = null;
   cachedEvents = [];
   lastFetchTime = 0;
 }

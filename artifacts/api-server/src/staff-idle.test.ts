@@ -10,7 +10,7 @@ import { registerRoutes } from "./routes/routes";
 test("staff web idle expiry is server enforced; native sessions and polling remain unchanged",async()=>{
   if(process.env.MEMBERSHIP_BILLING_ISOLATED_TEST!=="yes") throw new Error("Isolated test database required");
   const password="Fixture-only-Staff-Idle-2026";
-  const hashed=hashPassword(password);
+  const hashed=await hashPassword(password);
   const [user]=await db.insert(staffUsers).values({username:"fixture-idle",passwordHash:hashed.hash,passwordSalt:hashed.salt,mustChangePassword:false,role:"staff"}).returning();
   const app=express();app.use(express.json());
   const server=await registerRoutes(app);

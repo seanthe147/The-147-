@@ -1551,16 +1551,16 @@ function validatePasswordStrength(password: string): string | null {
 // Verify a staff credential against either their password (preferred) or their
 // legacy numeric PIN (fallback). Used by sensitive in-app actions like refunds
 // where staff confirm their identity.
-function verifyStaffCredential(
+async function verifyStaffCredential(
   credential: string,
   user: { passwordHash: string | null; passwordSalt: string | null; pinHash: string | null; pinSalt: string | null }
-): boolean {
+): Promise<boolean> {
   if (!credential) return false;
   if (user.passwordHash && user.passwordSalt) {
-    if (verifyPassword(credential, user.passwordHash, user.passwordSalt)) return true;
+    if (await verifyPassword(credential, user.passwordHash, user.passwordSalt)) return true;
   }
   if (user.pinHash && user.pinSalt && /^\d{4,8}$/.test(credential)) {
-    if (verifyPin(credential, user.pinHash, user.pinSalt)) return true;
+    if (await verifyPin(credential, user.pinHash, user.pinSalt)) return true;
   }
   return false;
 }
@@ -1801,14 +1801,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (passwordError) {
         return res.status(400).json({ message: passwordError });
       }
-      const hashed = hashPassword(password);
+      const hashed = await hashPassword(password);
       pwHash = hashed.hash;
       pwSalt = hashed.salt;
     } else {
       if (typeof pin !== "string" || pin.length < 4 || pin.length > 8 || !/^\d+$/.test(pin)) {
         return res.status(400).json({ message: "Password is required (min 10 characters, must include a letter and a number)" });
       }
-      const hashed = hashPin(pin);
+      const hashed = await hashPin(pin);
       pinHash = hashed.hash;
       pinSalt = hashed.salt;
     }
@@ -1908,7 +1908,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let authed = false;
 
       if (staffUser.passwordHash && staffUser.passwordSalt) {
-        if (verifyPassword(credential, staffUser.passwordHash, staffUser.passwordSalt)) {
+        if (await verifyPassword(credential, staffUser.passwordHash, staffUser.passwordSalt)) {
           authed = true;
         }
       }
@@ -1926,7 +1926,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       //      mistyped long password from being matched against a 4-8 digit
       //      PIN by accident.
       if (!authed && staffUser.pinHash && staffUser.pinSalt && /^\d{4,8}$/.test(credential)) {
-        if (verifyPin(credential, staffUser.pinHash, staffUser.pinSalt)) {
+        if (await verifyPin(credential, staffUser.pinHash, staffUser.pinSalt)) {
           authed = true;
           // Force password setup on next step — they sign in with the
           // (possibly freshly-reset) PIN exactly once, then the
@@ -2044,11 +2044,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(400).json({ message: "This account uses a password — please use Change Password instead." });
     }
 
-    if (!verifyPin(currentPin, staffUser.pinHash, staffUser.pinSalt)) {
+    if (!await verifyPin(currentPin, staffUser.pinHash, staffUser.pinSalt)) {
       return res.status(401).json({ message: "Current PIN is incorrect" });
     }
 
-    const { hash, salt } = hashPin(newPin);
+    const { hash, salt } = await hashPin(newPin);
     await storage.updateStaffPin(username, hash, salt);
     // Self-initiated rotation: revoke every OTHER session for this user so a
     // forgotten device or stolen token cannot survive the change. The token
@@ -2098,22 +2098,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Current password is required" });
       }
       if (hasPassword) {
-        if (!verifyPassword(currentPassword, staffUser.passwordHash!, staffUser.passwordSalt!)) {
+        if (!await verifyPassword(currentPassword, staffUser.passwordHash!, staffUser.passwordSalt!)) {
           return res.status(401).json({ message: "Current password is incorrect" });
         }
       } else if (staffUser.pinHash && staffUser.pinSalt) {
         // No password yet but also not flagged forced — accept old PIN.
-        if (!verifyPin(currentPassword, staffUser.pinHash, staffUser.pinSalt)) {
+        if (!await verifyPin(currentPassword, staffUser.pinHash, staffUser.pinSalt)) {
           return res.status(401).json({ message: "Current credential is incorrect" });
         }
       }
     }
 
-    if (hasPassword && verifyPassword(newPassword, staffUser.passwordHash!, staffUser.passwordSalt!)) {
+    if (hasPassword && await verifyPassword(newPassword, staffUser.passwordHash!, staffUser.passwordSalt!)) {
       return res.status(400).json({ message: "New password must be different from current password" });
     }
 
-    const { hash, salt } = hashPassword(newPassword);
+    const { hash, salt } = await hashPassword(newPassword);
     await storage.updateStaffPassword(username, hash, salt, false);
     // Self-initiated rotation: revoke every OTHER session for this user. The
     // bearer token making this request is preserved so the user stays signed
@@ -2159,7 +2159,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ message: "Only owner accounts may reset another owner's credentials" });
     }
 
-    const { hash, salt } = hashPassword(tempPassword);
+    const { hash, salt } = await hashPassword(tempPassword);
     // mustChangePassword=true so the user is forced to pick a new one immediately.
     await storage.updateStaffPassword(staffUser.username, hash, salt, true);
     // Owner-initiated rotation: kill every session this user currently holds
@@ -2196,7 +2196,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ message: "Only owner accounts may reset another owner's credentials" });
     }
 
-    const { hash, salt } = hashPin(newPin);
+    const { hash, salt } = await hashPin(newPin);
     await storage.updateStaffPin(username.trim(), hash, salt);
     // Owner-initiated rotation: revoke existing sessions for this user.
     await storage.invalidateStaffSessionsByUserId(staffUser.id).catch(() => undefined);
@@ -4398,6 +4398,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     }
 
     if (eventType === "catalog.version.updated") {
+      square.invalidateLoyaltyProgram();
       square.invalidateMenuCache();
       return res.sendStatus(200);
     }
@@ -8372,7 +8373,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     if (staffUsername) {
       if (!pin) return res.status(400).json({ message: "Password required to authorise this action" });
       const staffUser = await storage.getStaffUserByUsername(staffUsername);
-      if (!staffUser || !verifyStaffCredential(String(pin), staffUser)) {
+      if (!staffUser || !await verifyStaffCredential(String(pin), staffUser)) {
         return res.status(401).json({ message: "Incorrect password" });
       }
     }
@@ -8601,7 +8602,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     if (staffUsername) {
       if (!pin) return res.status(400).json({ message: "Password required to authorise this action" });
       const staffUser = await storage.getStaffUserByUsername(staffUsername);
-      if (!staffUser || !verifyStaffCredential(String(pin), staffUser)) {
+      if (!staffUser || !await verifyStaffCredential(String(pin), staffUser)) {
         return res.status(401).json({ message: "Incorrect password" });
       }
     }
@@ -9518,7 +9519,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         return res.json({ configured: true, active: true, linked: false, hasPhone: false, program: baseProgram, account: null });
       }
 
-      // Always run the email-based search in parallel with the cached-ID
+      // On initial linkage, identity change or freshness expiry, reconcile the
+      // email-based search in parallel with the cached-ID
       // lookup. This guards against the case where the cache points to a
       // low-balance stub account (e.g. created at the till with only a phone
       // mapping) while the customer's real account is linked to their Square
@@ -9532,10 +9534,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // would cause a reliable loyalty link to be repeatedly broken whenever
       // Square has a brief outage. We only evict the cached ID when at least
       // one search definitively confirmed no matching account exists.
+      const { loyaltySnapshot, primaryLoyaltyAccount } = await import("../loyalty-refresh");
+      const snapshot = await loyaltySnapshot(customer, async () => {
       const _ERR = Symbol("err");
 
       const cachedIdPromise: Promise<any> = customer.squareLoyaltyAccountId
-        ? square.getLoyaltyAccount(customer.squareLoyaltyAccountId).catch(() => _ERR)
+        ? square.getLoyaltyAccount(customer.squareLoyaltyAccountId).catch(error =>
+          error instanceof square.SquareError && error.statusCode === 404 ? null : _ERR)
         : Promise.resolve(null);
 
       const emailSearchPromise: Promise<any> = customer.email
@@ -9559,8 +9564,9 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       const emailAccount  = emailResult  === _ERR ? null : emailResult;
       const phoneAccount  = phoneResult  === _ERR ? null : phoneResult;
 
-      // If every branch threw, we have no reliable signal — keep the cache intact.
-      const allErrored = cachedResult === _ERR && emailResult === _ERR && phoneResult === _ERR;
+      const reliable = cachedResult !== _ERR && emailResult !== _ERR && phoneResult !== _ERR;
+      if (customer.squareLoyaltyAccountId && cachedResult === _ERR)
+        throw new Error("The linked loyalty account is temporarily unavailable");
 
       // Collect all distinct accounts found, keyed by ID.
       const candidates = new Map<string, any>();
@@ -9568,30 +9574,22 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       if (emailAccount?.id)  candidates.set(emailAccount.id,  emailAccount);
       if (phoneAccount?.id)  candidates.set(phoneAccount.id,  phoneAccount);
 
-      let account: any = null;
-      if (candidates.size === 0) {
-        account = null;
-      } else if (candidates.size === 1) {
-        account = candidates.values().next().value;
-      } else {
-        // Multiple distinct accounts — pick the one with the highest lifetime
-        // points. That is always the customer's primary account.
-        let best: any = null;
-        for (const a of candidates.values()) {
-          if (!best || (a.lifetime_points ?? 0) > (best.lifetime_points ?? 0)) best = a;
-        }
-        account = best;
-      }
+      const account = primaryLoyaltyAccount([...candidates.values()]);
 
       if (account?.id) {
-        if (account.id !== customer.squareLoyaltyAccountId) {
+        if (reliable && account.id !== customer.squareLoyaltyAccountId) {
           await storage.setSquareLoyaltyAccountId(customerId, account.id);
         }
-      } else if (customer.squareLoyaltyAccountId && !allErrored) {
-        // Only clear the stale cached ID when at least one search returned a
-        // definitive "not found" — never on a total Square API failure.
+      } else if (customer.squareLoyaltyAccountId && cachedResult !== _ERR && emailResult !== _ERR && phoneResult !== _ERR) {
+        // Only clear a stale link when every lookup succeeded and found nothing.
         await storage.setSquareLoyaltyAccountId(customerId, null);
       }
+      if (!account && (cachedResult === _ERR || emailResult === _ERR || phoneResult === _ERR))
+        throw new Error("Loyalty account lookup temporarily unavailable");
+      return { account, reliable };
+      });
+      let account = snapshot.account ? { ...snapshot.account } : null;
+      let birthdayChanged = false;
 
       if (!account) {
         return res.json({
@@ -9630,29 +9628,26 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               `Birthday bonus ${year}`,
               `birthday-${customerId}-${year}`,
             );
+            birthdayChanged = true;
             // Square confirmed (or deduped). Persist the marker so next call
             // can short-circuit. If this DB write fails the next /me request
             // will simply call Square again with the same idempotency key —
             // no double-credit, just an extra Square round-trip.
             await storage.setLastBirthdayBonusYear(customerId, year);
             birthdayAwarded = true;
-            // Reflect the new balance immediately.
-            try {
-              const refreshed = await square.getLoyaltyAccount(account.id);
-              if (refreshed) account = refreshed;
-            } catch {
-              account.balance = (account.balance ?? 0) + config.birthdayBonus;
-            }
           } catch (bErr: any) {
             console.error(`[LOYALTY] Birthday bonus failed for customer ${customerId}:`, bErr.message);
           }
         }
       }
 
-      const [events, rewards] = await Promise.all([
+      const [currentAccount, events, rewards] = birthdayChanged ? await Promise.all([
+        square.getLoyaltyAccount(account.id),
         square.searchLoyaltyEvents(account.id, 15).catch(() => []),
         square.searchIssuedRewards(account.id).catch(() => []),
-      ]);
+      ]) : [account, snapshot.events, snapshot.rewards];
+      if (!currentAccount) throw new Error("The updated loyalty balance is temporarily unavailable");
+      account = currentAccount;
 
       res.json({
         configured: true,
@@ -11047,7 +11042,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         }
         return res.status(200).json({ success: true });
       }
-      const { hash, salt } = hashPin(password);
+      const { hash, salt } = await hashPin(password);
       const passwordHash = `${salt}:${hash}`;
       // Generate an email verification token (raw token sent in link, only its hash stored)
       const verifyTokenRaw = randomBytes(32).toString("hex");
@@ -11089,7 +11084,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         return res.status(401).json({ message: "Invalid email or password" });
       }
       const [salt, storedHash] = customer.passwordHash.split(":");
-      if (!salt || !storedHash || !verifyPin(password, storedHash, salt)) {
+      if (!salt || !storedHash || !await verifyPin(password, storedHash, salt)) {
         recordCustomerLoginFailure(clientIp);
         return res.status(401).json({ message: "Invalid email or password" });
       }
@@ -11183,7 +11178,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     // this link. Rotate it and invalidate all sessions atomically so the
     // email owner must choose their own password through the existing reset
     // flow before the account becomes usable.
-    const replacement = hashPin(randomBytes(48).toString("hex"));
+    const replacement = await hashPin(randomBytes(48).toString("hex"));
     const verified = await storage.verifyCustomerEmailAndRotatePassword(
       customer.id,
       tokenHash,
@@ -11331,7 +11326,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       if (!customer.emailVerified) {
         return res.status(403).json({ code: "EMAIL_NOT_VERIFIED", message: "Please verify your email address before resetting your password." });
       }
-      const { hash, salt } = hashPin(password);
+      const { hash, salt } = await hashPin(password);
       const passwordHash = `${salt}:${hash}`;
       await storage.setCustomerPassword(customer.id, passwordHash);
       res.json({ success: true });

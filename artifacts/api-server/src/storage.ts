@@ -260,6 +260,8 @@ export async function runStartupMigrations() {
       );
     `);
     await client.query(`ALTER TABLE membership_billing_states ADD COLUMN IF NOT EXISTS recurring_start_date TEXT;`);
+    await client.query(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS loyalty_reconciled_at TIMESTAMP,
+      ADD COLUMN IF NOT EXISTS loyalty_identity_version TEXT;`);
     await client.query(`CREATE TABLE IF NOT EXISTS membership_billing_operations (
       subscription_id INTEGER PRIMARY KEY REFERENCES membership_subscriptions(id) ON DELETE CASCADE,
       id TEXT NOT NULL, intent TEXT NOT NULL, phase TEXT NOT NULL, snapshot TEXT NOT NULL,
@@ -2154,7 +2156,7 @@ export class DatabaseStorage implements IStorage {
   // requests don't need to search Square by phone number every time. Plain
   // text — Square's account IDs are non-secret identifiers.
   async setSquareLoyaltyAccountId(id: number, accountId: string | null): Promise<void> {
-    await db.update(customers).set({ squareLoyaltyAccountId: accountId }).where(eq(customers.id, id));
+    await db.update(customers).set({ squareLoyaltyAccountId: accountId, loyaltyReconciledAt: null }).where(eq(customers.id, id));
   }
 
   // Track which calendar year we last awarded the birthday bonus to a

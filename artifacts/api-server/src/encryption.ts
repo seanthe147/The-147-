@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, createHash, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, createHash, scrypt } from "node:crypto";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
@@ -48,14 +48,29 @@ export function hashEmail(email: string): string {
   return createHash("sha256").update(email.toLowerCase().trim()).digest("hex");
 }
 
-export function hashPin(pin: string, salt?: string): { hash: string; salt: string } {
+let activeDerivations = 0;
+const derivationQueue: Array<() => void> = [];
+async function derive(pin: string, salt: string): Promise<Buffer> {
+  if (activeDerivations >= 2) {
+    if (derivationQueue.length >= 64) throw new Error("Sign-in is busy. Please try again shortly.");
+    await new Promise<void>(resolve => derivationQueue.push(resolve));
+  } else activeDerivations++;
+  try {
+    return await new Promise<Buffer>((resolve, reject) =>
+      scrypt(pin, salt, 64, (error, key) => error ? reject(error) : resolve(key)));
+  } finally {
+    const next = derivationQueue.shift();
+    if (next) next(); else activeDerivations--;
+  }
+}
+export async function hashPin(pin: string, salt?: string): Promise<{ hash: string; salt: string }> {
   const useSalt = salt || randomBytes(SALT_LENGTH).toString("hex");
-  const derived = scryptSync(pin, useSalt, 64);
+  const derived = await derive(pin, useSalt);
   return { hash: derived.toString("hex"), salt: useSalt };
 }
 
-export function verifyPin(pin: string, storedHash: string, salt: string): boolean {
-  const { hash } = hashPin(pin, salt);
+export async function verifyPin(pin: string, storedHash: string, salt: string): Promise<boolean> {
+  const { hash } = await hashPin(pin, salt);
   if (hash.length !== storedHash.length) return false;
   const bufA = Buffer.from(hash);
   const bufB = Buffer.from(storedHash);
@@ -68,10 +83,10 @@ export function verifyPin(pin: string, storedHash: string, salt: string): boolea
 
 // Passwords use the same scrypt+salt scheme as PINs.
 // Aliased separately so it's clear at the call site.
-export function hashPassword(password: string, salt?: string): { hash: string; salt: string } {
+export function hashPassword(password: string, salt?: string): Promise<{ hash: string; salt: string }> {
   return hashPin(password, salt);
 }
 
-export function verifyPassword(password: string, storedHash: string, salt: string): boolean {
+export function verifyPassword(password: string, storedHash: string, salt: string): Promise<boolean> {
   return verifyPin(password, storedHash, salt);
 }

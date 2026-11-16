@@ -333,6 +333,9 @@ export const customers = pgTable("customers", {
   // search by phone on every request and so we can skip the phone+OTP flow
   // entirely once the customer has signed into their main account.
   squareLoyaltyAccountId: text("square_loyalty_account_id"),
+  loyaltyReconciledAt: timestamp("loyalty_reconciled_at"),
+  // Operational freshness fingerprint, not a searchable customer index.
+  loyaltyIdentityVersion: text("loyalty_identity_version"),
   // Date of birth, stored encrypted as ISO YYYY-MM-DD. Used to grant a
   // birthday-week loyalty bonus. Optional — customers may decline to share.
   dateOfBirth: text("date_of_birth"),
