@@ -1,4 +1,8 @@
 import { createCipheriv, createDecipheriv, randomBytes, createHash, scrypt } from "node:crypto";
+import { createLimiter } from "./concurrency";
+
+// Leave worker-pool capacity for filesystem/DNS work; bound queued login work.
+const deriveCredential = createLimiter(2, 64);
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
@@ -48,24 +52,11 @@ export function hashEmail(email: string): string {
   return createHash("sha256").update(email.toLowerCase().trim()).digest("hex");
 }
 
-let activeDerivations = 0;
-const derivationQueue: Array<() => void> = [];
-async function derive(pin: string, salt: string): Promise<Buffer> {
-  if (activeDerivations >= 2) {
-    if (derivationQueue.length >= 64) throw new Error("Sign-in is busy. Please try again shortly.");
-    await new Promise<void>(resolve => derivationQueue.push(resolve));
-  } else activeDerivations++;
-  try {
-    return await new Promise<Buffer>((resolve, reject) =>
-      scrypt(pin, salt, 64, (error, key) => error ? reject(error) : resolve(key)));
-  } finally {
-    const next = derivationQueue.shift();
-    if (next) next(); else activeDerivations--;
-  }
-}
 export async function hashPin(pin: string, salt?: string): Promise<{ hash: string; salt: string }> {
   const useSalt = salt || randomBytes(SALT_LENGTH).toString("hex");
-  const derived = await derive(pin, useSalt);
+  const derived = await deriveCredential(() => new Promise<Buffer>((resolve, reject) => {
+    scrypt(pin, useSalt, 64, (error, key) => error ? reject(error) : resolve(key));
+  }));
   return { hash: derived.toString("hex"), salt: useSalt };
 }
 

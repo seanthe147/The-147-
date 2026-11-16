@@ -15,6 +15,7 @@ import { and as dAnd, eq as dEq, desc as dDesc, isNotNull as dIsNotNull, sql as 
 import { getServerFeatureFlags } from "../featureFlags";
 import { hashPin, verifyPin, hashPassword, verifyPassword, hashEmail, decrypt } from "../encryption";
 import * as square from "../square";
+import { readLoyalty } from "../loyalty-read";
 import { birthdayError } from "../customer-birthday";
 import { notifyMembershipPaymentFailure } from "../membership-failure-notifications";
 import { alignBillingStart, billingState, recordBillingTerms, migrationOffer, prepareMigrationOffer, migrationBillingStart, membershipSignupGuard, reconcileScheduledMembership, registerMembershipBilling, syncPaidMembershipGroups } from "../membership-billing";
@@ -9519,75 +9520,16 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         return res.json({ configured: true, active: true, linked: false, hasPhone: false, program: baseProgram, account: null });
       }
 
-      // On initial linkage, identity change or freshness expiry, reconcile the
-      // email-based search in parallel with the cached-ID
-      // lookup. This guards against the case where the cache points to a
-      // low-balance stub account (e.g. created at the till with only a phone
-      // mapping) while the customer's real account is linked to their Square
-      // customer profile with a much higher balance. When the two paths
-      // return different accounts we always prefer the one with more
-      // lifetime points — that is definitively their main account.
-      //
-      // IMPORTANT: we distinguish between a search that errored (Square API
-      // transient failure) and one that returned a genuine empty result.
-      // If every lookup errors we must NOT clear the cached account ID — that
-      // would cause a reliable loyalty link to be repeatedly broken whenever
-      // Square has a brief outage. We only evict the cached ID when at least
-      // one search definitively confirmed no matching account exists.
-      const { loyaltySnapshot, primaryLoyaltyAccount } = await import("../loyalty-refresh");
-      const snapshot = await loyaltySnapshot(customer, async () => {
-      const _ERR = Symbol("err");
-
-      const cachedIdPromise: Promise<any> = customer.squareLoyaltyAccountId
-        ? square.getLoyaltyAccount(customer.squareLoyaltyAccountId).catch(error =>
-          error instanceof square.SquareError && error.statusCode === 404 ? null : _ERR)
-        : Promise.resolve(null);
-
-      const emailSearchPromise: Promise<any> = customer.email
-        ? square.searchSquareCustomerByEmail(customer.email)
-            .then((sqCust) => sqCust?.id ? square.searchLoyaltyAccountByCustomerId(sqCust.id) : null)
-            .catch(() => _ERR)
-        : Promise.resolve(null);
-
-      const phoneSearchPromise: Promise<any> = hasPhone
-        ? square.searchLoyaltyAccount(phoneCleaned!).catch(() => _ERR)
-        : Promise.resolve(null);
-
-      const [cachedResult, emailResult, phoneResult] = await Promise.all([
-        cachedIdPromise,
-        emailSearchPromise,
-        phoneSearchPromise,
+      const [loyalty, config] = await Promise.all([
+        readLoyalty(customer, {
+          ...square,
+          getSetting: key => storage.getSetting(key),
+          setSetting: (key, value) => storage.setSetting(key, value),
+          setSquareLoyaltyAccountId: (id, accountId) => storage.setSquareLoyaltyAccountId(id, accountId),
+        }),
+        loadLoyaltyConfig(),
       ]);
-
-      // Filter out error sentinels — treat them as "unknown", not "not found".
-      const cachedAccount = cachedResult === _ERR ? null : cachedResult;
-      const emailAccount  = emailResult  === _ERR ? null : emailResult;
-      const phoneAccount  = phoneResult  === _ERR ? null : phoneResult;
-
-      const reliable = cachedResult !== _ERR && emailResult !== _ERR && phoneResult !== _ERR;
-
-      // Collect all distinct accounts found, keyed by ID.
-      const candidates = new Map<string, any>();
-      if (cachedAccount?.id) candidates.set(cachedAccount.id, cachedAccount);
-      if (emailAccount?.id)  candidates.set(emailAccount.id,  emailAccount);
-      if (phoneAccount?.id)  candidates.set(phoneAccount.id,  phoneAccount);
-
-      const account = primaryLoyaltyAccount([...candidates.values()]);
-
-      if (account?.id) {
-        if (reliable && account.id !== customer.squareLoyaltyAccountId) {
-          await storage.setSquareLoyaltyAccountId(customerId, account.id);
-        }
-      } else if (customer.squareLoyaltyAccountId && cachedResult !== _ERR && emailResult !== _ERR && phoneResult !== _ERR) {
-        // Only clear a stale link when every lookup succeeded and found nothing.
-        await storage.setSquareLoyaltyAccountId(customerId, null);
-      }
-      if (!account && (cachedResult === _ERR || emailResult === _ERR || phoneResult === _ERR))
-        throw new Error("Loyalty account lookup temporarily unavailable");
-      return { account, reliable };
-      });
-      let account = snapshot.account ? { ...snapshot.account } : null;
-      let birthdayChanged = false;
+      let { account, events, rewards } = loyalty;
 
       if (!account) {
         return res.json({
@@ -9605,7 +9547,6 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // marks the customer "awarded" without actually crediting points.
       // Concurrent /me calls are safe — Square's idempotency guarantees a
       // single credit even if two requests slip past the cached marker check.
-      const config = await loadLoyaltyConfig();
       const now = new Date();
       const year = now.getFullYear();
       const window = birthdayWindowForYear(customer.dateOfBirth, year);
@@ -9619,6 +9560,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           config.birthdayBonus > 0 &&
           (customer.lastBirthdayBonusYear ?? 0) < year
         ) {
+          let creditConfirmed = false;
           try {
             await square.adjustLoyaltyPoints(
               account.id,
@@ -9626,26 +9568,31 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               `Birthday bonus ${year}`,
               `birthday-${customerId}-${year}`,
             );
-            birthdayChanged = true;
+            creditConfirmed = true;
+            birthdayAwarded = true;
             // Square confirmed (or deduped). Persist the marker so next call
             // can short-circuit. If this DB write fails the next /me request
             // will simply call Square again with the same idempotency key —
             // no double-credit, just an extra Square round-trip.
             await storage.setLastBirthdayBonusYear(customerId, year);
-            birthdayAwarded = true;
           } catch (bErr: any) {
             console.error(`[LOYALTY] Birthday bonus failed for customer ${customerId}:`, bErr.message);
           }
+          if (creditConfirmed) {
+            // Do not guess balance + bonus: another request may have already
+            // observed the idempotent credit. Fail/retry if balance is unavailable.
+            const [refreshed, updatedEvents, updatedRewards] = await Promise.all([
+              square.getLoyaltyAccount(account.id),
+              square.searchLoyaltyEvents(account.id, 15).catch(() => events),
+              square.searchIssuedRewards(account.id).catch(() => rewards),
+            ]);
+            events = updatedEvents;
+            rewards = updatedRewards;
+            if (!refreshed) throw new Error("Loyalty balance temporarily unavailable after birthday credit");
+            account = refreshed;
+          }
         }
       }
-
-      const [currentAccount, events, rewards] = birthdayChanged ? await Promise.all([
-        square.getLoyaltyAccount(account.id),
-        square.searchLoyaltyEvents(account.id, 15).catch(() => []),
-        square.searchIssuedRewards(account.id).catch(() => []),
-      ]) : [account, snapshot.events, snapshot.rewards];
-      if (!currentAccount) throw new Error("The updated loyalty balance is temporarily unavailable");
-      account = currentAccount;
 
       res.json({
         configured: true,

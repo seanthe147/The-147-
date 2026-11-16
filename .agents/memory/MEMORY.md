@@ -35,3 +35,4 @@
 - [Unattended Expo dependency checks](expo-dependency-validation.md) — dependency mismatches can prompt indefinitely; CI mode must fail rather than wait for input
 - [Expo static publish Metro startup](expo-static-publish-metro-startup.md) — cold Metro startup can exceed 60 seconds before bundling begins, even when the code is healthy
 - [Dependency compatibility](dependency-remediation-compatibility.md) — exercise codegen and asset processing; type checks miss export-shape breaks and scanners miss local backports
+- [Loyalty read freshness](loyalty-read-freshness.md) — cache reconciliation freshness, never balance; periodically recheck duplicate accounts and preserve mappings on provider failures.

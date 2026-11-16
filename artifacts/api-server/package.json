@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:latency": "node run-square-test.mjs src/latency.test.ts",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
@@ -13,6 +12,7 @@
     "test:staff-idle": "node --experimental-strip-types --test src/staff-idle-client.test.ts",
     "test:stock": "node --experimental-strip-types --test src/stock-finance.test.ts src/stock-validation.test.ts src/stock-estimate.test.ts src/stock-match-allocation.test.ts src/stock-dashboard.test.ts src/stock-repair-plan.test.ts src/stock-keg-packs.test.ts",
     "test:menu": "node run-square-test.mjs src/square-menu.test.ts",
+    "test:latency": "SQUARE_ACCESS_TOKEN=fixture SQUARE_LOC_ID=fixture TICKETSOURCE_API_KEY=fixture node run-square-test.mjs src/latency.test.ts",
     "test:membership-billing": "node run-membership-billing-test.mjs",
     "test:membership-admin": "node run-membership-admin-test.mjs",
     "check:membership-catalog": "node run-membership-catalog-check.mjs",

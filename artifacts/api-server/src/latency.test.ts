@@ -1,4 +1,8 @@
 import { test } from "node:test";
+import "./latency-auth.test";
+import "./latency-loyalty.test";
+import "./latency-loyalty-route.test";
+import "./latency-providers.test";
 import assert from "node:assert/strict";
 import { scryptSync } from "node:crypto";
 import { hashPassword, verifyPassword } from "./encryption";

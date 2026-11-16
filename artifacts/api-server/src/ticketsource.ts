@@ -1,5 +1,6 @@
-import { mapConcurrent } from "./bounded-work";
+import { mapConcurrent } from "./concurrency";
 import { logger } from "./lib/logger";
+
 interface TicketSourceEvent {
   id: string;
   type: string;
@@ -52,8 +53,9 @@ export interface AppEvent {
 
 let cachedEvents: AppEvent[] = [];
 let lastFetchTime = 0;
-let refresh: Promise<AppEvent[]> | null = null;
+let cacheValid = false;
 let generation = 0;
+let refreshPromise: Promise<AppEvent[]> | undefined;
 const CACHE_DURATION_MS = 10 * 60 * 1000;
 
 function parseIso(iso: string): { date: string; time: string } {
@@ -65,34 +67,36 @@ function parseIso(iso: string): { date: string; time: string } {
 }
 
 export async function fetchTicketSourceEvents(): Promise<AppEvent[]> {
-  if (lastFetchTime && Date.now() - lastFetchTime < CACHE_DURATION_MS) return cachedEvents;
-  if (refresh) return refresh;
-  const pending = refreshEvents(generation);
-  refresh = pending;
-  try { return await pending; }
-  finally { if (refresh === pending) refresh = null; }
-}
-
-async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
-  const now = Date.now();
-  if (lastFetchTime && now - lastFetchTime < CACHE_DURATION_MS) {
+  if (cacheValid && Date.now() - lastFetchTime < CACHE_DURATION_MS) {
     return cachedEvents;
   }
+  if (refreshPromise) return refreshPromise;
+  const currentGeneration = generation;
+  const pending = refreshEvents(currentGeneration).finally(() => {
+    if (refreshPromise === pending) refreshPromise = undefined;
+  });
+  refreshPromise = pending;
+  return pending;
+}
 
+async function refreshEvents(currentGeneration: number): Promise<AppEvent[]> {
+  const started = Date.now();
+  let outboundCalls = 0;
   const apiKey = process.env.TICKETSOURCE_API_KEY;
   if (!apiKey) {
-    console.log("TICKETSOURCE_API_KEY not set, returning cached/empty events");
+    logger.warn("TicketSource not configured, returning cached/empty events");
     return cachedEvents;
   }
 
   try {
+    outboundCalls++;
     const eventsRes = await fetch("https://api.ticketsource.io/events?per_page=100", {
       headers: { Authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(15_000),
     });
 
     if (!eventsRes.ok) {
-      console.error("TicketSource events fetch failed:", eventsRes.status, await eventsRes.text());
+      logger.warn({ status: eventsRes.status }, "TicketSource events fetch failed");
       return cachedEvents;
     }
 
@@ -102,13 +106,14 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
     const allAppEvents: AppEvent[] = [];
     let dateLookupFailed = false;
 
-    await mapConcurrent(tsEvents.filter(event => !event.attributes.archived && event.attributes.activated), 3, async event => {
+    await mapConcurrent(tsEvents.filter(event => !event.attributes.archived && event.attributes.activated), 3, async (event) => {
 
       const imageUrl = event.attributes.images?.find(i => i.type === "banner")?.src
         ?? event.attributes.images?.[0]?.src
         ?? null;
 
       try {
+        outboundCalls++;
         const datesRes = await fetch(
           `https://api.ticketsource.io/events/${event.id}/dates?per_page=100`,
           { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(15_000) }
@@ -116,6 +121,7 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
 
         if (!datesRes.ok) {
           dateLookupFailed = true;
+          logger.warn({ status: datesRes.status }, "TicketSource event dates fetch failed");
           return;
         }
 
@@ -167,12 +173,12 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
         }
       } catch (err) {
         dateLookupFailed = true;
-        console.error(`Error fetching dates for event ${event.id}:`, err);
+        logger.warn({ err }, "Error fetching TicketSource event dates");
       }
     });
 
-    // An unavailable date endpoint is not evidence that events were removed.
-    // Keep the previous snapshot and leave freshness expired so recovery retries.
+    // Preserve the last complete snapshot on partial provider failure. Do not
+    // record a failed date lookup as an empty, fresh schedule.
     if (dateLookupFailed) return cachedEvents;
 
     allAppEvents.sort((a, b) => {
@@ -184,21 +190,23 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
       return (a.time || "").localeCompare(b.time || "") || a.id.localeCompare(b.id);
     });
 
-    if (generation === startGeneration) {
+    if (generation === currentGeneration) {
       cachedEvents = allAppEvents;
       lastFetchTime = Date.now();
+      cacheValid = true;
     }
-    logger.info({ eventCount: tsEvents.length, dateCount: allAppEvents.length, refreshMs: Date.now() - now }, "TicketSource refresh completed");
+    logger.info({ durationMs: Date.now() - started, outboundCalls, eventDates: allAppEvents.length }, "TicketSource refresh finished");
     return allAppEvents;
   } catch (err) {
-    console.error("TicketSource fetch error:", err);
+    logger.warn({ err }, "TicketSource fetch error");
     return cachedEvents;
   }
 }
 
 export function clearEventCache() {
   generation++;
-  refresh = null;
+  refreshPromise = undefined;
+  cacheValid = false;
   cachedEvents = [];
   lastFetchTime = 0;
 }

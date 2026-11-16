@@ -1,6 +1,6 @@
 import { accumulateStockOrder } from "./stock-sales";
 import { createHash } from "node:crypto";
-import { mapConcurrent } from "./bounded-work";
+import { createLimiter, mapConcurrent } from "./concurrency";
 import { logger } from "./lib/logger";
 
 const SQUARE_BASE_URL = process.env.SQUARE_ENVIRONMENT === "production"
@@ -108,21 +108,34 @@ export function toE164(phone: string): string {
   return `+${digits}`;
 }
 
-let programGeneration = 0;
-let programCache: { value: any; expires: number } | null = null;
-let programFlight: Promise<any> | null = null;
-export function invalidateLoyaltyProgram() { programGeneration++; programCache = null; programFlight = null; }
+let loyaltyProgramCache: { data: any; expiry: number } | undefined;
+let loyaltyProgramPending: Promise<any> | undefined;
+let loyaltyProgramGeneration = 0;
+
+export function invalidateLoyaltyProgramCache() {
+  loyaltyProgramGeneration++;
+  loyaltyProgramCache = undefined;
+  loyaltyProgramPending = undefined;
+}
+
+// Preserve the existing invalidation API used by catalog webhooks and tests.
+export const invalidateLoyaltyProgram = invalidateLoyaltyProgramCache;
+
 export async function getLoyaltyProgram() {
-  if (programCache && Date.now() < programCache.expires) return programCache.value;
-  if (programFlight) return programFlight;
-  const generation = programGeneration;
+  if (loyaltyProgramCache && Date.now() < loyaltyProgramCache.expiry) return loyaltyProgramCache.data;
+  if (loyaltyProgramPending) return loyaltyProgramPending;
+  const generation = loyaltyProgramGeneration;
   const pending = squareRequest("GET", "/v2/loyalty/programs").then(data => {
-    const value = data.programs?.[0] || data.program || null;
-    if (generation === programGeneration) programCache = { value, expires: Date.now() + 60_000 };
-    return value;
+    const program = data.programs?.[0] || data.program || null;
+    if (generation === loyaltyProgramGeneration) {
+      loyaltyProgramCache = { data: program, expiry: Date.now() + 60_000 };
+    }
+    return program;
+  }).finally(() => {
+    if (loyaltyProgramPending === pending) loyaltyProgramPending = undefined;
   });
-  programFlight = pending;
-  try { return await pending; } finally { if (programFlight === pending) programFlight = null; }
+  loyaltyProgramPending = pending;
+  return pending;
 }
 
 export async function searchLoyaltyAccount(phone: string) {
@@ -357,7 +370,7 @@ export async function createLoyaltyRewardTier(
       reward_tier: { name, definition },
     },
   );
-  invalidateLoyaltyProgram();
+  invalidateLoyaltyProgramCache();
   return data.reward_tier as { id: string; name: string };
 }
 
@@ -366,7 +379,7 @@ export async function createLoyaltyRewardTier(
 export async function deleteLoyaltyRewardTier(programId: string, tierId: string): Promise<void> {
   try {
     await squareRequest("DELETE", `/v2/loyalty/programs/${programId}/reward-tiers/${tierId}`);
-    invalidateLoyaltyProgram();
+    invalidateLoyaltyProgramCache();
   } catch (err: any) {
     console.warn(`[LOYALTY] Could not delete reward tier ${tierId}:`, err?.message);
   }
@@ -1621,8 +1634,10 @@ export interface MenuCategory {
 }
 
 const menuCache = new Map<string, { data: MenuCategory[]; expiry: number }>();
-const menuFlights = new Map<string, Promise<MenuCategory[]>>();
+const menuPending = new Map<string, Promise<MenuCategory[]>>();
 let menuGeneration = 0;
+// Shared across cache keys so simultaneous menus cannot multiply provider load.
+const catalogLimit = createLimiter(3);
 
 export function isActiveMenuCatalogObject(object: any): boolean {
   if (object?.is_deleted) return false;
@@ -1669,22 +1684,40 @@ export async function getMenuFromSquare(
   const cacheKey = Array.from(preferredCategoryIds).sort().join(",");
   const cached = menuCache.get(cacheKey);
   if (cached && Date.now() < cached.expiry) return cached.data;
-  const existing = menuFlights.get(cacheKey);
+  const existing = menuPending.get(cacheKey);
   if (existing) return existing;
-  const pending = refreshMenu(preferredCategoryIds, cacheKey, menuGeneration);
-  menuFlights.set(cacheKey, pending);
-  try { return await pending; }
-  finally { if (menuFlights.get(cacheKey) === pending) menuFlights.delete(cacheKey); }
+  const generation = menuGeneration;
+  const pending = refreshMenu(preferredCategoryIds).then(result => {
+    if (generation === menuGeneration) {
+      menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60_000 });
+    }
+    return result;
+  }).finally(() => {
+    if (menuPending.get(cacheKey) === pending) menuPending.delete(cacheKey);
+  });
+  menuPending.set(cacheKey, pending);
+  return pending;
 }
-async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: string, generation: number): Promise<MenuCategory[]> {
-  const refreshStarted = Date.now();
-  const locationId = getLocationId();
 
+async function refreshMenu(preferredCategoryIds: ReadonlySet<string>): Promise<MenuCategory[]> {
+  const locationId = getLocationId();
+  const started = Date.now();
+  let outboundCalls = 0;
+  const request = (method: string, path: string, body?: unknown) => catalogLimit(async () => {
+    const callStarted = Date.now();
+    outboundCalls++;
+    try {
+      return await squareRequest(method, path, body);
+    } finally {
+      logger.debug({ path: path.split("?")[0], durationMs: Date.now() - callStarted }, "Square menu catalog call finished");
+    }
+  });
+  const batches = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
   let allItems: any[] = [];
   let cursor: string | null = null;
   do {
     const url = `/v2/catalog/list?types=ITEM${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-    const data = await squareRequest("GET", url);
+    const data = await request("GET", url);
     allItems = allItems.concat(data.objects || []);
     cursor = data.cursor || null;
   } while (cursor);
@@ -1707,9 +1740,9 @@ async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: 
   const catNames: Record<string, string> = {};
   const catImageIds: Record<string, string> = {};
   const catUpdatedAt: Record<string, string> = {};
-  const categoriesReady = (async () => { if (subcatIds.size > 0) {
-    const catData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
-      object_ids: Array.from(subcatIds),
+  const categoriesPending = mapConcurrent(batches(Array.from(subcatIds)), 3, async (chunk) => {
+    const catData = await request("POST", "/v2/catalog/batch-retrieve", {
+      object_ids: chunk,
     });
     (catData.objects || []).forEach((o: any) => {
       if (!isActiveMenuCatalogObject(o)) return;
@@ -1721,16 +1754,13 @@ async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: 
         catUpdatedAt[o.id] = o.updated_at;
       }
     });
-  } })();
+  });
 
   // Fetch modifier lists
   const modifierListMap: Record<string, ModifierList> = {};
-  const modifiersReady = (async () => { if (modifierListIds.size > 0) {
-    const modIds = Array.from(modifierListIds);
-    await mapConcurrent(Array.from({ length: Math.ceil(modIds.length / 100) }, (_, n) => n * 100), 2, async i => {
+  const modifiersPending = mapConcurrent(batches(Array.from(modifierListIds)), 3, async (chunk) => {
       try {
-        const chunk = modIds.slice(i, i + 100);
-        const modData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
+        const modData = await request("POST", "/v2/catalog/batch-retrieve", {
           object_ids: chunk,
         });
         (modData.objects || []).forEach((o: any) => {
@@ -1752,27 +1782,20 @@ async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: 
       } catch {
         // Non-fatal — continue without modifiers for this chunk
       }
-    });
-  } })();
-  const imageUrlMap: Record<string, string> = {};
-  const itemImageIds: Record<string, string> = {};
-  await Promise.all([modifiersReady, (async () => {
-  await categoriesReady;
+  });
+
   // Collect all image IDs referenced by items and categories
+  const itemImageIds: Record<string, string> = {};
   items.forEach((item) => {
     if (item.item_data?.image_ids?.[0]) {
       itemImageIds[item.id] = item.item_data.image_ids[0];
     }
   });
 
-  const allImageObjectIds = [
-    ...new Set([...Object.values(itemImageIds), ...Object.values(catImageIds)]),
-  ];
-  if (allImageObjectIds.length > 0) {
-    await mapConcurrent(Array.from({ length: Math.ceil(allImageObjectIds.length / 100) }, (_, n) => n * 100), 2, async i => {
+  const imageUrlMap: Record<string, string> = {};
+  const fetchImages = (ids: string[]) => mapConcurrent(batches(ids), 3, async (chunk) => {
       try {
-        const chunk = allImageObjectIds.slice(i, i + 100);
-        const imgData = await squareRequest("POST", "/v2/catalog/batch-retrieve", {
+        const imgData = await request("POST", "/v2/catalog/batch-retrieve", {
           object_ids: chunk,
         });
         (imgData.objects || []).forEach((o: any) => {
@@ -1781,9 +1804,13 @@ async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: 
       } catch {
         // Non-fatal — continue without images for this chunk
       }
-    });
-  }
-  })()]);
+  });
+  const itemImageIdsSet = new Set(Object.values(itemImageIds));
+  const itemImagesPending = fetchImages([...itemImageIdsSet]);
+  const categoryImagesPending = categoriesPending.then(() => fetchImages(
+    [...new Set(Object.values(catImageIds))].filter(id => !itemImageIdsSet.has(id)),
+  ));
+  await Promise.all([modifiersPending, itemImagesPending, categoryImagesPending]);
 
   const categoryMap: Record<string, { name: string; imageUrl?: string; updatedAt?: string; items: MenuItem[] }> = {};
   items.forEach((item) => {
@@ -1861,14 +1888,13 @@ async function refreshMenu(preferredCategoryIds: ReadonlySet<string>, cacheKey: 
 
   // Square catalog webhooks clear this immediately. The short TTL is a fallback
   // for venues whose webhook subscription does not include catalog updates.
-  if (generation === menuGeneration) menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60 * 1000 });
-  logger.info({ refreshMs: Date.now() - refreshStarted, categories: result.length }, "Square menu refresh completed");
+  logger.info({ durationMs: Date.now() - started, outboundCalls, categories: result.length }, "Square menu refresh finished");
   return result;
 }
 
 export function invalidateMenuCache() {
   menuGeneration++;
-  menuFlights.clear();
+  menuPending.clear();
   menuCache.clear();
 }
 
