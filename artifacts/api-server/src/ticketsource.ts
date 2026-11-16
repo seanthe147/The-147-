@@ -100,6 +100,7 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
     const tsEvents: TicketSourceEvent[] = eventsData.data || [];
 
     const allAppEvents: AppEvent[] = [];
+    let dateLookupFailed = false;
 
     await mapConcurrent(tsEvents.filter(event => !event.attributes.archived && event.attributes.activated), 3, async event => {
 
@@ -113,7 +114,10 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
           { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(15_000) }
         );
 
-        if (!datesRes.ok) return;
+        if (!datesRes.ok) {
+          dateLookupFailed = true;
+          return;
+        }
 
         const datesData: any = await datesRes.json();
         const dates: TicketSourceDate[] = datesData.data || [];
@@ -162,9 +166,14 @@ async function refreshEvents(startGeneration: number): Promise<AppEvent[]> {
           }
         }
       } catch (err) {
+        dateLookupFailed = true;
         console.error(`Error fetching dates for event ${event.id}:`, err);
       }
     });
+
+    // An unavailable date endpoint is not evidence that events were removed.
+    // Keep the previous snapshot and leave freshness expired so recovery retries.
+    if (dateLookupFailed) return cachedEvents;
 
     allAppEvents.sort((a, b) => {
       if (!a.date && !b.date) return a.id.localeCompare(b.id);

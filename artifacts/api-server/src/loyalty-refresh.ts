@@ -19,10 +19,8 @@ export async function loyaltySnapshot(customer: Customer, reconcile: () => Promi
     if (fresh) {
       // Balances are never cached: just the mapping validation is reused.
       const [account, events, rewards] = await Promise.all([
-        square.getLoyaltyAccount(customer.squareLoyaltyAccountId!).catch(error => {
-          if (error instanceof square.SquareError && error.statusCode === 404) return null;
-          throw error;
-        }),
+        // A failed direct lookup can still be recovered through identity search.
+        square.getLoyaltyAccount(customer.squareLoyaltyAccountId!).catch(() => null),
         square.searchLoyaltyEvents(customer.squareLoyaltyAccountId!, 15).catch(() => []),
         square.searchIssuedRewards(customer.squareLoyaltyAccountId!).catch(() => []),
       ]);

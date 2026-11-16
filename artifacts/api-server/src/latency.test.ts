@@ -123,3 +123,31 @@ test("menu invalidation rejects stale cache fills and a failed refresh can retry
     invalidateMenuCache();
   }
 });
+
+test("TicketSource date failures are retried rather than cached as empty success", async () => {
+  const original = globalThis.fetch;
+  const key = process.env.TICKETSOURCE_API_KEY;
+  process.env.TICKETSOURCE_API_KEY="fixture-only";
+  let failed = true, lists = 0;
+  globalThis.fetch = async input => {
+    if (!String(input).includes("/dates?")) {
+      lists++;
+      return Response.json({data:[{id:"event",attributes:{name:"Fixture event",activated:true,archived:false}}]});
+    }
+    if(failed) return new Response("temporary failure",{status:503});
+    return Response.json({data:[]});
+  };
+  try {
+    clearEventCache();
+    assert.deepEqual(await fetchTicketSourceEvents(),[]);
+    failed=false;
+    assert.equal((await fetchTicketSourceEvents()).length,1);
+    assert.equal(lists,2,"a failed dates lookup must not fill the empty cache");
+    await fetchTicketSourceEvents();
+    assert.equal(lists,2);
+  } finally {
+    globalThis.fetch=original;
+    if(key===undefined)delete process.env.TICKETSOURCE_API_KEY;else process.env.TICKETSOURCE_API_KEY=key;
+    clearEventCache();
+  }
+});

@@ -9565,8 +9565,6 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       const phoneAccount  = phoneResult  === _ERR ? null : phoneResult;
 
       const reliable = cachedResult !== _ERR && emailResult !== _ERR && phoneResult !== _ERR;
-      if (customer.squareLoyaltyAccountId && cachedResult === _ERR)
-        throw new Error("The linked loyalty account is temporarily unavailable");
 
       // Collect all distinct accounts found, keyed by ID.
       const candidates = new Map<string, any>();

@@ -22,6 +22,7 @@ test("loyalty mapping freshness persists, coalesces, expires and changes with id
   };
   const reconcile = async () => {
     lookups++;
+    if (fail) throw new Error("provider offline");
     const account = primaryLoyaltyAccount([{id:"stub",lifetime_points:2},{id:"main",lifetime_points:100,balance}]);
     await storage.setSquareLoyaltyAccountId(customer.id, account.id);
     return {account,reliable:true};
@@ -38,6 +39,19 @@ test("loyalty mapping freshness persists, coalesces, expires and changes with id
     await assert.rejects(loyaltySnapshot(fresh,reconcile), /offline/);
     assert.equal((await storage.getCustomerById(customer.id))!.squareLoyaltyAccountId,"main");
     fail = false;
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input).includes("/accounts/main")) throw new Error("direct lookup failed");
+      return oldFetch(input, init);
+    };
+    const recovered = await loyaltySnapshot(fresh, async () => ({
+      account: primaryLoyaltyAccount([null, {id:"main",balance:25,lifetime_points:100}]),
+      reliable: false,
+    }));
+    assert.equal(recovered.account.id,"main");
+    assert.equal((await storage.getCustomerById(customer.id))!.squareLoyaltyAccountId,"main");
+    globalThis.fetch = oldFetch;
+    lookups = 1;
     await storage.updateCustomer(customer.id,{phone:"07700900999"});
     fresh=(await storage.getCustomerById(customer.id))!;
     await loyaltySnapshot(fresh,reconcile);
