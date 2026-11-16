@@ -22,6 +22,73 @@ const items = [
   { name: "Legacy lager", quantity: 3 },
   { name: "No additions", quantity: 1, modifiers: [null, {}, 12, "", { name: 42 }] },
 ];
+const customerName = '<img src=x onerror="window.injected=true"> O\'Brien & "Friends"';
+const tableNote = 'Table "7" O\'Brien \\ & <svg onload="window.injected=true"></svg>\n&#39; &quot;';
+
+test("customer and table text stays literal and actions retain exact arguments after refresh", async () => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div id="ordersTableWrap"></div>');
+    await page.evaluate(({ customerName, tableNote }) => {
+      const w = window as any;
+      w.el = (id: string) => document.getElementById(id);
+      w.esc = (value: unknown) => { const d = document.createElement("div"); d.textContent = String(value ?? ""); return d.innerHTML; };
+      w.ORDER_STATUS = {
+        pending: { cls: "", label: "Pending" }, paid: { cls: "", label: "Paid" },
+        ready: { cls: "", label: "Ready" },
+      };
+      w.orders = ["pending", "pending", "paid", "ready", "ready"].map((status, index) => ({
+        id: index + 10, status, paymentMethod: index === 0 ? "counter" : "card",
+        customerName, tableNote: index === 4 ? "" : tableNote,
+        totalPence: 1234 + index, itemsJson: "[]", createdAt: new Date().toISOString(),
+      }));
+      w.api = async () => new Response(JSON.stringify(w.orders), { status: 200 });
+      w.calls = [];
+      for (const action of ["cancelOrder", "refundOrder", "advanceOrder", "revertOrder"]) {
+        w[action] = (...args: unknown[]) => w.calls.push([action, ...args]);
+      }
+    }, { customerName, tableNote });
+    await page.addScriptTag({ content: script });
+    for (let refresh = 0; refresh < 2; refresh++) {
+      await page.evaluate(() => (window as any).loadOrders({ silent: true }));
+      assert.equal(await page.locator("#ordersTableWrap img, #ordersTableWrap svg, #ordersTableWrap script").count(), 0);
+      assert.equal(await page.locator("#ordersTableWrap button[onclick]").count(), 0);
+      const cells = page.locator(".bk-table tbody tr").first().locator("td");
+      assert.equal(await cells.nth(1).textContent(), tableNote);
+      assert.equal(await cells.nth(4).textContent(), customerName);
+      assert.ok((await page.locator("#ordersTableWrap > div").first().textContent())?.includes(`${customerName} · ${tableNote}`));
+      await page.getByRole("button", { name: "Cancel", exact: true }).nth(0).click();
+      await page.getByRole("button", { name: "Cancel", exact: true }).nth(1).click();
+      await page.getByRole("button", { name: "Refund", exact: true }).click();
+      await page.getByRole("button", { name: "Delivered", exact: true }).click();
+      await page.getByRole("button", { name: "Collected", exact: true }).click();
+      await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+      assert.deepEqual(await page.evaluate(() => (window as any).calls.splice(0)), [
+        ["cancelOrder", 10, tableNote, 1234],
+        ["cancelOrder", 11, tableNote, 1235],
+        ["refundOrder", 12, tableNote, 1236],
+        ["advanceOrder", 13, "delivered", "Delivered"],
+        ["advanceOrder", 14, "collected", "Collected"],
+        ["revertOrder", 13, "Ready"],
+      ]);
+      assert.equal(await page.evaluate(() => (window as any).injected), undefined);
+    }
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.orders[1].customerName = null;
+      w.orders[1].tableNote = null;
+      await w.loadOrders();
+    });
+    const fallbackCells = page.locator(".bk-table tbody tr").first().locator("td");
+    assert.equal(await fallbackCells.nth(1).textContent(), "—");
+    assert.equal(await fallbackCells.nth(4).textContent(), "Guest");
+    await page.getByRole("button", { name: "Cancel", exact: true }).nth(1).click();
+    assert.deepEqual(await page.evaluate(() => (window as any).calls), [["cancelOrder", 11, "", 1235]]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test("both KDS views preserve modifiers, escape text, wrap, and retain status controls", async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });

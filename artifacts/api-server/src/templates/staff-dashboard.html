@@ -8161,6 +8161,12 @@
         }).join('')||'—';
       }catch(e){return'—';}
     }
+    // Keep action arguments in closures, never in HTML/inline JavaScript.
+    const orderActions=[];
+    function bindOrderAction(action){
+      const index=orderActions.push(action)-1;
+      return `data-order-action="${index}"`;
+    }
     function fmtActions(o){
       // Kitchen lifecycle controls — forward-only transitions. The final
       // step is "Delivered" when the order has a table note (table service)
@@ -8172,17 +8178,17 @@
           ? 'font-size:11px;padding:4px 10px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);cursor:pointer'
           : 'font-size:11px;padding:4px 10px';
         const cls=primary?'btn btn-sm':'btn btn-secondary btn-sm';
-        return `<button class="${cls}" style="${style}" onclick="advanceOrder(${o.id},'${status}','${esc(label)}')">${label}</button>`;
+        return `<button class="${cls}" style="${style}" ${bindOrderAction(()=>advanceOrder(o.id,status,label))}>${label}</button>`;
       };
-      const cancelBtn=`<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 10px" onclick="cancelOrder(${o.id},'${(o.tableNote||'').replace(/'/g,"\\'")}',${o.totalPence})">Cancel</button>`;
-      const refundBtn=`<button class="btn btn-sm" style="font-size:11px;padding:4px 10px;background:var(--red);color:#fff;border:none;border-radius:var(--r);cursor:pointer" onclick="refundOrder(${o.id},'${(o.tableNote||'').replace(/'/g,"\\'")}',${o.totalPence})">Refund</button>`;
-      const markPaidBtn=`<button class="btn btn-sm" style="font-size:11px;padding:4px 10px;background:#16a34a;color:#fff;border:none;border-radius:var(--r);cursor:pointer;font-weight:700" onclick="markKioskPaid(${o.id},${o.ticketNumber||0})">Mark Paid</button>`;
+      const cancelBtn=`<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:4px 10px" ${bindOrderAction(()=>cancelOrder(o.id,o.tableNote||'',o.totalPence))}>Cancel</button>`;
+      const refundBtn=`<button class="btn btn-sm" style="font-size:11px;padding:4px 10px;background:var(--red);color:#fff;border:none;border-radius:var(--r);cursor:pointer" ${bindOrderAction(()=>refundOrder(o.id,o.tableNote||'',o.totalPence))}>Refund</button>`;
+      const markPaidBtn=`<button class="btn btn-sm" style="font-size:11px;padding:4px 10px;background:#16a34a;color:#fff;border:none;border-radius:var(--r);cursor:pointer;font-weight:700" ${bindOrderAction(()=>markKioskPaid(o.id,o.ticketNumber||0))}>Mark Paid</button>`;
       // "Undo" rolls the order back one kitchen step. Always offered while
       // the order is in a kitchen state (preparing/ready/delivered/collected)
       // — the server enforces the 60s window for non-managers and prompts
       // for a reason after that, so we don't need to gate it client-side.
       const curLabel=(ORDER_STATUS[o.status]||{}).label||o.status;
-      const undoBtn=`<button class="btn btn-secondary btn-sm" title="Undo the last status change" style="font-size:11px;padding:4px 10px" onclick="revertOrder(${o.id},'${esc(curLabel)}')">Undo</button>`;
+      const undoBtn=`<button class="btn btn-secondary btn-sm" title="Undo the last status change" style="font-size:11px;padding:4px 10px" ${bindOrderAction(()=>revertOrder(o.id,curLabel))}>Undo</button>`;
       const wrap=(...btns)=>`<div style="display:flex;gap:6px;flex-wrap:wrap">${btns.join('')}</div>`;
       if(o.status==='pending') {
         // Kiosk (counter-pay) orders need a Mark Paid action so staff can
@@ -8228,8 +8234,8 @@
               <div style="font-size:13px;color:var(--text);font-weight:600">${esc(o.customerName||'Guest')} · ${esc(o.tableNote||'—')}</div>
               <div class="kds-items" style="font-size:12px;line-height:1.4">${fmtItems(o.itemsJson)}</div>
               <div style="display:flex;gap:6px;margin-top:4px">
-                <button class="btn btn-sm" style="flex:1;font-size:11px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:var(--r);cursor:pointer;font-weight:700" onclick="markKioskPaid(${o.id},${o.ticketNumber||0})">Mark Paid</button>
-                <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:6px 10px" onclick="cancelOrder(${o.id},'${(o.tableNote||'').replace(/'/g,"\\'")}',${o.totalPence})">Cancel</button>
+                <button class="btn btn-sm" style="flex:1;font-size:11px;padding:6px 10px;background:#16a34a;color:#fff;border:none;border-radius:var(--r);cursor:pointer;font-weight:700" ${bindOrderAction(()=>markKioskPaid(o.id,o.ticketNumber||0))}>Mark Paid</button>
+                <button class="btn btn-secondary btn-sm" style="font-size:11px;padding:6px 10px" ${bindOrderAction(()=>cancelOrder(o.id,o.tableNote||'',o.totalPence))}>Cancel</button>
               </div>
             </div>`).join('')}
         </div>
@@ -8246,10 +8252,10 @@
         : '';
       return`<tr>
         <td style="white-space:nowrap;color:var(--text-2);font-size:12px">${ticketTag}${fmtTime(o.createdAt)}</td>
-        <td><strong>${o.tableNote||'—'}</strong></td>
+        <td><strong>${esc(o.tableNote||'—')}</strong></td>
         <td class="kds-items">${fmtItems(o.itemsJson)}</td>
         <td style="white-space:nowrap;font-weight:600">${fmtTotal(o.totalPence)}${fmtDiscount(o)}</td>
-        <td style="color:var(--text-2);font-size:12px">${o.customerName||'Guest'}</td>
+        <td style="color:var(--text-2);font-size:12px">${esc(o.customerName||'Guest')}</td>
         <td><span class="pill ${sc.cls}">${sc.label}</span></td>
         <td>${fmtActions(o)}</td>
       </tr>`;}).join('');
@@ -8262,6 +8268,9 @@
           <tbody>${rows}</tbody>
         </table>`;
     wrap.innerHTML = awaitingPanel + tableHtml;
+    wrap.querySelectorAll('[data-order-action]').forEach(button=>{
+      button.addEventListener('click',orderActions[Number(button.dataset.orderAction)]);
+    });
   }
   // Mark a kiosk (counter-pay) order as paid. Confirms first because this
   // permanently moves the order into the kitchen pipeline.
