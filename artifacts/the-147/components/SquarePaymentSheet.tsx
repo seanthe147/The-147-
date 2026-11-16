@@ -30,7 +30,7 @@ import {
 export interface SquarePaymentSheetProps {
   visible: boolean;
   onClose: () => void;
-  onTokenized: (payload: { sourceId: string; verificationToken?: string | null; saveCard?: boolean }) => void;
+  onTokenized: (payload: { sourceId: string; verificationToken?: string | null; saveCard?: boolean; paymentMethod?: "apple_pay" | "other" }) => void;
   /** Called if the SDK fails to load/init so the caller can fall back to hosted checkout. */
   onUnavailable?: (reason: string) => void;
   applicationId: string | null;
@@ -84,7 +84,7 @@ export interface SquarePaymentSheetProps {
 }
 
 type BridgeMessage =
-  | { type: "token"; token: string; verificationToken?: string | null; saveCard?: boolean }
+  | { type: "token"; token: string; verificationToken?: string | null; saveCard?: boolean; paymentMethod?: "apple_pay" | "other" }
   | { type: "error"; message: string }
   | { type: "fatal"; message: string }
   | ({ type: "diag"; phase: string } & Record<string, unknown>);
@@ -286,6 +286,7 @@ export function SquarePaymentSheet(props: SquarePaymentSheetProps) {
         sourceId: m.token,
         verificationToken: m.verificationToken ?? null,
         saveCard: !!m.saveCard,
+        paymentMethod: m.paymentMethod === "apple_pay" ? "apple_pay" : "other",
       });
     } else if (msg.type === "error" && typeof (msg as { message?: unknown }).message === "string") {
       setInternalError((msg as Extract<BridgeMessage, { type: "error" }>).message);

@@ -610,7 +610,10 @@ export function buildPaymentSheetHtml(opts: {
         return payments.paymentRequest(req);
       }
 
-      function verifyAndSend(token) {
+      function verifyAndSend(token, methodLabel) {
+        // Preserve the successfully tokenized method through SCA and the
+        // native bridge so checkout does not repeat Apple Pay's biometrics.
+        var paymentMethod = methodLabel === "Apple Pay" ? "apple_pay" : "other";
         // FEATURE_SAVED_CARDS: read the opt-in checkbox state at tokenize
         // time. Only meaningful for INTENT === "CHARGE_AND_STORE" — for
         // every other intent the saveCard flag is forwarded as false and
@@ -663,7 +666,7 @@ export function buildPaymentSheetHtml(opts: {
               send({ type: "error", message: "Card authorisation was not completed. Please try again." });
               return;
             }
-            send({ type: "token", token: token, verificationToken: vr && vr.token ? vr.token : null, saveCard: saveCardChecked });
+            send({ type: "token", token: token, verificationToken: vr && vr.token ? vr.token : null, saveCard: saveCardChecked, paymentMethod: paymentMethod });
           }).catch(function (err) {
             if (REPLACE_CARD) {
               setStatus("Card authorisation failed or was cancelled. Please try again.");
@@ -679,14 +682,14 @@ export function buildPaymentSheetHtml(opts: {
             // cards and may fail with CARD_DECLINED_VERIFICATION_REQUIRED
             // for cards that genuinely need SCA — in which case the customer
             // sees a clear error and can retry or use web checkout.
-            send({ type: "token", token: token, verificationToken: null, saveCard: saveCardChecked });
+            send({ type: "token", token: token, verificationToken: null, saveCard: saveCardChecked, paymentMethod: paymentMethod });
           });
         } catch (e) {
           if (REPLACE_CARD) {
             send({ type: "error", message: "Card authorisation failed. Please try again." });
             return;
           }
-          send({ type: "token", token: token, verificationToken: null, saveCard: saveCardChecked });
+          send({ type: "token", token: token, verificationToken: null, saveCard: saveCardChecked, paymentMethod: paymentMethod });
         }
       }
 
@@ -698,7 +701,7 @@ export function buildPaymentSheetHtml(opts: {
             // Square. The native bridge will then POST it to /api/orders/:id/pay.
             // Pairs with payment_started so we can compute success rate.
             diag("payment_tokenized", { method: label });
-            return verifyAndSend(result.token);
+            return verifyAndSend(result.token, label);
           } else if (result.status === "Cancel") {
             // User dismissed the payment sheet (e.g. closed the Google Pay or
             // Apple Pay overlay without completing the payment). This is not

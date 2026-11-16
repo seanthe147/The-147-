@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { readFileSync } from "node:fs";
 
 import { buildCardFieldHtml } from "./squareCardFieldHtml.ts";
 import { buildPaymentSheetHtml } from "./squarePaymentSheetHtml.ts";
 test("replacement card requires fresh STORE authorisation and never forwards an unverified token", async () => {
   const html = buildPaymentSheetHtml({ ...baseOptions, intent: "STORE", replaceMembershipCard: true,
     amountPence: 0, recurringDescription: "Existing membership. No payment now." });
-  const start = html.indexOf("function verifyAndSend(token)");
+  const start = html.indexOf("function verifyAndSend(token, methodLabel)");
   const end = html.indexOf("function tokenizeAndSend", start);
   const verifyCode = html.slice(start, end);
   const messages: any[] = [];
@@ -63,6 +64,57 @@ const baseOptions = {
   amountPence: 1250,
   currency: "GBP",
 };
+
+test("Apple Pay method survives verification success and existing fallback paths", async () => {
+  const html = buildPaymentSheetHtml(baseOptions);
+  const start = html.indexOf("function verifyAndSend(");
+  const end = html.indexOf("function tokenizeAndSend", start);
+  for (const method of ["Apple Pay", "Card", "Google Pay", undefined]) {
+    for (const outcome of ["success", "reject", "throw"]) {
+      const messages: any[] = [];
+      let checks = 0;
+      const verify = runInNewContext(`${html.slice(start, end)}; verifyAndSend`, {
+        SHOW_SAVE_CARD: false, REPLACE_CARD: false, INTENT: "CHARGE",
+        AMOUNT: "12.50", CURRENCY: "GBP", BUYER_EMAIL: "",
+        payments: { verifyBuyer() {
+          checks++;
+          if (outcome === "throw") throw new Error("SDK failure");
+          return outcome === "reject" ? Promise.reject(new Error("SCA unavailable")) : Promise.resolve({ token: "verified" });
+        } },
+        send(message: any) { messages.push(message); },
+      });
+      await verify("payment-token", method);
+      assert.equal(checks, 1, "Square verification is unchanged");
+      assert.equal(messages.length, 1);
+      assert.equal(messages[0].paymentMethod, method === "Apple Pay" ? "apple_pay" : "other");
+      assert.equal(messages[0].verificationToken, outcome === "success" ? "verified" : null);
+    }
+  }
+  assert.match(html, /verifyAndSend\(result\.token, label\)/);
+});
+
+test("order checkout skips extra biometrics only for Apple Pay", async () => {
+  const source = readFileSync(new URL("../app/(tabs)/order.tsx", import.meta.url), "utf8");
+  const start = source.indexOf("if (!pendingOrder) return;", source.indexOf("const handleTokenized"));
+  const end = source.indexOf("setPaying(true);", start);
+  const gate = source.slice(start, end);
+  const bridge = readFileSync(new URL("./SquarePaymentSheet.tsx", import.meta.url), "utf8");
+  assert.match(bridge, /paymentMethod: m\.paymentMethod === "apple_pay" \? "apple_pay" : "other"/);
+  for (const paymentMethod of ["apple_pay", "other", undefined]) {
+    for (const os of ["ios", "android", "web"]) {
+      let prompts = 0;
+      const result = await runInNewContext(`(async () => { ${gate}; return "continue"; })()`, {
+        payload: { paymentMethod }, pendingOrder: { amountPence: 1250 }, Platform: { OS: os },
+        shouldPromptForPaymentBiometric: async () => true,
+        getBiometricKind: async () => "face", biometricLabel: () => "Face ID",
+        formatPrice: () => "£12.50",
+        LocalAuthentication: { authenticateAsync: async () => { prompts++; return { success: true }; } },
+      });
+      assert.equal(result, "continue");
+      assert.equal(prompts, os !== "web" && paymentMethod !== "apple_pay" ? 1 : 0);
+    }
+  }
+});
 
 test("embedded native checkout skips web Google Pay while browser checkout retains it", () => {
   for (const platform of ["ios", "android", "web"]) {

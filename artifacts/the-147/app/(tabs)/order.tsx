@@ -1588,14 +1588,16 @@ function CartSheet({
     }
   };
 
-  const handleTokenized = async (payload: { sourceId: string; verificationToken?: string | null; saveCard?: boolean }) => {
+  const handleTokenized = async (payload: { sourceId: string; verificationToken?: string | null; saveCard?: boolean; paymentMethod?: "apple_pay" | "other" }) => {
     if (!pendingOrder) return;
     // Biometric (Face ID / Touch ID / Fingerprint) confirmation step. We
     // only prompt on devices that have it enrolled — if the device doesn't
     // support biometrics or the user hasn't set them up, we proceed straight
     // to the charge so the flow falls back gracefully. On web there is no
     // local biometric API, so this is a no-op there too.
-    if (Platform.OS !== "web") {
+    // Apple Pay has already authorised the customer in its own wallet sheet.
+    // Keep the optional app confirmation for cards and unknown/legacy methods.
+    if (Platform.OS !== "web" && payload.paymentMethod !== "apple_pay") {
       try {
         if (await shouldPromptForPaymentBiometric()) {
           const kind = await getBiometricKind();
