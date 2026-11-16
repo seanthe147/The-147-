@@ -422,8 +422,7 @@ async function sendMembershipFailureNotice(customerId: number, attempt: number):
 
 async function sendMigrationEmail(subId: number, req: Request): Promise<{ success: boolean; message?: string }> {
   const { buildMigrationEmail, makeMigrationToken } = await import("../wix-migration.js");
-  const subs = await storage.getMembershipSubscriptions();
-  const sub = subs.find(s => s.id === subId);
+  const sub = await storage.getMembershipDirectoryEntry(subId);
   if (!sub || !sub.customer || !sub.plan) return { success: false, message: "Member not found" };
   if (!sub.customer.email) return { success: false, message: "No email on file" };
   // Issue a token if missing (e.g. legacy import)
@@ -3253,7 +3252,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     res.set("Referrer-Policy", "no-referrer");
     const token = String(req.params.token);
     if (token.length < 16) return res.status(404).send(renderMigrationErrorPage("Invalid membership migration link."));
-    const sub = (await storage.getMembershipSubscriptions()).find(s => s.migrationToken === token);
+    const [sub] = await storage.getMembershipSubscriptions({ migrationToken: token });
     if (!sub?.customer || !sub.plan) return res.status(404).send(renderMigrationErrorPage("This migration link is not available."));
     const plan = await migrationOffer(sub.plan).catch(() => null);
     if (!plan) return res.status(409).send(renderMigrationErrorPage("Ask staff to review the plan for this migration."));

@@ -1003,8 +1003,7 @@ export function registerMembershipBilling(app: Express, customerAuth: RequestHan
       if (!Number.isInteger(id) || legacyBillingStopped !== true || !validDate(paidThroughDate)) {
         res.status(400).json({ message: "Confirm Wix recurring billing has stopped and enter the paid-through date." }); return;
       }
-      const all = await storage.getMembershipSubscriptions();
-      const sub = all.find(s => s.id === id);
+      const sub = await storage.getMembershipDirectoryEntry(id);
       if (!sub || sub.source !== "wix_import" || sub.squareSubscriptionId) {
         res.status(409).json({ message: "This is not an unmigrated Wix membership." }); return;
       }

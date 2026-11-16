@@ -1680,12 +1680,16 @@ export class DatabaseStorage implements IStorage {
     const words = q.split(/\s+/).filter((w) => w.length > 0);
     // Search the customers table directly so accounts without bookings are included.
     // Data is encrypted at rest, so we decrypt and filter in-memory.
-    const allCustomers = await db.select().from(customers).orderBy(customers.id);
+    const allCustomers = await db.select({
+      id: customers.id, name: customers.name, email: customers.email,
+      phone: customers.phone, staffNotes: customers.staffNotes,
+    }).from(customers).orderBy(customers.id);
     const seen = new Set<string>();
     const matches: Array<{ id: number; name: string; phone: string; email: string; score: number; staffNotes: string | null }> = [];
     for (const raw of allCustomers) {
       try {
-        const dec = decryptCustomer(raw);
+        const dec = { ...raw, name: decrypt(raw.name), email: decrypt(raw.email),
+          phone: raw.phone ? decrypt(raw.phone) : "" };
         const name = dec.name || "";
         const email = dec.email || "";
         const phone = dec.phone || "";
@@ -2390,12 +2394,18 @@ export class DatabaseStorage implements IStorage {
 
   // ── Membership Subscriptions ────────────────────────────────────────────────
 
-  async getMembershipSubscriptions(): Promise<(MembershipSubscription & { customer: Customer | null; plan: MembershipPlan | null })[]> {
-    const rows = await db.select().from(membershipSubscriptions)
+  async getMembershipSubscriptions(filter?: { id?: number; migrationToken?: string; groupSyncPending?: boolean }): Promise<(MembershipSubscription & { customer: Customer | null; plan: MembershipPlan | null })[]> {
+    const rows = await db.select({ sub: membershipSubscriptions, rawCustomer: customers, plan: membershipPlans })
+      .from(membershipSubscriptions)
+      .leftJoin(customers, eq(customers.id, membershipSubscriptions.customerId))
+      .leftJoin(membershipPlans, eq(membershipPlans.id, membershipSubscriptions.planId))
+      .where(and(
+        filter?.id !== undefined ? eq(membershipSubscriptions.id, filter.id) : undefined,
+        filter?.migrationToken !== undefined ? eq(membershipSubscriptions.migrationToken, filter.migrationToken) : undefined,
+        filter?.groupSyncPending !== undefined ? eq(membershipSubscriptions.squareGroupSyncPending, filter.groupSyncPending) : undefined,
+      ))
       .orderBy(desc(membershipSubscriptions.createdAt));
-    const result = await Promise.all(rows.map(async (sub) => {
-      const [rawCustomer] = await db.select().from(customers).where(eq(customers.id, sub.customerId));
-      const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.id, sub.planId));
+    const result = rows.map(({ sub, rawCustomer, plan }) => {
       let customer: Customer | null = null;
       if (rawCustomer) {
         try {
@@ -2405,8 +2415,12 @@ export class DatabaseStorage implements IStorage {
         }
       }
       return { ...sub, customer, plan: plan || null };
-    }));
+    });
     return result;
+  }
+
+  async getMembershipDirectoryEntry(id: number) {
+    return (await this.getMembershipSubscriptions({ id }))[0] ?? null;
   }
 
   async getMembershipSubscriptionByCustomer(customerId: number): Promise<(MembershipSubscription & { plan: MembershipPlan | null }) | null> {
@@ -2540,17 +2554,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMembershipStats(): Promise<{ total: number; active: number; paused: number; cancelled: number; mrr: number }> {
-    const all = await db.select().from(membershipSubscriptions);
-    const active = all.filter(s => s.status === "active");
-    const paused = all.filter(s => s.status === "paused");
-    const cancelled = all.filter(s => s.status === "cancelled");
-    let mrr = 0;
-    for (const sub of active) {
-      if (sub.source === "complimentary" || (sub.source === "staff" && sub.staffNotes?.startsWith("[Payment: Complimentary]"))) continue;
-      const [plan] = await db.select().from(membershipPlans).where(eq(membershipPlans.id, sub.planId));
-      if (plan) mrr += plan.priceMonthly;
-    }
-    return { total: all.length, active: active.length, paused: paused.length, cancelled: cancelled.length, mrr };
+    const [result] = await db.select({
+      total: sql<number>`count(*)`.mapWith(Number),
+      active: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'active')`.mapWith(Number),
+      paused: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'paused')`.mapWith(Number),
+      cancelled: sql<number>`count(*) filter (where ${membershipSubscriptions.status} = 'cancelled')`.mapWith(Number),
+      mrr: sql<number>`coalesce(sum(case when ${membershipSubscriptions.status} = 'active'
+        and coalesce(${membershipSubscriptions.source}, '') <> 'complimentary'
+        and not (coalesce(${membershipSubscriptions.source}, '') = 'staff'
+          and coalesce(${membershipSubscriptions.staffNotes}, '') like '[Payment: Complimentary]%')
+        then ${membershipPlans.priceMonthly} else 0 end), 0)`.mapWith(Number),
+    }).from(membershipSubscriptions)
+      .leftJoin(membershipPlans, eq(membershipPlans.id, membershipSubscriptions.planId));
+    return result;
   }
 
   // ── Menu visibility overrides ───────────────────────────────────────────────
@@ -3887,21 +3903,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRecentGameWinners(limit = 50): Promise<Array<GamePlay & { prize: GamePrize | null; customerName: string | null }>> {
-    const plays = await db.select().from(gamePlays)
+    const plays = await db.select({ play: gamePlays, prize: gamePrizes, customerName: customers.name }).from(gamePlays)
+      .leftJoin(gamePrizes, eq(gamePrizes.id, gamePlays.prizeId))
+      .leftJoin(customers, eq(customers.id, gamePlays.customerId))
       .where(isNotNull(gamePlays.prizeId))
       .orderBy(desc(gamePlays.playedAt))
       .limit(limit);
-    return Promise.all(plays.map(async (play) => {
-      const [prize] = play.prizeId
-        ? await db.select().from(gamePrizes).where(eq(gamePrizes.id, play.prizeId))
-        : [];
-      const [cust] = await db.select({ name: customers.name }).from(customers).where(eq(customers.id, play.customerId));
+    return plays.map(({ play, prize, customerName }) => {
       return {
         ...play,
         prize: prize ?? null,
-        customerName: cust ? decrypt(cust.name) : null,
+        customerName: customerName !== null ? decrypt(customerName) : null,
       };
-    }));
+    });
   }
 
   // ── Venue Reward Tiers ───────────────────────────────────────────────────────
@@ -3983,13 +3997,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllVenueRewardClaims(): Promise<(VenueRewardClaim & { customerName?: string; tierName?: string })[]> {
-    const claims = await db.select().from(venueRewardClaims)
+    const claims = await db.select({ claim: venueRewardClaims, customerName: customers.name, tierName: venueRewardTiers.name }).from(venueRewardClaims)
+      .leftJoin(customers, eq(customers.id, venueRewardClaims.customerId))
+      .leftJoin(venueRewardTiers, eq(venueRewardTiers.id, venueRewardClaims.tierId))
       .orderBy(desc(venueRewardClaims.createdAt))
       .limit(200);
-    return Promise.all(claims.map(async (claim) => {
-      const [cust] = await db.select({ name: customers.name }).from(customers).where(eq(customers.id, claim.customerId));
-      const [tier] = await db.select({ name: venueRewardTiers.name }).from(venueRewardTiers).where(eq(venueRewardTiers.id, claim.tierId));
-      return { ...claim, customerName: cust ? decrypt(cust.name) : undefined, tierName: tier?.name };
+    return claims.map(({ claim, customerName, tierName }) => ({
+      ...claim, customerName: customerName !== null ? decrypt(customerName) : undefined, tierName: tierName ?? undefined,
     }));
   }
 

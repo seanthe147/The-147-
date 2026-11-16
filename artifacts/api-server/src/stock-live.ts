@@ -1,5 +1,5 @@
 import { db, stockItems, stockCounts, stockCountLines, stockDeliveries, stockDeliveryLines, stockItemPosLinks } from "@workspace/db";
-import { eq, and, lte, desc, asc, lt } from "drizzle-orm";
+import { eq, and, lte, desc, asc, lt, gte } from "drizzle-orm";
 import * as square from "./square";
 
 import { estimateStock } from "./stock-estimate";
@@ -11,17 +11,25 @@ const cachedCalculation = stockLiveCache<Awaited<ReturnType<typeof calculate>>>(
 async function readInputs() {
   const now = new Date();
   return db.transaction(async tx => {
+  const latestSnapshot = tx.selectDistinctOn([stockCountLines.stockItemId], {
+    itemId: stockCountLines.stockItemId, quantity: stockCountLines.quantityUnits,
+    at: stockCounts.periodEnd, countUnit: stockCountLines.countUnitSnapshot,
+    conversion: stockCountLines.baseUnitsPerCountUnit,
+  }).from(stockCountLines)
+    .innerJoin(stockCounts, eq(stockCountLines.countId, stockCounts.id))
+    .innerJoin(stockItems, eq(stockItems.id, stockCountLines.stockItemId))
+    .where(and(eq(stockItems.active, true), eq(stockCounts.status, "submitted"), lte(stockCounts.periodEnd, now)))
+    .orderBy(asc(stockCountLines.stockItemId), desc(stockCounts.periodEnd), desc(stockCounts.id), asc(stockCountLines.id))
+    .as("latest_snapshot");
   const [items, snapshots, links, deliveries] = await Promise.all([
     tx.select().from(stockItems).where(eq(stockItems.active, true)).orderBy(asc(stockItems.id)),
-    tx.select({ itemId: stockCountLines.stockItemId, quantity: stockCountLines.quantityUnits, at: stockCounts.periodEnd,
-      countUnit: stockCountLines.countUnitSnapshot, conversion: stockCountLines.baseUnitsPerCountUnit })
-      .from(stockCountLines).innerJoin(stockCounts, eq(stockCountLines.countId, stockCounts.id))
-      .where(and(eq(stockCounts.status, "submitted"), lte(stockCounts.periodEnd, now)))
-      .orderBy(desc(stockCounts.periodEnd), desc(stockCounts.id), asc(stockCountLines.id)),
+    tx.select().from(latestSnapshot).orderBy(asc(latestSnapshot.itemId)),
     tx.select().from(stockItemPosLinks).orderBy(asc(stockItemPosLinks.id)),
     tx.select({ itemId: stockDeliveryLines.stockItemId, quantity: stockDeliveryLines.quantityUnits, at: stockDeliveries.deliveredAt })
       .from(stockDeliveryLines).innerJoin(stockDeliveries, eq(stockDeliveryLines.deliveryId, stockDeliveries.id))
-      .where(lt(stockDeliveries.deliveredAt, now)).orderBy(asc(stockDeliveryLines.id)),
+      .innerJoin(latestSnapshot, eq(latestSnapshot.itemId, stockDeliveryLines.stockItemId))
+      .where(and(gte(stockDeliveries.deliveredAt, latestSnapshot.at), lt(stockDeliveries.deliveredAt, now)))
+      .orderBy(asc(stockDeliveryLines.id)),
   ]);
   return { items, snapshots, links, deliveries };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });

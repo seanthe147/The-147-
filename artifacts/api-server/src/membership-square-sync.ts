@@ -534,7 +534,7 @@ export async function reconcileMembershipExpiry() {
 export function registerSquareMembershipSync(app: Express, staffAuth: RequestHandler, managerAuth: RequestHandler) {
   app.get("/api/staff/membership/group-sync", staffAuth, async (_req, res) => {
     try {
-      const members = (await storage.getMembershipSubscriptions()).filter(s => s.squareGroupSyncPending);
+      const members = await storage.getMembershipSubscriptions({ groupSyncPending: true });
       const paid = members.length ? await db.select().from(purchases).where(and(
         inArray(purchases.subscriptionId, members.map(s => s.id)), eq(purchases.status, "applied"),
       )) : [];

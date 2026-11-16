@@ -89,6 +89,28 @@ after(async () => {
   if (customerIds.length) await db.delete(customers).where(inArray(customers.id, customerIds));
 });
 
+test("staff winners use one query regardless of page size and decrypt customer names", async () => {
+  const originalSelect = db.select.bind(db);
+  let calls = 0;
+  Object.defineProperty(db, "select", { configurable: true, value: (...args: Parameters<typeof db.select>) => {
+    calls++;
+    return originalSelect(...args);
+  } });
+  try {
+    const one = await storage.getRecentGameWinners(1);
+    assert.equal(calls, 1);
+    assert.equal(one.length, 1);
+    calls = 0;
+    const page = await storage.getRecentGameWinners(100);
+    assert.equal(calls, 1);
+    assert.equal(page.length, playIds.length);
+    assert.ok(page.every(row => row.customerName === "Game Claims One" || row.customerName === "Game Claims Two"));
+    assert.ok(page.every(row => row.prize?.id === row.prizeId));
+  } finally {
+    Object.defineProperty(db, "select", { configurable: true, value: originalSelect });
+  }
+});
+
 test("pending prize claims use one joined query, filter by customer, and page safely", async () => {
   const originalSelect = db.select.bind(db);
   let selectCalls = 0;
