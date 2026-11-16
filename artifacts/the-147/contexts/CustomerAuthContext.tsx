@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getApiUrl } from "@/lib/query-client";
+import { AppState } from "react-native";
+import { getApiUrl, queryClient } from "@/lib/query-client";
 import { fetch } from "expo/fetch";
 import {
   authenticateAndGetCredentials,
@@ -54,6 +55,7 @@ const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null)
 
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
+  const activeToken = useRef<string | null>(null);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [biometricSupported, setBiometricSupported] = useState(false);
@@ -82,10 +84,13 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const fetchProfile = useCallback(async (
     sessionToken: string,
   ): Promise<{ profile?: CustomerProfile; unauthorized?: boolean; networkError?: boolean }> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const baseUrl = getApiUrl();
       const url = new URL("/api/customers/me", baseUrl);
       const res = await fetch(url.toString(), {
+        signal: controller.signal,
         headers: { Authorization: `Bearer ${sessionToken}` },
       });
       if (res.ok) {
@@ -100,6 +105,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       return { networkError: true };
     } catch {
       return { networkError: true };
+    } finally {
+      clearTimeout(timeout);
     }
   }, []);
 
@@ -125,6 +132,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
               }
             } catch {}
           }
+          activeToken.current = stored;
           setToken(stored);
           setIsLoading(false);
           // Background revalidation: confirm the token is still valid and
@@ -140,7 +148,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
             .then(async (result) => {
               if (cancelled) return;
               const current = await AsyncStorage.getItem(TOKEN_KEY);
-              if (current !== stored) return; // session changed mid-flight
+              if (current !== stored || activeToken.current !== stored) return;
               if (result.profile) {
                 setCustomer(result.profile);
                 AsyncStorage.setItem(
@@ -149,10 +157,11 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
                 ).catch(() => {});
               } else if (result.unauthorized) {
                 // 4xx — token was explicitly rejected. Sign out cleanly.
-                await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
-                await AsyncStorage.removeItem(PROFILE_CACHE_KEY).catch(() => {});
+                activeToken.current = null;
                 setToken(null);
                 setCustomer(null);
+                await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+                await AsyncStorage.removeItem(PROFILE_CACHE_KEY).catch(() => {});
               }
               // result.networkError — keep optimistic session; the next
               // authed request will retry.
@@ -205,6 +214,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
       const data = await res.json();
       await AsyncStorage.setItem(TOKEN_KEY, data.token);
+      activeToken.current = data.token;
       if (data.customer) {
         AsyncStorage.setItem(
           PROFILE_CACHE_KEY,
@@ -247,9 +257,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async (options?: { localOnly?: boolean }) => {
+    activeToken.current = null;
     setLastLoginCredentials(null);
     setToken(null);
     setCustomer(null);
+    await AsyncStorage.multiRemove([TOKEN_KEY, PROFILE_CACHE_KEY]);
+    const customerQueries = {
+      predicate: (query: { queryKey: readonly unknown[] }) =>
+        ["/api/loyalty/me", "/api/membership/my-subscription", "/api/customers/me/saved-card"]
+          .includes(String(query.queryKey[0])),
+    };
+    await queryClient.cancelQueries(customerQueries);
+    queryClient.removeQueries(customerQueries);
     if (token && !options?.localOnly) {
       try {
         const baseUrl = getApiUrl();
@@ -261,11 +280,6 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       } catch {
       }
     }
-    await AsyncStorage.removeItem(TOKEN_KEY);
-    await AsyncStorage.removeItem(PROFILE_CACHE_KEY);
-    setLastLoginCredentials(null);
-    setToken(null);
-    setCustomer(null);
   }, [token]);
 
   const updateProfile = useCallback(async (data: { name?: string; phone?: string; dateOfBirth?: string | null }): Promise<{ success: boolean; error?: string }> => {
@@ -329,14 +343,37 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = useCallback(async () => {
     if (!token) return;
     const result = await fetchProfile(token);
+    if (await AsyncStorage.getItem(TOKEN_KEY) !== token || activeToken.current !== token) return;
     if (result.profile) {
       setCustomer(result.profile);
       AsyncStorage.setItem(
         PROFILE_CACHE_KEY,
         JSON.stringify(result.profile),
       ).catch(() => {});
+    } else if (result.unauthorized) {
+      await logout({ localOnly: true });
     }
-  }, [token, fetchProfile]);
+  }, [token, fetchProfile, logout]);
+
+  // Recover a missing profile after a temporary connection failure without
+  // requiring a logout. Never poll while the app is in the background.
+  useEffect(() => {
+    if (!token) return;
+    let busy = false;
+    const recover = async () => {
+      if (busy || AppState.currentState === "background") return;
+      busy = true;
+      try { await refreshProfile(); } finally { busy = false; }
+    };
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void recover();
+    });
+    const timer = !customer ? setInterval(() => void recover(), 20_000) : undefined;
+    return () => {
+      subscription.remove();
+      if (timer) clearInterval(timer);
+    };
+  }, [token, customer, refreshProfile]);
 
   const resendVerificationEmail = useCallback(async (): Promise<{ success: boolean; error?: string }> => {
     if (!token) return { success: false, error: "Not logged in" };

@@ -244,7 +244,7 @@ export default function AccountScreen() {
   const redirectedRef = useRef(false);
   useEffect(() => {
     if (redirectedRef.current) return;
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !customer) return;
     if (returnTo === "order") {
       redirectedRef.current = true;
       router.replace({
@@ -252,7 +252,7 @@ export default function AccountScreen() {
         params: { openCheckout: "1", checkoutStep: "customer" },
       });
     }
-  }, [isAuthenticated, returnTo]);
+  }, [isAuthenticated, customer, returnTo]);
 
   if (authLoading) {
     return (

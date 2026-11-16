@@ -1104,7 +1104,7 @@ function CartSheet({
     rewards?: Array<{ id: string; reward_tier_id: string; status: string }>;
     program?: { reward_tiers?: Array<{ id: string; name: string; definition?: { discount_type?: string; percentage_discount?: string; fixed_discount_money?: { amount: number; currency: string } } }> };
   }>({
-    queryKey: ["/api/loyalty/me"],
+    queryKey: ["/api/loyalty/me", customer?.id],
     enabled: !!customer,
     staleTime: 0,
     queryFn: async () => {
@@ -1113,7 +1113,7 @@ function CartSheet({
       const res = await fetch(new URL("/api/loyalty/me", getApiUrl()).toString(), {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return {};
+      if (!res.ok) throw new Error("Unable to refresh loyalty rewards.");
       return res.json();
     },
   });
@@ -1160,14 +1160,14 @@ function CartSheet({
     currentPeriodEnd: string | null;
     plan: { name: string; foodDrinkDiscount: number; active: boolean; excludeWithDeals?: boolean } | null;
   } | null>({
-    queryKey: ["/api/membership/my-subscription"],
+    queryKey: ["/api/membership/my-subscription", customer?.id],
     queryFn: async () => {
       if (!customer) return null;
       const baseUrl = getApiUrl();
       const url = new URL("/api/membership/my-subscription", baseUrl);
       const token = await getCustomerToken();
       const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error("Unable to refresh membership.");
       return res.json();
     },
     enabled: !!customer,
@@ -2447,6 +2447,11 @@ function CartSheet({
 }
 
 export default function OrderScreen() {
+  const [orderFocused, setOrderFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setOrderFocused(true);
+    return () => setOrderFocused(false);
+  }, []));
   const colors = useColors();
   const Colors = { ...baseColors, light: colors };
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -2493,13 +2498,14 @@ export default function OrderScreen() {
 
   const { data: categories, isLoading, isError, refetch } = useQuery<MenuCategory[]>({
     queryKey: ["/api/menu"],
+    enabled: orderFocused,
     // Staff can hide or sell-out items at any time. The old five-minute
     // stale window meant customers could keep seeing unavailable products
     // long after the staff change had saved. Refresh on the same cadence as
     // ordering status, and always check again when the Order tab mounts or
     // the app returns to the foreground.
     staleTime: 0,
-    refetchInterval: 15 * 1000,
+    refetchInterval: orderFocused ? 15 * 1000 : false,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
   });
