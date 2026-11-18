@@ -6,6 +6,7 @@ import { sendPushToTokens } from "./push";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { POLICY_DATES } from "@workspace/db/policy-dates";
+import { registerAppDownload } from "./app-download";
 
 
 // __dirname is injected by the build banner (see build.mjs)
@@ -399,6 +400,11 @@ function scheduleWinBackEmails() {
   }
 
   const app = createApp();
+  registerAppDownload(
+    app,
+    fs.readFileSync(path.resolve(__dirname, "../../the-147/server/templates/public-route.html"), "utf8"),
+    templatePath("download"),
+  );
 
   // Compute the canonical site origin used in SEO meta tags for public HTML
   // templates. Prefers the first domain from REPLIT_DOMAINS (set in production);

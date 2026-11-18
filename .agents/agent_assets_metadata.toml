@@ -156,3 +156,31 @@ mtime_ms = 1794530463796
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/f8c9c88d-f015-4d1c-a8ed-86cccb336aa2/5aa01754-3a5a-4334-9763-0500af6b9690"
 storage_version_token = "1794530486201560"
 content_type = "image/jpeg"
+
+[[outputs]]
+id = "bZNkFJ2cN2GrOTGB29yPD"
+uri = "file://artifacts/api-server/src/templates/download/the-147-app-qr.png"
+type = "image"
+title = "The 147 app QR — high-resolution PNG"
+description = "2352 × 2352 pixels. Publish the backend and check real-device scans before printing."
+logical_id = "3c896109-b118-4b51-8d3a-4eb6b9da4bc2"
+content_hash = "sha256:2d578c7509e85135a7369eed2a79ec2c85a994578f8154483cb2ff2e52fd3f10"
+size = 28161
+mtime_ms = 1795032043006
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/3c896109-b118-4b51-8d3a-4eb6b9da4bc2/b9f4370c-5e5d-4181-a564-d68ebff0e591"
+storage_version_token = "1795032126502117"
+content_type = "image/png"
+
+[[outputs]]
+id = "nMOVb0cSv4BWErE0-KnFA"
+uri = "file://artifacts/api-server/src/templates/download/the-147-app-qr.svg"
+type = "image"
+title = "The 147 app QR — scalable SVG"
+description = "Vector artwork for printing at any size. Preserve the white border. Destination awaits backend publishing."
+logical_id = "b8e58278-2a4a-4c70-acb4-aa95719b61f4"
+content_hash = "sha256:52ac7938a6dcd334c0197655e2a73b61876d02eea2485a20bf1deb8437eac8ca"
+size = 3003
+mtime_ms = 1795032043022
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/b8e58278-2a4a-4c70-acb4-aa95719b61f4/8868791a-d1f2-4eaa-b726-b58e547fcb5f"
+storage_version_token = "1795032128671793"
+content_type = "image/svg+xml"
