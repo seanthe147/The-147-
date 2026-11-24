@@ -36,6 +36,36 @@ paths:
         "403": { description: Pilot access required }
         "409": { description: Customer link or reference needs staff review }
         "503": { description: Square temporarily unavailable }
+  /customers/me/apple-wallet-pass-link:
+    post:
+      operationId: createCustomerAppleWalletPassLink
+      responses:
+        "200":
+          description: Short-lived link to the signed customer-identification pass
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerAppleWalletPassLink" }
+        "401": { description: Sign in required }
+        "403": { description: Customer pass not enabled for this account }
+        "409": { description: Customer link or Square reference needs staff review }
+        "503": { description: Pass signing is unavailable or Square could not be checked }
+  /wallet/customer-pass:
+    get:
+      operationId: downloadCustomerAppleWalletPass
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 512 }
+      responses:
+        "200":
+          description: Apple Wallet pass bundle
+          content:
+            application/vnd.apple.pkpass:
+              schema: { type: string, format: binary }
+        "400": { description: Invalid pass link }
+        "410": { description: Pass link expired }
+        "503": { description: Pass signing is unavailable }
   /staff/membership/directory:
     get:
       operationId: getMembershipDirectoryPage
@@ -310,6 +340,12 @@ components:
       properties:
         eligible: { type: boolean }
         reference: { type: ["string", "null"] }
+    CustomerAppleWalletPassLink:
+      type: object
+      required: [path, expiresAt]
+      properties:
+        path: { type: string }
+        expiresAt: { type: string, format: date-time }
     MembershipDirectoryEntry:
       type: object
       required: [id, status, planId]

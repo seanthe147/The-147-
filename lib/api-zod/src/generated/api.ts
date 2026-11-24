@@ -20,6 +20,24 @@ export const ProvisionCustomerTillCodeResponse = zod.object({
 })
 
 
+export const CreateCustomerAppleWalletPassLinkResponse = zod.object({
+  "path": zod.string(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+export const downloadCustomerAppleWalletPassQueryTokenMin = 32;
+export const downloadCustomerAppleWalletPassQueryTokenMax = 512;
+
+
+
+export const DownloadCustomerAppleWalletPassQueryParams = zod.object({
+  "token": zod.coerce.string().min(downloadCustomerAppleWalletPassQueryTokenMin).max(downloadCustomerAppleWalletPassQueryTokenMax)
+})
+
+export const DownloadCustomerAppleWalletPassResponse = zod.unknown()
+
+
 
 
 export const getMembershipDirectoryPageQueryQMax = 200;

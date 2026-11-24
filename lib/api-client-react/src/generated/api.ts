@@ -20,7 +20,9 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CustomerAppleWalletPassLink,
   CustomerTillCode,
+  DownloadCustomerAppleWalletPassParams,
   GetMembershipDirectoryPageParams,
   GetMembershipPosCatalog200,
   GetMembershipPosPurchases200,
@@ -205,6 +207,152 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getProvisionCustomerTillCodeMutationOptions(options));
     }
+
+export const getCreateCustomerAppleWalletPassLinkUrl = () => {
+
+
+
+
+  return `/api/customers/me/apple-wallet-pass-link`
+}
+
+export const createCustomerAppleWalletPassLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerAppleWalletPassLink> => {
+
+  return customFetch<CustomerAppleWalletPassLink>(getCreateCustomerAppleWalletPassLinkUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateCustomerAppleWalletPassLinkMutationKey = () => ['createCustomerAppleWalletPassLink'] as const;
+
+export const getCreateCustomerAppleWalletPassLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>, TError,void, TContext> => {
+
+const mutationKey = getCreateCustomerAppleWalletPassLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>, void> = () => {
+
+
+          return  createCustomerAppleWalletPassLink(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerAppleWalletPassLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>>
+
+    export type CreateCustomerAppleWalletPassLinkMutationError = ErrorType<void>
+
+
+    export const useCreateCustomerAppleWalletPassLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateCustomerAppleWalletPassLinkMutationOptions(options));
+    }
+
+export const getDownloadCustomerAppleWalletPassUrl = (params: DownloadCustomerAppleWalletPassParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/wallet/customer-pass?${stringifiedParams}` : `/api/wallet/customer-pass`
+}
+
+export const downloadCustomerAppleWalletPass = async (params: DownloadCustomerAppleWalletPassParams, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadCustomerAppleWalletPassUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadCustomerAppleWalletPassQueryKey = (params?: DownloadCustomerAppleWalletPassParams,) => {
+    return [
+    `/api/wallet/customer-pass`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadCustomerAppleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(params: DownloadCustomerAppleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadCustomerAppleWalletPassQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>> = ({ signal }) => downloadCustomerAppleWalletPass(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadCustomerAppleWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>>
+export type DownloadCustomerAppleWalletPassQueryError = ErrorType<void>
+
+
+
+export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(
+ params: DownloadCustomerAppleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadCustomerAppleWalletPassQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetMembershipDirectoryPageUrl = (params?: GetMembershipDirectoryPageParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -11,6 +11,11 @@ export interface CustomerTillCode {
   reference: string | null;
 }
 
+export interface CustomerAppleWalletPassLink {
+  path: string;
+  expiresAt: string;
+}
+
 export interface MembershipDirectoryEntry {
   id: number;
   status: string;
@@ -286,6 +291,14 @@ export interface MembershipActionResult {
 export interface HealthStatus {
   status: string;
 }
+
+export type DownloadCustomerAppleWalletPassParams = {
+/**
+ * @minLength 32
+ * @maxLength 512
+ */
+token: string;
+};
 
 export type GetMembershipDirectoryPageParams = {
 /**

@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './customerAppleWalletPassLink';
 export * from './customerTillCode';
+export * from './downloadCustomerAppleWalletPassParams';
 export * from './getMembershipDirectoryPageParams';
 export * from './getMembershipPosCatalog200';
 export * from './getMembershipPosPurchases200';
