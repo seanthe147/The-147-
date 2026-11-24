@@ -60,11 +60,11 @@ the deployed source checkpoint or its live pilot mapping.
 
 Before recommending publication:
 
-1. Securely back up and remove the older signing credentials under `ios-creds`
-   from the workspace upload source. Those files are currently tracked. Do not
-   print, put into documentation, or copy their contents into chat. Merely adding
-   them to ignore files does not establish that Expo Launch will exclude them.
-   This preparation has not opened or removed them.
+1. Completed: the user confirmed a secure external backup of the older signing
+   credentials. The four copies under `ios-creds` were removed from the current
+   workspace source, and ignore rules now cover the folder and signing-file
+   extensions. Their contents were not opened or copied into chat. This removes
+   current files; ignore rules alone are not proof of Expo Launch archive scope.
 2. Retain the dependency assessment above with the release handoff. Reassess if
    Launch reports an actual native compatibility failure; do not describe the
    online checker as passing or silently upgrade the SDK.
@@ -75,13 +75,10 @@ Before recommending publication:
 4. Confirm the selected Launch source includes the prepared version and code.
    Existing successful publication alone does not prove that it includes them.
 
-The user has not backed up the old signing files, so they must remain untouched.
-In Replit's file tree, use the folder menu for `ios-creds` and select
-**Download as zip**. Store the download securely on the user's Mac and check that
-the expected files are present before authorizing removal from the workspace.
-Do not create a public download link or attach the credential archive to chat.
-Removing current files will not erase copies from Git history or revoke any
-Apple credential.
+The user confirmed downloading the old signing files and saving them to a
+backup drive before removal. Never create a public download link or attach
+the credential archive to chat. Removal does not erase Git history or revoke
+Apple credentials. The Wallet signing and existing server secrets are unchanged.
 
 ## TestFlight handoff
 

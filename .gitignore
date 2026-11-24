@@ -52,6 +52,9 @@ artifacts/api-server/.membership-billing-test-*/
 artifacts/api-server/.wallet-test-*/
 *.p12
 *.pfx
+*.p8
+*.mobileprovision
+/ios-creds/
 
 # Data exports / backups — never commit customer data
 artifacts/api-server/backups/
