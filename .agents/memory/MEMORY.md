@@ -1,3 +1,4 @@
+- [Square till hardware](square-till-hardware.md) — venue uses Square Handheld and Square Register; verify customer lookup on both.
 - [UK display formats](uk-display-formats.md) — UK dates and 12-hour am/pm times; venue timestamps use Europe/London.
 - [Customer search privacy](customer-search-privacy.md) — retain encrypted search; no derived search index without new approval.
 - [Billing operation safety](billing-operation-safety.md) — short database locks require durable reservations and read-only recovery of ambiguous Square outcomes.
