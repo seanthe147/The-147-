@@ -1,11 +1,15 @@
 import { build } from "esbuild";
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 
 const tempDir = await mkdtemp(path.join(process.cwd(), ".staff-fixtures-test-"));
 const output = path.join(tempDir, "staff-fixtures-route.test.js");
+// Bundle workspace TypeScript, but let Node load CommonJS/native runtime packages.
+const runtimeDependencies = Object.keys(
+  JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).dependencies,
+).filter(name => !name.startsWith("@workspace/"));
 const nixLibraryDirs = [
   ...(process.env.NIX_LDFLAGS?.match(/(?:^|\s)-L(\S+)/g) ?? []).map((flag) => flag.trim().slice(2)),
   ...readdirSync("/nix/store", { withFileTypes: true })
@@ -28,6 +32,7 @@ try {
     outdir: tempDir,
     sourcemap: "inline",
     external: [
+      ...runtimeDependencies,
       "express",
       "compression",
       "cookie-parser",

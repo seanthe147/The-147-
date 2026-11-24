@@ -6,7 +6,9 @@ The app account includes the existing customer QR card and an iOS-only **Save cu
 The action opens the server-generated `.pkpass` in the system browser for review and installation.
 It does not claim to know whether the customer tapped Add in Wallet.
 
-This remains restricted to the existing customer QR pilot; it does not enable all customers.
+Access now covers the existing customer QR pilot plus verified customer accounts whose actual
+Square profile belongs to an active mapped VIP or Staff plan group (`vip`, `staff`, or `staff_internal`).
+Staff-portal roles alone do not grant access. General customer rollout remains disabled.
 The pilot customer confirmed Square Handheld and iPhone Square POS customer assignment.
 Square Register testing requires additional hardware and was deferred by the user; that is not a
 claim of Register compatibility. The user authorized Wallet implementation without waiting for that test.
@@ -65,7 +67,7 @@ It verifies the existing Square mapping read-only and creates a two-minute AES-G
 capability containing only a customer ID and expiry. The URL has no readable personal information.
 
 Safari downloads with this scoped capability, not the app's login token. Account availability,
-pilot eligibility and the current Square reference are rechecked at download time. Links are
+cohort eligibility and the current Square reference are rechecked at download time. Links are
 reusable only during their short lifetime to allow normal Safari fetching/retries. URLs must
 not be logged, persisted or shared; a holder can download the pass during that window.
 Both responses are private/no-store and prohibit referrers and search indexing.
@@ -75,6 +77,38 @@ duplicates. There is no pass-update web service. An already installed static pas
 remotely erased when a user logs out, changes membership or deletes their app account.
 Account eligibility and discounts must always be checked in Square.
 
+## VIP and Staff rollout
+
+Republish the backend to make this phase available to compatible installed apps that already have
+the Rewards QR shortcut and Account QR controls. This phase introduces no native dependency or
+additional client operation; customers on older apps without those controls still need an app update.
+The idempotent startup migration creates a small reference-reservation table before setup is used.
+
+1. The customer signs in to their customer account with a verified email.
+2. The server reads their linked Square profile, or finds exactly one matching Square profile by
+   verified email when no link exists. It does not create Square customers or infer identity from names.
+3. Only actual membership of an active, mapped VIP/Staff Square group grants eligibility.
+4. Rewards exposes the existing compact **Show my QR code** shortcut. Account shows **Set up my till code**
+   until the customer explicitly requests setup.
+5. Setup reserves an opaque random reference durably before a version-checked Square update. Unique
+   database constraints arbitrate retries and simultaneous requests across server instances. An existing
+   compatible, uniquely owned reference is reused without a Square write; incompatible or conflicting
+   references are left untouched with a staff-review error. A timeout is recovered by reading, never
+   by silently generating a replacement reference.
+6. Account displays the customer's name below the QR. On iPhone, **Save customer pass** creates the
+   same QR in Wallet; VIP/Staff group names supply the membership snapshot when no active local
+   subscription exists.
+
+Your pilot reference is preserved. No group, discount, subscription or payment is changed by setup.
+Removing a customer from the eligible groups blocks subsequent app QR reads, setup and Wallet
+downloads; a previously installed static Wallet pass cannot be remotely removed. Square's live
+discount rules still decide benefits.
+
+The default mode in this release is `vip_staff`. Set the server-only non-secret
+`CUSTOMER_TILL_ROLLOUT=pilot` and republish to pause cohort access while preserving the pilot.
+There is deliberately no `all` mode: other non-empty values fail closed to pilot-only access.
+No bulk customer provisioning or production activation is performed by development tests.
+
 ## Verification and operation
 
 - `pnpm --filter @workspace/api-server run test:customer-wallet`: synthetic certificates only;
@@ -83,6 +117,10 @@ Account eligibility and discounts must always be checked in Square.
   OpenSSL verifies the generated detached CMS signature.
 - `pnpm --filter @workspace/the-147 run test:customer-wallet-link`: rejects external or malformed links.
 - The original customer QR safety tests remain applicable.
+- `pnpm --filter @workspace/api-server run test:customer-qr`: covers the original pilot and VIP/Staff
+  eligibility, identity conflicts, existing references, group removal, concurrent setup and timeouts.
+  It also starts a disposable PostgreSQL instance on a private Unix socket to verify reservation
+  uniqueness and migration repeatability without touching app data or Square.
 - Real Apple signing and installation require the user's credentials; synthetic certificate tests
   do not establish that an iPhone will accept a live pass.
 - After secure setup, verify install on a real iPhone, re-add behavior and scanning the Wallet QR

@@ -747,6 +747,23 @@ export async function findSquareCustomerByEmail(email: string) {
   return matches[0] || null;
 }
 
+/** All exact matches, not the first result: QR eligibility must reject ambiguous identity. */
+export async function findSquareCustomersForTill(email: string) {
+  const normalized = email.trim().toLowerCase();
+  const matches = new Map<string, any>();
+  let cursor: string | undefined;
+  do {
+    const result = await squareRequest("POST", "/v2/customers/search", {
+      query: { filter: { email_address: { exact: normalized } } }, limit: 100, cursor,
+    });
+    for (const customer of result.customers ?? []) {
+      if (customer.email_address?.trim().toLowerCase() === normalized) matches.set(customer.id, customer);
+    }
+    cursor = result.cursor;
+  } while (cursor);
+  return [...matches.values()];
+}
+
 /**
  * Disable a card on file (FEATURE_SAVED_CARDS — Forget Card flow). Square
  * doesn't offer hard-delete on the cards endpoint; disabling makes the card

@@ -215,6 +215,12 @@ export async function runStartupMigrations() {
   const client = await pool.connect();
   try {
     await client.query(`
+      CREATE TABLE IF NOT EXISTS customer_till_references (
+        customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+        square_customer_id TEXT NOT NULL UNIQUE,
+        reference TEXT NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
       ALTER TABLE membership_plans ADD COLUMN IF NOT EXISTS square_pos_variation_ids TEXT[] NOT NULL DEFAULT '{}';
       ALTER TABLE membership_subscriptions ADD COLUMN IF NOT EXISTS first_paid_at TIMESTAMP;
       ALTER TABLE membership_subscriptions ADD COLUMN IF NOT EXISTS square_checkout_link_id TEXT;

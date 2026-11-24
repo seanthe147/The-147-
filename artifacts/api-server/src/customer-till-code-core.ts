@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
+
 /** Static identification only: never a payment credential or membership entitlement. */
 export type TillPilot = { customerId: number; squareCustomerId: string; reference: string };
 export type TillCustomer = { id: number; email: string; emailVerified: boolean; squareCustomerId: string | null };
-export type SquareTillCustomer = { id: string; email_address?: string; reference_id?: string; version?: number };
+export type SquareTillCustomer = { id: string; email_address?: string; reference_id?: string; version?: number; group_ids?: string[] };
 export type TillDependencies = {
   getCustomer: (id: string) => Promise<SquareTillCustomer>;
   searchReference: (reference: string) => Promise<SquareTillCustomer[]>;
@@ -70,4 +72,84 @@ export async function customerTillCode(
   await assertReference(confirmed);
   if (confirmed.reference_id !== pilot.reference) throw new TillCodeError(503, "Square has not confirmed your code yet.");
   return { eligible: true, reference: pilot.reference };
+}
+
+export type TillReservation = { customerId: number; squareCustomerId: string; reference: string };
+export type GroupTillDependencies = TillDependencies & {
+  findCustomers: (email: string) => Promise<SquareTillCustomer[]>;
+  allowedGroups: () => Promise<Array<{ id: string; name: string }>>;
+  getReservation: (customerId: number, squareCustomerId: string) => Promise<TillReservation | null>;
+  reserve: (reservation: TillReservation) => Promise<TillReservation>;
+};
+const validReference = (reference: string) => /^[A-Za-z0-9_-]{8,64}$/.test(reference);
+
+/** VIP/Staff-only phase. Reads never create customers, references, groups or links. */
+export async function groupCustomerTillCode(customer: TillCustomer, provision: boolean, deps: GroupTillDependencies) {
+  const disabled = () => {
+    if (provision) throw new TillCodeError(403, "A verified customer account in the Square VIP or Staff group is required.");
+    return { eligible: false, reference: null, membershipType: null };
+  };
+  if (!customer.emailVerified) return disabled();
+  let current: SquareTillCustomer;
+  if (customer.squareCustomerId) {
+    current = await deps.getCustomer(customer.squareCustomerId);
+  } else {
+    const matches = await deps.findCustomers(customer.email.trim().toLowerCase());
+    if (!matches.length) return disabled(); // Group members must already exist in Square.
+    if (matches.length !== 1) throw new TillCodeError(409, "More than one Square account matches your email. Ask staff to check your account link.");
+    // Read again for current group membership, identity and optimistic version.
+    current = await deps.getCustomer(matches[0].id);
+  }
+  const verify = async (record: SquareTillCustomer) => {
+    if (!record?.id || !/^[A-Za-z0-9_-]{10,64}$/.test(record.id) ||
+        record.email_address?.trim().toLowerCase() !== customer.email.trim().toLowerCase()) {
+      throw new TillCodeError(409, "Your Square account link needs staff review.");
+    }
+    const groups = await deps.allowedGroups();
+    return groups.find(group => record.group_ids?.includes(group.id))?.name ?? null;
+  };
+  const membershipType = await verify(current);
+  if (!membershipType) return disabled();
+  const stored = await deps.getReservation(customer.id, current.id);
+  if (stored && (stored.customerId !== customer.id || stored.squareCustomerId !== current.id)) {
+    throw new TillCodeError(409, "Your customer code is linked to another account. Ask staff to review it.");
+  }
+  const assertReference = async (reference: string, record: SquareTillCustomer) => {
+    if (!validReference(reference) || (record.reference_id && record.reference_id !== reference)) {
+      throw new TillCodeError(409, "An existing Square reference needs staff review. It has not been changed.");
+    }
+    const matches = await deps.searchReference(reference);
+    if (matches.some(match => match.id !== current.id)) {
+      throw new TillCodeError(409, "This reference is already in use. Ask staff to review it.");
+    }
+  };
+  if (stored) await assertReference(stored.reference, current);
+  if (!provision) {
+    return { eligible: true, reference: stored && current.reference_id === stored.reference ? stored.reference : null, membershipType };
+  }
+  const candidate = stored?.reference || current.reference_id || `147-${randomBytes(18).toString("hex")}`;
+  await assertReference(candidate, current);
+  // Unique constraints on customer, Square identity and reference arbitrate across instances.
+  const reserved = await deps.reserve({ customerId: customer.id, squareCustomerId: current.id, reference: candidate });
+  if (reserved.customerId !== customer.id || reserved.squareCustomerId !== current.id) {
+    throw new TillCodeError(409, "Your customer code is linked to another account. Ask staff to review it.");
+  }
+  await assertReference(reserved.reference, current);
+  if (current.reference_id === reserved.reference) return { eligible: true, reference: reserved.reference, membershipType };
+  if (!Number.isSafeInteger(current.version)) throw new TillCodeError(409, "Square could not confirm the profile version. Please try again.");
+  try {
+    await deps.setReference(current.id, reserved.reference, current.version!);
+  } catch {
+    // A write timeout may have committed. Never replace the durable reservation.
+    const recovered = await deps.getCustomer(current.id);
+    if (recovered.id !== current.id || !(await verify(recovered))) return disabled();
+    await assertReference(reserved.reference, recovered);
+    if (recovered.reference_id === reserved.reference) return { eligible: true, reference: reserved.reference, membershipType };
+    throw new TillCodeError(503, "Square could not confirm your code. Please try again shortly.");
+  }
+  const confirmed = await deps.getCustomer(current.id);
+  if (confirmed.id !== current.id || !(await verify(confirmed))) return disabled();
+  await assertReference(reserved.reference, confirmed);
+  if (confirmed.reference_id !== reserved.reference) throw new TillCodeError(503, "Square has not confirmed your code yet.");
+  return { eligible: true, reference: reserved.reference, membershipType };
 }

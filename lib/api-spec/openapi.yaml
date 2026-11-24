@@ -16,7 +16,7 @@ paths:
       operationId: getCustomerTillCode
       responses:
         "200":
-          description: Personal till identification, restricted to the authorised pilot
+          description: Personal till identification for the authorised pilot and verified Square VIP or Staff customers
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CustomerTillCode" }
@@ -33,7 +33,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CustomerTillCode" }
         "401": { description: Sign in required }
-        "403": { description: Pilot access required }
+        "403": { description: Verified account and eligible Square group required }
         "409": { description: Customer link or reference needs staff review }
         "503": { description: Square temporarily unavailable }
   /customers/me/apple-wallet-pass-link:
