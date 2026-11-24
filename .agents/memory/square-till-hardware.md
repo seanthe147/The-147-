@@ -21,12 +21,13 @@ The user subsequently confirmed that scanning the personal QR to assign a custom
 
 **How to apply:** Treat Handheld customer assignment as verified; keep Square Register confirmation separate.
 
-The user confirmed that the Apple Wallet pass scans on Handheld and applies the expected discount,
-but reported that scanning from the app only assigns the customer, even with the same device and items.
+On 24 November 2026, after initially reporting different discount outcomes, the user retested and
+confirmed that both the in-app QR and Apple Wallet pass assign the customer and apply the expected
+discount on Square Handheld. No code fix was made between the report and the successful retest.
 
 **Why:** Successful identification alone does not establish correct discount behaviour.
 
-**How to apply:** Keep Wallet and in-app discount verification separate; do not declare the in-app discount flow verified from the Wallet result.
+**How to apply:** Treat both Handheld scan flows as user-confirmed. Do not infer the cause of the earlier discrepancy or generalise this result to Square Register.
 
 Square can resolve a historical customer ID to a surviving customer with a different ID.
 
