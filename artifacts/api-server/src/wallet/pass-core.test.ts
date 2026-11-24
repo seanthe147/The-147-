@@ -11,7 +11,7 @@ import express, { type Request, type RequestHandler } from "express";
 import { registerWalletPassHandlers } from "./pass-handlers.ts";
 import {
   buildCustomerPass, createPassLink, loadPassSigner, PASS_LINK_LIFETIME_MS,
-  PASS_TYPE_IDENTIFIER, readPassLink, WalletPassError,
+  PASS_TYPE_IDENTIFIER, readPassLink, WalletPassError, passMembershipType,
 } from "./pass-core.ts";
 
 const secret = "unit-test-wallet-secret-not-a-live-credential";
@@ -107,18 +107,40 @@ test("accepts only a current matching pass certificate with a matching private k
   assert.throws(() => loadPassSigner(validIdentity, "test-password", officialWwdr));
 });
 
-test("signed pkpass contains a stable serial and exact QR but no personal or membership details", () => {
+test("membership display handles held, expired, missing and legacy plans safely", () => {
+  const now = new Date("2026-11-24T12:00:00Z");
+  const plan = { name: "Pink", tier: "pink", active: true };
+  const sub = { status: "active", currentPeriodEnd: "2026-12-01", plan };
+  assert.equal(passMembershipType(sub, now), "Pink");
+  assert.equal(passMembershipType({ ...sub, plan: { ...plan, tier: "black", name: "Black" } }, now), "Platinum");
+  for (const status of ["paused", "frozen", "cancelled", "pending_payment", "pending_upgrade"]) {
+    assert.equal(passMembershipType({ ...sub, status }, now), "No active membership");
+  }
+  for (const currentPeriodEnd of ["2026-11-23", "2026-11-24", "bad-date"]) {
+    assert.equal(passMembershipType({ ...sub, currentPeriodEnd }, now), "No active membership");
+  }
+  assert.equal(passMembershipType(null, now), "No active membership");
+  assert.equal(passMembershipType({ ...sub, plan: null }, now), "No active membership");
+  assert.equal(passMembershipType({ ...sub, plan: { ...plan, active: false } }, now), "No active membership");
+});
+
+test("signed pkpass contains customer name and membership snapshot without exposing raw QR as text", () => {
   const icon = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lYQAAAAASUVORK5CYII=", "base64");
   const reference = "147-test-reference-12345";
-  const files = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon, "icon@2x.png": icon, "icon@3x.png": icon }));
+  const details = { customerName: "Test Customer", membershipType: "Platinum" };
+  const files = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon, "icon@2x.png": icon, "icon@3x.png": icon }, details));
   const data = JSON.parse(files["pass.json"].toString());
-  const second = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon }));
+  const second = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon }, details));
   assert.equal(data.passTypeIdentifier, PASS_TYPE_IDENTIFIER);
   assert.equal(data.teamIdentifier, "TESTTEAM12");
   assert.equal(data.serialNumber, JSON.parse(second["pass.json"].toString()).serialNumber);
   assert.equal(data.barcodes.length, 1);
   assert.equal(data.barcodes[0].format, "PKBarcodeFormatQR");
   assert.equal(data.barcodes[0].message, reference);
+  assert.equal(data.barcodes[0].altText, details.customerName);
+  assert.equal(data.generic.primaryFields[0].value, details.customerName);
+  assert.equal(data.generic.secondaryFields[0].value, "Platinum");
+  assert.match(data.generic.backFields.find((f: { key: string }) => f.key === "snapshot").value, /not proof of current benefits/);
   assert.equal(data.sharingProhibited, true);
   for (const field of ["authenticationToken", "webServiceURL", "expirationDate", "nfc"]) assert.equal(data[field], undefined);
   assert.ok(!files["pass.json"].toString().includes("@"));
@@ -140,7 +162,8 @@ test("signed pkpass contains a stable serial and exact QR but no personal or mem
     assert.equal(verified.status, 0, "Detached CMS signature should verify");
     assert.deepEqual(readFileSync(path.join(directory, "verified")), files["manifest.json"]);
   } finally { rmSync(directory, { recursive: true, force: true }); }
-  assert.throws(() => buildCustomerPass("unsafe@example.test", fixtureSigner, { "icon.png": icon }));
+  assert.throws(() => buildCustomerPass("unsafe@example.test", fixtureSigner, { "icon.png": icon }, details));
+  assert.throws(() => buildCustomerPass(reference, fixtureSigner, { "icon.png": icon }, { ...details, customerName: " " }));
 });
 
 test("HTTP flow enforces account ownership, private downloads and fresh mapping checks", async () => {
@@ -157,6 +180,10 @@ test("HTTP flow enforces account ownership, private downloads and fresh mapping 
   };
   const icon = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lYQAAAAASUVORK5CYII=", "base64");
   registerWalletPassHandlers(app, auth, {
+    details: async id => {
+      assert.equal(id, 13);
+      return { customerName: "Test Customer", membershipType: "Pink" };
+    },
     reference: async id => {
       lookedUp.push(id);
       if (!enabled || id !== 13) throw new WalletPassError(403, "Customer pass is not enabled.");
@@ -193,7 +220,10 @@ test("HTTP flow enforces account ownership, private downloads and fresh mapping 
     assert.match(downloaded.headers.get("cache-control")!, /private.*no-store/);
     assert.equal(downloaded.headers.get("referrer-policy"), "no-referrer");
     const files = unzip(Buffer.from(await downloaded.arrayBuffer()));
-    assert.equal(JSON.parse(files["pass.json"].toString()).barcodes[0].message, "147-test-reference-12345");
+    const downloadedPass = JSON.parse(files["pass.json"].toString());
+    assert.equal(downloadedPass.barcodes[0].message, "147-test-reference-12345");
+    assert.equal(downloadedPass.generic.primaryFields[0].value, "Test Customer");
+    assert.equal(downloadedPass.generic.secondaryFields[0].value, "Pink");
     enabled = false;
     assert.equal((await fetch(origin + link.path)).status, 403); // account/mapping rechecked
     enabled = true;

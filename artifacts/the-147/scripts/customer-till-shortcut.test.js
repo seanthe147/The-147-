@@ -37,3 +37,14 @@ test("Account cleanup cannot remove the Rewards shortcut query or a remounted ob
   assert.match(card, /cancelQueries\(\{ queryKey: key, exact: true \}\)/);
   assert.match(card, /if \(!query\?\.getObserversCount\(\)\) client\.removeQueries\(\{ queryKey: key, exact: true \}\)/);
 });
+
+test("QR card displays the signed-in name, not the raw till reference", () => {
+  const card = read("components/CustomerTillCode.tsx");
+  assert.match(read("app/account.tsx"), /customerName=\{customer\.name\}/);
+  assert.match(card, /testID="customer-till-name"/);
+  assert.doesNotMatch(card, /testID="till-reference"|>\{reference\}<\/Text>/);
+  assert.match(card, /QRCode value=\{reference\}/);
+  const shortcut = read("components/CustomerTillCodeShortcut.tsx");
+  assert.doesNotMatch(shortcut, /backgroundColor: colors\.tint/);
+  assert.match(shortcut, /minHeight: 48/);
+});

@@ -1,10 +1,11 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { CreateCustomerAppleWalletPassLinkResponse, DownloadCustomerAppleWalletPassQueryParams } from "@workspace/api-zod";
 import { TillCodeError } from "../customer-till-code-core";
-import { buildCustomerPass, createPassLink, readPassLink, WalletPassError, type PassSigner } from "./pass-core";
+import { buildCustomerPass, createPassLink, readPassLink, WalletPassError, type PassSigner, type CustomerPassDetails } from "./pass-core";
 
 export type WalletPassDependencies = {
   reference: (id: number) => Promise<string>;
+  details: (id: number) => Promise<CustomerPassDetails>;
   signer: () => PassSigner;
   images: () => Promise<Record<string, Buffer>>;
   secret: () => string | undefined;
@@ -45,7 +46,8 @@ export function registerWalletPassHandlers(app: Express, auth: RequestHandler, d
       const id = readPassLink(parsed.data.token, deps.secret());
       // Recheck account and Square mapping on download, including links issued before a change.
       const reference = await deps.reference(id);
-      const pass = buildCustomerPass(reference, deps.signer(), await deps.images());
+      const details = await deps.details(id);
+      const pass = buildCustomerPass(reference, deps.signer(), await deps.images(), details);
       res.setHeader("Content-Type", "application/vnd.apple.pkpass");
       res.setHeader("Content-Disposition", 'attachment; filename="The147-Customer.pkpass"');
       res.send(pass);

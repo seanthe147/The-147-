@@ -18,10 +18,19 @@ No private material was printed or written to the repository. Actual iPhone inst
 Wallet-to-till scanning still require confirmation; these checks did not publish an app update.
 
 The Wallet barcode carries the exact same Square customer reference as the in-app QR.
-It contains no name, email, date of birth, Square customer ID, payment information, membership
-plan or asserted entitlement. It is copyable identification, not authentication or proof of age.
+The app shows the customer's name below the QR, never the raw reference as text.
+At the user's request the Wallet pass visibly includes the customer's account name and
+membership type, fetched server-side at download time. Its barcode still contains only the
+reference; barcode alternative text shows the name. The pass does not include email, date of
+birth, Square customer ID or payment information. It is copyable identification, not authentication or proof of age.
 Current Square group/discount rules still govern benefits. Signing, downloading or scanning a pass
 does not create memberships or change customer groups.
+
+The membership label is a saved snapshot, not live entitlement: inactive, held, pending and expired
+subscriptions show **No active membership**. Legacy Black/Maximum tiers display as **Platinum**.
+The pass explains that it must be saved again after a membership change. There is no automatic
+Wallet refresh service; staff must not use the printed membership label to grant benefits.
+People with access to the saved pass can see its name and membership label, even after app logout.
 
 ## Secure signing configuration
 

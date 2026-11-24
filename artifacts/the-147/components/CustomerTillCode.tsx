@@ -18,7 +18,7 @@ function errorStatus(err: unknown): number | undefined {
 type WalletIssue = "unavailable" | "failed" | "open" | null;
 
 /** Mounted only inside signed-in account UI; keyed by customer identity by the parent. */
-export function CustomerTillCode({ customerId }: { customerId: number }) {
+export function CustomerTillCode({ customerId, customerName }: { customerId: number; customerName?: string | null }) {
   const colors = useColors();
   const client = useQueryClient();
   const key = [...getGetCustomerTillCodeQueryKey(), customerId];
@@ -110,7 +110,9 @@ export function CustomerTillCode({ customerId }: { customerId: number }) {
             <QRCode value={reference} size={200} quietZone={20}
               color={qrPalette.foreground} backgroundColor={qrPalette.background} ecl="M" />
           </View>
-          <Text selectable testID="till-reference" style={[styles.reference, { color: colors.text }]}>{reference}</Text>
+          {customerName?.trim() ? (
+            <Text testID="customer-till-name" style={[styles.reference, { color: colors.text }]}>{customerName.trim()}</Text>
+          ) : null}
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             Staff: open Add customer, then scan. This identifies your account only. Current discounts still depend on your membership.
           </Text>
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
   body: { fontFamily: "Montserrat_400Regular", fontSize: 14, lineHeight: 21 },
   note: { fontFamily: "Montserrat_400Regular", fontSize: 12, lineHeight: 18 },
   qr: { alignSelf: "center", padding: 20, borderRadius: 12, marginVertical: 8 },
-  reference: { textAlign: "center", fontFamily: "Montserrat_600SemiBold", fontSize: 13 },
+  reference: { textAlign: "center", fontFamily: "Montserrat_600SemiBold", fontSize: 15, lineHeight: 21, flexShrink: 1, alignSelf: "stretch" },
   loader: { padding: 20 },
   button: { minHeight: 48, justifyContent: "center", alignItems: "center" },
   buttonText: { fontFamily: "Montserrat_600SemiBold", fontSize: 15 },

@@ -32,28 +32,27 @@ export function CustomerTillCodeShortcut({ customerId }: { customerId: number })
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: colors.tint,
-          opacity: pressed ? 0.88 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
+          backgroundColor: pressed ? colors.surfaceElevated : colors.surface,
+          borderColor: colors.border,
         },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.background }]}>
-        <Ionicons name="qr-code" size={24} color={colors.tint} />
+      <View style={[styles.icon, { backgroundColor: colors.glass.goldPill }]}>
+        <Ionicons name="qr-code-outline" size={16} color={colors.tint} />
       </View>
       <View style={styles.textWrap}>
-        <Text style={[styles.title, { color: colors.background }]}>Show my QR code</Text>
-        <Text style={[styles.sub, { color: colors.background }]}>Scan at the bar so staff can find you</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Show my QR code</Text>
+        <Text style={[styles.sub, { color: colors.textSecondary }]}>Scan at the bar so staff can find you</Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.background} />
+      <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, marginBottom: 16 },
-  icon: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  textWrap: { flex: 1, gap: 2 },
-  title: { fontFamily: "Montserrat_700Bold", fontSize: 16 },
-  sub: { fontFamily: "Montserrat_400Regular", fontSize: 13, opacity: 0.85 },
+  card: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, marginBottom: 16 },
+  icon: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  textWrap: { flex: 1, gap: 1 },
+  title: { fontFamily: "Montserrat_600SemiBold", fontSize: 14 },
+  sub: { fontFamily: "Montserrat_400Regular", fontSize: 12 },
 });

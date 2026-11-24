@@ -8,7 +8,7 @@ import { storage } from "../storage";
 import { customerTillCode, parseTillPilot } from "../customer-till-code-core";
 import { getSquareCustomer, searchSquareCustomerReference, setSquareCustomerReference } from "../square";
 import { logger } from "../lib/logger";
-import { loadPassSigner, WalletPassError, type PassSigner } from "./pass-core";
+import { loadPassSigner, passMembershipType, WalletPassError, type PassSigner } from "./pass-core";
 import { registerWalletPassHandlers } from "./pass-handlers";
 
 // Resolve identically in the bundled dist/index.mjs and the source module.
@@ -60,6 +60,15 @@ export function registerCustomerWalletPass(app: Express, auth: RequestHandler) {
     signer,
     images: passImages,
     reference: customerReference,
+    details: async id => {
+      const [customer, subscription] = await Promise.all([
+        storage.getCustomerById(id), storage.getLatestMembershipSubscriptionByCustomer(id),
+      ]);
+      if (!customer || (customer.expiresAt && customer.expiresAt.getTime() <= Date.now())) {
+        throw new WalletPassError(403, "Your account is no longer available.");
+      }
+      return { customerName: customer.name, membershipType: passMembershipType(subscription) };
+    },
     secret: () => process.env.SESSION_SECRET,
     unexpectedFailure: () => logger.warn("Customer Wallet pass could not be prepared"),
   });

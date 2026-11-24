@@ -96,8 +96,28 @@ export function readPassLink(token: unknown, secret: string | undefined, now = D
   return payload.customerId;
 }
 
-export function buildCustomerPass(reference: string, signer: PassSigner, images: Record<string, Buffer>): Buffer {
+export type CustomerPassDetails = { customerName: string; membershipType: string };
+
+/** Display snapshot only; never used to decide till benefits. */
+export function passMembershipType(sub: {
+  status: string; currentPeriodEnd: string | null;
+  plan: { name: string; tier: string; active: boolean } | null;
+} | null, now = new Date()): string {
+  if (!sub?.plan || !sub.plan.active || sub.status !== "active") return "No active membership";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London",
+    year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  // Period-end dates are exclusive, matching the billing system.
+  if (sub.currentPeriodEnd && (!/^\d{4}-\d{2}-\d{2}$/.test(sub.currentPeriodEnd) ||
+      sub.currentPeriodEnd <= today)) return "No active membership";
+  return ["black", "maximum"].includes(sub.plan.tier.toLowerCase()) ? "Platinum" : sub.plan.name;
+}
+
+export function buildCustomerPass(reference: string, signer: PassSigner, images: Record<string, Buffer>,
+  details: CustomerPassDetails): Buffer {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(reference)) throw new WalletPassError(409, "Your customer code needs staff review.");
+  if (!details.customerName.trim() || !details.membershipType.trim()) {
+    throw new WalletPassError(409, "Your customer pass details need staff review.");
+  }
   if (signer.expiresAt.getTime() <= Date.now()) throw new WalletPassError(503, "The Apple Wallet signing certificate needs renewal.");
   const pass = new PKPass(images, {
     wwdr: signer.wwdr, signerCert: signer.signerCert, signerKey: signer.signerKey,
@@ -116,13 +136,14 @@ export function buildCustomerPass(reference: string, signer: PassSigner, images:
     sharingProhibited: true,
   });
   pass.type = "generic";
-  pass.primaryFields.push({ key: "purpose", label: "CUSTOMER PASS", value: "Scan at the till" });
-  pass.secondaryFields.push({ key: "instructions", label: "SHOW TO STAFF", value: "Ask staff to add you to the sale" });
+  pass.primaryFields.push({ key: "customer", label: "CUSTOMER", value: details.customerName.trim() });
+  pass.secondaryFields.push({ key: "membership", label: "MEMBERSHIP TYPE", value: details.membershipType.trim() });
   pass.backFields.push(
     { key: "how", label: "Using your pass", value: "Staff: open Add customer in Square, then scan this code." },
+    { key: "snapshot", label: "Membership information", value: "Membership type is a snapshot from when you saved this pass, not proof of current benefits. Save the pass again from the app after your plan changes. Square checks current eligibility at the till." },
     { key: "privacy", label: "Keep this pass private", value: "This code identifies your customer account only. It is not proof of age, identity, payment, or membership. Benefits and discounts are checked in Square." },
     { key: "support", label: "Need help?", value: "Ask The 147 staff to check your account link if scanning does not find the right customer." },
   );
-  pass.setBarcodes({ format: "PKBarcodeFormatQR", message: reference, messageEncoding: "iso-8859-1", altText: reference });
+  pass.setBarcodes({ format: "PKBarcodeFormatQR", message: reference, messageEncoding: "iso-8859-1", altText: details.customerName.trim() });
   return pass.getAsBuffer();
 }

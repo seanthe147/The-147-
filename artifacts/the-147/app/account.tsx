@@ -1054,7 +1054,7 @@ function LoggedInView({ customer, logout, updateProfile, deleteAccount, resendVe
         <RefreshControl refreshing={bookingsQuery.isRefetching} onRefresh={() => bookingsQuery.refetch()} />
       }
     >
-      <CustomerTillCode key={customer.id} customerId={customer.id} />
+      <CustomerTillCode key={customer.id} customerId={customer.id} customerName={customer.name} />
       <View style={styles.profileCard}>
         <View style={styles.profileRow}>
           <View style={styles.avatarCircle}>
