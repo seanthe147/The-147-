@@ -13,7 +13,13 @@ The user confirmed on 24 November 2026 that the personal reference-ID QR added t
 
 **Why:** This is an observed successful customer-identification flow, rather than inferred scanner compatibility.
 
-**How to apply:** Reuse the raw Square customer-reference QR approach. Do not generalise the iPhone POS result to Register, Handheld, or automatic discount correctness without separate tests.
+**How to apply:** Reuse the raw Square customer-reference QR approach. Do not generalise the iPhone POS result to Register or automatic discount correctness without separate tests.
+
+The user subsequently confirmed that scanning the personal QR to assign a customer works on the Square Handheld.
+
+**Why:** The venue's Handheld is a distinct device and POS flow from the iPhone POS app.
+
+**How to apply:** Treat Handheld customer assignment as verified; keep Square Register confirmation separate.
 
 Square can resolve a historical customer ID to a surviving customer with a different ID.
 
