@@ -3,6 +3,8 @@ const BRAND_RED = "#DF3131";
 const BRAND_DARK = "#0A1628";
 const BRAND_NAVY = "#132742";
 const BRAND_GOLD = "#D4A843";
+// Scanner contrast must remain fixed regardless of app appearance.
+export const qrPalette = { foreground: "#000000", background: "#FFFFFF" };
 
 export interface AppPalette {
   scheme: "light" | "dark";

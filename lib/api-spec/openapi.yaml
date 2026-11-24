@@ -11,6 +11,31 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /customers/me/till-code:
+    get:
+      operationId: getCustomerTillCode
+      responses:
+        "200":
+          description: Personal till identification, restricted to the authorised pilot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerTillCode" }
+        "401": { description: Sign in required }
+        "403": { description: Verified account required }
+        "409": { description: Customer link or reference needs staff review }
+        "503": { description: Square temporarily unavailable }
+    post:
+      operationId: provisionCustomerTillCode
+      responses:
+        "200":
+          description: Retry-safe personal till identification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerTillCode" }
+        "401": { description: Sign in required }
+        "403": { description: Pilot access required }
+        "409": { description: Customer link or reference needs staff review }
+        "503": { description: Square temporarily unavailable }
   /staff/membership/directory:
     get:
       operationId: getMembershipDirectoryPage
@@ -279,6 +304,12 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    CustomerTillCode:
+      type: object
+      required: [eligible, reference]
+      properties:
+        eligible: { type: boolean }
+        reference: { type: ["string", "null"] }
     MembershipDirectoryEntry:
       type: object
       required: [id, status, planId]

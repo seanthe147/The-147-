@@ -8,6 +8,18 @@
 import * as zod from 'zod';
 
 
+export const GetCustomerTillCodeResponse = zod.object({
+  "eligible": zod.boolean(),
+  "reference": zod.string().nullable()
+})
+
+
+export const ProvisionCustomerTillCodeResponse = zod.object({
+  "eligible": zod.boolean(),
+  "reference": zod.string().nullable()
+})
+
+
 
 
 export const getMembershipDirectoryPageQueryQMax = 200;

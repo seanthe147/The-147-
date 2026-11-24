@@ -264,7 +264,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.multiRemove([TOKEN_KEY, PROFILE_CACHE_KEY]);
     const customerQueries = {
       predicate: (query: { queryKey: readonly unknown[] }) =>
-        ["/api/loyalty/me", "/api/membership/my-subscription", "/api/customers/me/saved-card"]
+        ["/api/loyalty/me", "/api/membership/my-subscription", "/api/customers/me/saved-card", "/api/customers/me/till-code"]
           .includes(String(query.queryKey[0])),
     };
     await queryClient.cancelQueries(customerQueries);

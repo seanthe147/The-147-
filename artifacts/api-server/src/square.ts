@@ -717,6 +717,25 @@ export async function getSquareCustomer(customerId: string) {
   return result.customer;
 }
 
+export async function searchSquareCustomerReference(reference: string) {
+  const matches: any[] = [];
+  let cursor: string | undefined;
+  do {
+    const data = await squareRequest("POST", "/v2/customers/search", {
+      query: { filter: { reference_id: { exact: reference } } }, limit: 100, cursor,
+    });
+    matches.push(...(data.customers ?? []));
+    cursor = data.cursor;
+  } while (cursor);
+  return matches;
+}
+
+export async function setSquareCustomerReference(customerId: string, reference: string, version: number) {
+  await squareRequest("PUT", `/v2/customers/${encodeURIComponent(customerId)}`, {
+    reference_id: reference, version,
+  });
+}
+
 export async function findSquareCustomerByEmail(email: string) {
   const normalized = email.trim().toLowerCase();
   const data = await squareRequest("POST", "/v2/customers/search", {

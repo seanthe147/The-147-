@@ -1,6 +1,8 @@
 import { fetch } from "expo/fetch";
 import { Platform, AppState, AppStateStatus } from "react-native";
 import { QueryClient, QueryFunction, focusManager } from "@tanstack/react-query";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 
 // Bridge React Native's AppState into TanStack Query's focus manager so that
 // `refetchOnWindowFocus: true` actually fires when the user backgrounds and
@@ -36,6 +38,10 @@ export function getApiUrl(): string {
 
   return url.href;
 }
+
+// Configure generated customer endpoints centrally, including direct Account opens.
+setBaseUrl(getApiUrl().replace(/\/$/, ""));
+setAuthTokenGetter(async () => (await AsyncStorage.getItem("customer_session_token")) || null);
 
 let _staffToken: string | null = null;
 

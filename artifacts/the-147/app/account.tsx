@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { CustomerTillCode } from "@/components/CustomerTillCode";
 import { useCustomerGreeting } from "@/hooks/useCustomerGreeting";
 import { useResponsive } from "@/hooks/useResponsive";
 import { useCart } from "@/contexts/CartContext";
@@ -1053,6 +1054,7 @@ function LoggedInView({ customer, logout, updateProfile, deleteAccount, resendVe
         <RefreshControl refreshing={bookingsQuery.isRefetching} onRefresh={() => bookingsQuery.refetch()} />
       }
     >
+      <CustomerTillCode key={customer.id} customerId={customer.id} />
       <View style={styles.profileCard}>
         <View style={styles.profileRow}>
           <View style={styles.avatarCircle}>

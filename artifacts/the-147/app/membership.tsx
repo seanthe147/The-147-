@@ -31,8 +31,6 @@ import { type BenefitKey } from "@workspace/db/schema";
 import { useColors } from "@/hooks/useColors";
 import {
   getGetMembershipBillingQueryKey,
-  setAuthTokenGetter,
-  setBaseUrl,
   useGetMembershipBilling,
 } from "@workspace/api-client-react";
 
@@ -131,8 +129,6 @@ function commitmentCopy(p: { tier?: string | null; name?: string | null }) {
 }
 
 // Generated contract client: same API origin + bearer session as the rest of the app.
-setBaseUrl(getApiUrl().replace(/\/$/, ""));
-setAuthTokenGetter(async () => (await getToken()) || null);
 
 function todayString() {
   return new Date().toISOString().slice(0, 10);

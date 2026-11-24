@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CustomerTillCode,
   GetMembershipDirectoryPageParams,
   GetMembershipPosCatalog200,
   GetMembershipPosPurchases200,
@@ -65,6 +66,145 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetCustomerTillCodeUrl = () => {
+
+
+
+
+  return `/api/customers/me/till-code`
+}
+
+export const getCustomerTillCode = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerTillCode> => {
+
+  return customFetch<CustomerTillCode>(getGetCustomerTillCodeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerTillCodeQueryKey = () => {
+    return [
+    `/api/customers/me/till-code`
+    ] as const;
+    }
+
+
+export const getGetCustomerTillCodeQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerTillCodeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerTillCode>>> = ({ signal }) => getCustomerTillCode({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerTillCodeQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerTillCode>>>
+export type GetCustomerTillCodeQueryError = ErrorType<void>
+
+
+
+export function useGetCustomerTillCode<TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerTillCodeQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getProvisionCustomerTillCodeUrl = () => {
+
+
+
+
+  return `/api/customers/me/till-code`
+}
+
+export const provisionCustomerTillCode = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerTillCode> => {
+
+  return customFetch<CustomerTillCode>(getProvisionCustomerTillCodeUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getProvisionCustomerTillCodeMutationKey = () => ['provisionCustomerTillCode'] as const;
+
+export const getProvisionCustomerTillCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionCustomerTillCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof provisionCustomerTillCode>>, TError,void, TContext> => {
+
+const mutationKey = getProvisionCustomerTillCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof provisionCustomerTillCode>>, void> = () => {
+
+
+          return  provisionCustomerTillCode(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProvisionCustomerTillCodeMutationResult = NonNullable<Awaited<ReturnType<typeof provisionCustomerTillCode>>>
+
+    export type ProvisionCustomerTillCodeMutationError = ErrorType<void>
+
+
+    export const useProvisionCustomerTillCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionCustomerTillCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof provisionCustomerTillCode>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getProvisionCustomerTillCodeMutationOptions(options));
+    }
 
 export const getGetMembershipDirectoryPageUrl = (params?: GetMembershipDirectoryPageParams,) => {
   const normalizedParams = new URLSearchParams();

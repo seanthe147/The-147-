@@ -5,6 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface CustomerTillCode {
+  eligible: boolean;
+  /** @nullable */
+  reference: string | null;
+}
+
 export interface MembershipDirectoryEntry {
   id: number;
   status: string;

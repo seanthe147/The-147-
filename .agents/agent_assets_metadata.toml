@@ -184,3 +184,17 @@ mtime_ms = 1795032043022
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/b8e58278-2a4a-4c70-acb4-aa95719b61f4/8868791a-d1f2-4eaa-b726-b58e547fcb5f"
 storage_version_token = "1795032128671793"
 content_type = "image/svg+xml"
+
+[[outputs]]
+id = "IoM-YThEYBnQ0lUODGVVN"
+uri = "file://generated-artifacts/customer-till-pilot/personal-till-qr.png"
+type = "image"
+title = "Your personal till QR code"
+description = "Pilot code linked to your live Square customer record. Keep it private. Use Add customer on the till to test it without taking a payment."
+logical_id = "16178128-5b72-4c66-b1e3-d3d933bc07ca"
+content_hash = "sha256:4e7b206abbc8d36b591358dfd50d738f05840250ccb33caf0dfc1a491b3c6d84"
+size = 6508
+mtime_ms = 1795480551402
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/16178128-5b72-4c66-b1e3-d3d933bc07ca/015f1997-b001-4ed6-a9a5-b331628658f6"
+storage_version_token = "1795480569179744"
+content_type = "image/png"

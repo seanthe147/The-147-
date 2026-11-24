@@ -137,6 +137,7 @@ SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = "587"
 PUBLIC_FROM_EMAIL = "DONOTREPLY@the147.co.uk"
 RESEND_FROM_EMAIL = "DONOTREPLY@the147.co.uk"
+CUSTOMER_TILL_PILOT = "{\"customerId\":13,\"reference\":\"147-809972bfdb1b30c05aa1b300\",\"squareCustomerId\":\"7DXX28N4B120F034DDG52DW22R\"}"
 
 [userenv.development]
 FEATURE_APPEARANCE_THEMES = "true"
