@@ -1,6 +1,6 @@
 // Disposable PostgreSQL: never inherits the application's database URL or provider credentials.
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -22,11 +22,19 @@ try {
   const pool = new pg.Pool({ host: directory, user: "qr_test", database: "postgres", max: 8 });
   try {
     await pool.query("CREATE TABLE customers (id INTEGER PRIMARY KEY); INSERT INTO customers VALUES (1), (2), (3)");
-    const source = await readFile("src/storage.ts", "utf8");
-    const migration = source.match(/CREATE TABLE IF NOT EXISTS customer_till_references \([\s\S]*?\);/)?.[0];
-    assert.ok(migration);
-    await pool.query(migration);
-    await pool.query(migration); // Startup migration must be repeatable.
+    // Generate the real Drizzle schema without reading the app DB or running production DDL.
+    const exported = spawnSync("pnpm", ["--filter", "@workspace/db", "exec",
+      "drizzle-kit", "export", "--config", "./drizzle.config.ts"], {
+      env: { ...env, DATABASE_URL: `postgresql://qr_test@localhost/postgres?host=${encodeURIComponent(directory)}` },
+      encoding: "utf8", timeout: 60000,
+    });
+    assert.equal(exported.status, 0, `Schema export failed: ${exported.stderr}`);
+    const table = exported.stdout.match(/CREATE TABLE "customer_till_references"[\s\S]*?;/)?.[0];
+    const foreignKey = exported.stdout.match(/ALTER TABLE "customer_till_references"[^;]*;/)?.[0];
+    assert.ok(table, "QR reservation table must be in the declared schema");
+    assert.ok(foreignKey, "QR reservation ownership must reference the customer table");
+    await pool.query(table);
+    await pool.query(foreignKey);
     const insert = (id, square, reference) => pool.query(
       "INSERT INTO customer_till_references (customer_id,square_customer_id,reference) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING *",
       [id, square, reference]);
@@ -41,7 +49,7 @@ try {
     assert.equal((await insert(2, "square-two", "reference-for-two")).rowCount, 1);
     await pool.query("DELETE FROM customers WHERE id=2");
     assert.equal((await pool.query("SELECT * FROM customer_till_references WHERE customer_id=2")).rowCount, 0);
-    console.log("QR reservation PostgreSQL checks passed: concurrent setup, unique ownership, foreign key, repeated migration and account deletion.");
+    console.log("QR reservation PostgreSQL checks passed: actual declared schema, concurrent setup, unique ownership, foreign key and account deletion.");
   } finally { await pool.end(); }
 } finally {
   if (started) run("pg_ctl", ["-D", path.join(directory, "data"), "-m", "immediate", "-w", "stop"]);

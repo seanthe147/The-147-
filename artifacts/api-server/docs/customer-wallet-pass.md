@@ -82,7 +82,9 @@ Account eligibility and discounts must always be checked in Square.
 Republish the backend to make this phase available to compatible installed apps that already have
 the Rewards QR shortcut and Account QR controls. This phase introduces no native dependency or
 additional client operation; customers on older apps without those controls still need an app update.
-The idempotent startup migration creates a small reference-reservation table before setup is used.
+The declared Drizzle schema includes a small reference-reservation table. It exists in development;
+Replit's Publish database-diff step must add it to production before the new setup path can run.
+The application does not create this table on startup.
 
 1. The customer signs in to their customer account with a verified email.
 2. The server reads their linked Square profile, or finds exactly one matching Square profile by
@@ -120,7 +122,19 @@ No bulk customer provisioning or production activation is performed by developme
 - `pnpm --filter @workspace/api-server run test:customer-qr`: covers the original pilot and VIP/Staff
   eligibility, identity conflicts, existing references, group removal, concurrent setup and timeouts.
   It also starts a disposable PostgreSQL instance on a private Unix socket to verify reservation
-  uniqueness and migration repeatability without touching app data or Square.
+  uniqueness and ownership using SQL exported from the actual declared Drizzle schema, without
+  touching app data or Square.
+
+### Publishing this phase
+
+- Verify the production VIP and Staff plans are active and mapped to their Square customer groups.
+- Publish the current backend source and accept the additive database change for
+  `customer_till_references`. Do not overwrite production data with development data.
+- No Expo dependency upgrade is required merely to enable server-side cohort eligibility in an
+  installed app that already supports the current QR endpoints and controls.
+- Recheck that the table exists in production and verify one VIP and one Staff account can complete
+  setup and scan correctly at the till. No production customer setup or Square reference write is
+  performed by development tests.
 - Real Apple signing and installation require the user's credentials; synthetic certificate tests
   do not establish that an iPhone will accept a live pass.
 - After secure setup, verify install on a real iPhone, re-add behavior and scanning the Wallet QR

@@ -144,6 +144,7 @@ FEATURE_APPEARANCE_THEMES = "true"
 
 [userenv.production]
 EXPO_PUBLIC_DOMAIN = "the147bradford.replit.app"
+CUSTOMER_TILL_ROLLOUT = "vip_staff"
 
 [nix]
 channel = "stable-25_05"
