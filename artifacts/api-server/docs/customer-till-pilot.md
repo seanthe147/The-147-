@@ -43,7 +43,14 @@ Type checks and API build pass. The anonymous Account screen loads; the signed-i
 QR card has not been browser-tested. Existing Expo dependency-check warnings
 remain outside this change.
 
-## Required physical test (not yet verified)
+## Physical test results
+
+On 24 November 2026, the user reported that scanning the pilot QR in the
+**Square POS app on iPhone added the customer**. This confirms that device/app
+path only; it is not a Square Register result. Discounts were not reported tested.
+Square Register and Square Handheld remain untested.
+
+## Remaining physical tests
 
 1. Open the pilot QR image on a phone.
 2. On Square Register, open a test sale, choose **Add customer**, then customer

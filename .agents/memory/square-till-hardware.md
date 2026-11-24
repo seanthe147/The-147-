@@ -9,6 +9,12 @@ The user confirmed that the venue uses Square Handheld and Square Register.
 
 **How to apply:** Verify customer-search scanning on both device types before promising compatibility. Handheld QR-reading capability alone does not prove customer-reference lookup support in the configured POS mode.
 
+The user confirmed on 24 November 2026 that the personal reference-ID QR added the customer in the Square POS app on iPhone.
+
+**Why:** This is an observed successful customer-identification flow, rather than inferred scanner compatibility.
+
+**How to apply:** Reuse the raw Square customer-reference QR approach. Do not generalise the iPhone POS result to Register, Handheld, or automatic discount correctness without separate tests.
+
 Square can resolve a historical customer ID to a surviving customer with a different ID.
 
 **Why:** A live pilot lookup returned a different canonical ID while exact email search confirmed one matching profile. Treating any ID difference as a new customer would risk duplicates.
