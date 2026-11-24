@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   Alert,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
@@ -24,6 +24,7 @@ import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useCustomerGreeting } from "@/hooks/useCustomerGreeting";
 import { useResponsive } from "@/hooks/useResponsive";
 import { ScratchCardGame } from "@/components/ScratchCardGame";
+import { CustomerTillCodeShortcut } from "@/components/CustomerTillCodeShortcut";
 
 const SHOW_SQUARE_REWARD_TIERS = false;
 
@@ -625,6 +626,11 @@ export default function RewardsScreen() {
   const { isAuthenticated, customer, getCustomerToken } = useCustomerAuth();
   const { firstName } = useCustomerGreeting();
   const [isClaiming, setIsClaiming] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  useFocusEffect(useCallback(() => {
+    setIsFocused(true);
+    return () => setIsFocused(false);
+  }, []));
 
   const venueRewardsQuery = useQuery<VenueRewardsResponse>({
     queryKey: ["/api/venue-rewards", customer?.id],
@@ -742,6 +748,10 @@ export default function RewardsScreen() {
           </Text>
         </View>
       )}
+
+      {isAuthenticated && isFocused && customer?.id != null ? (
+        <CustomerTillCodeShortcut key={`till-shortcut-${customer.id}`} customerId={customer.id} />
+      ) : null}
 
       {!isAuthenticated ? (
         <View style={styles.statusCard}>

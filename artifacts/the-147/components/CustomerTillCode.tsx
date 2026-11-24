@@ -41,7 +41,10 @@ export function CustomerTillCode({ customerId }: { customerId: number }) {
       mounted.current = false;
       activeRequest.current++;
       // Never retain the reference after leaving this account, even mid-request.
-      void client.cancelQueries({ queryKey: key }).then(() => client.removeQueries({ queryKey: key }));
+      void client.cancelQueries({ queryKey: key, exact: true }).then(() => {
+        const query = client.getQueryCache().find({ queryKey: key, exact: true });
+        if (!query?.getObserversCount()) client.removeQueries({ queryKey: key, exact: true });
+      });
     };
   }, [customerId, client]);
 

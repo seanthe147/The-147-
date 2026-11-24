@@ -19,6 +19,11 @@ the eligible customer can choose **Save customer pass** to open a short-lived
 download in Safari and add the signed pass to Wallet. Non-pilot accounts do not
 gain the feature in this release.
 
+Eligible signed-in customers also see **Show my QR code** near the top of Rewards.
+It opens the existing Account QR directly, without copying a customer identifier
+into navigation. The shortcut is available independently of loyalty enrollment
+and is hidden for signed-out, non-pilot and unverified accounts.
+
 The pass is a customer identifier only, not membership or age verification.
 Square remains responsible for current customer groups and discounts.
 The user confirmed Square Handheld and iPhone POS scans for the existing QR;
