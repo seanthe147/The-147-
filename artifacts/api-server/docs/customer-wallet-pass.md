@@ -11,6 +11,12 @@ The pilot customer confirmed Square Handheld and iPhone Square POS customer assi
 Square Register testing requires additional hardware and was deferred by the user; that is not a
 claim of Register compatibility. The user authorized Wallet implementation without waiting for that test.
 
+On 24 November 2026, the user's securely configured signing identity passed validation against
+the pass identifier and Apple G4 chain. A pass generated with a synthetic, non-customer reference
+passed OpenSSL detached-signature verification. The signing certificate expires on 24 December 2027.
+No private material was printed or written to the repository. Actual iPhone installation and
+Wallet-to-till scanning still require confirmation; these checks did not publish an app update.
+
 The Wallet barcode carries the exact same Square customer reference as the in-app QR.
 It contains no name, email, date of birth, Square customer ID, payment information, membership
 plan or asserted entitlement. It is copyable identification, not authentication or proof of age.
