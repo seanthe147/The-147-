@@ -20,6 +20,7 @@ import { birthdayError } from "../customer-birthday";
 import { notifyMembershipPaymentFailure } from "../membership-failure-notifications";
 import { alignBillingStart, billingState, recordBillingTerms, migrationOffer, prepareMigrationOffer, migrationBillingStart, membershipSignupGuard, reconcileScheduledMembership, registerMembershipBilling, syncPaidMembershipGroups } from "../membership-billing";
 import { registerCustomerTillCode } from "../customer-till-code";
+import { registerCustomerWalletPass } from "../wallet/customer-pass";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
 import { membershipPlanChanges, membershipPlanCreation, membershipMemberChanges, protectedMembership, changesProtectedBilling, validMemberPeriod } from "../membership-admin-policy";
 import { prepareMembershipSaleRates } from "../membership-plan-admin";
@@ -1721,6 +1722,7 @@ async function getMarketingAudienceEmails(audience: string): Promise<string[]> {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   registerCustomerTillCode(app, customerAuth);
+  registerCustomerWalletPass(app, customerAuth);
   registerMembershipBilling(app, customerAuth, staffAuth, ownerAuth, managerAuth);
   registerCustomerAccount(app, staffAuth);
   // ── One-shot kitchen-category seeder ────────────────────────────────────

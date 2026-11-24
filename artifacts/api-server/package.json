@@ -9,6 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:push": "node --experimental-strip-types --test src/push-core.test.ts",
+    "test:customer-wallet": "node run-customer-wallet-test.mjs",
     "test:staff-idle": "node --experimental-strip-types --test src/staff-idle-client.test.ts",
     "test:customer-order-history": "node --experimental-strip-types --test src/customer-order-history.test.ts",
     "test:kds": "node run-staff-kds-test.mjs",

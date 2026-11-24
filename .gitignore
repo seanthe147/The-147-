@@ -49,6 +49,9 @@ Thumbs.db
 .cache/
 .local/
 artifacts/api-server/.membership-billing-test-*/
+artifacts/api-server/.wallet-test-*/
+*.p12
+*.pfx
 
 # Data exports / backups — never commit customer data
 artifacts/api-server/backups/
