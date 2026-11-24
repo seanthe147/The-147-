@@ -14,3 +14,14 @@ Permission to update Expo packages does not by itself authorise relaxing the pac
 **Why:** The owner approved version-specific exceptions after being told that recommended Expo patches were too recent for the safety delay. Both direct packages and required Expo dependencies can be affected.
 
 **How to apply:** Inspect the required dependency graph and publication dates before retrying installation. Limit any approved exceptions to the exact blocked versions; keep the general safety delay and package security scanner enabled.
+
+An online Expo check can recommend newer patches even when installed packages
+match the installed SDK's bundled compatibility guidance.
+
+**Why:** Remote recommendations change independently of the SDK snapshot in the
+workspace. A newer-patch recommendation alone is not proof of incompatibility.
+
+**How to apply:** Compare online results with the installed SDK guidance and peer
+requirements before changing native dependencies. Preserve and disclose the
+failed online check; local agreement or a successful JavaScript export is not a
+passing online check or proof of native build compatibility.

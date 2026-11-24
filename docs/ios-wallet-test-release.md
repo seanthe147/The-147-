@@ -41,6 +41,18 @@ The actual signing identity was validated, and a synthetic pass passed detached
 signature verification. These checks did not access or change a customer's
 Square account.
 
+Follow-up dependency assessment: all eight packages named by the online Expo
+checker match the guidance bundled with the installed Expo 57.0.33 package.
+The online checker recommends newer patches and its earlier failed result
+remains recorded; it is not a clean dependency-check pass. No incompatible
+installed version was demonstrated by this comparison, so no native packages
+were upgraded merely to silence the recommendations. Native compilation and
+physical-device behavior remain unverified.
+
+The three required signing/session secrets were confirmed present in the
+production environment through an existence-only check. This does not verify
+the deployed source checkpoint or its live pilot mapping.
+
 Before recommending publication:
 
 1. Securely back up and remove the older signing credentials under `ios-creds`
@@ -48,14 +60,23 @@ Before recommending publication:
    print, put into documentation, or copy their contents into chat. Merely adding
    them to ignore files does not establish that Expo Launch will exclude them.
    This preparation has not opened or removed them.
-2. Resolve or explicitly assess the previously failing Expo dependency alignment
-   check. Do not confuse passing TypeScript or bundle export with this check.
+2. Retain the dependency assessment above with the release handoff. Reassess if
+   Launch reports an actual native compatibility failure; do not describe the
+   online checker as passing or silently upgrade the SDK.
 3. Confirm production has `APPLE_WALLET_P12_BASE64`,
    `APPLE_WALLET_P12_PASSWORD`, and `SESSION_SECRET` securely configured, and that
    the existing pilot configuration and canonical Square link are available
    there. Never add signing secrets to `EXPO_PUBLIC_*` or app configuration.
 4. Confirm the selected Launch source includes the prepared version and code.
    Existing successful publication alone does not prove that it includes them.
+
+The user has not backed up the old signing files, so they must remain untouched.
+In Replit's file tree, use the folder menu for `ios-creds` and select
+**Download as zip**. Store the download securely on the user's Mac and check that
+the expected files are present before authorizing removal from the workspace.
+Do not create a public download link or attach the credential archive to chat.
+Removing current files will not erase copies from Git history or revoke any
+Apple credential.
 
 ## TestFlight handoff
 
