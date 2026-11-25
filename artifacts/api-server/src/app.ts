@@ -111,7 +111,8 @@ export function createApp(): Express {
   // Request logging
   app.use((req: Request, res: Response, next: NextFunction) => {
     const start = Date.now();
-    const reqPath = req.path;
+    // Apple's device library identifier is an update capability, not a public identifier.
+    const reqPath = req.path.replace(/(\/api\/wallet\/v1\/devices\/)[^/]+/, "$1[redacted]");
     let capturedJsonResponse: Record<string, unknown> | undefined = undefined;
     const originalResJson = res.json.bind(res);
     res.json = function (bodyJson: any) {

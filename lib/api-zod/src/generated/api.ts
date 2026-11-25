@@ -8,6 +8,103 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary Register a Wallet pass for update hints using pass-scoped ApplePass authorization
+ */
+export const registerCustomerWalletDevicePathDeviceLibraryIdentifierMin = 16;
+export const registerCustomerWalletDevicePathDeviceLibraryIdentifierMax = 512;
+
+
+export const registerCustomerWalletDevicePathDeviceLibraryIdentifierRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const registerCustomerWalletDevicePathSerialNumberRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const RegisterCustomerWalletDeviceParams = zod.object({
+  "deviceLibraryIdentifier": zod.coerce.string().min(registerCustomerWalletDevicePathDeviceLibraryIdentifierMin).max(registerCustomerWalletDevicePathDeviceLibraryIdentifierMax).regex(registerCustomerWalletDevicePathDeviceLibraryIdentifierRegExp),
+  "passTypeIdentifier": zod.enum(['pass.uk.co.the147.customer']),
+  "serialNumber": zod.coerce.string().regex(registerCustomerWalletDevicePathSerialNumberRegExp)
+})
+
+export const registerCustomerWalletDeviceBodyPushTokenMin = 32;
+export const registerCustomerWalletDeviceBodyPushTokenMax = 512;
+
+
+export const registerCustomerWalletDeviceBodyPushTokenRegExp = new RegExp('^[a-fA-F0-9]+$');
+
+
+export const RegisterCustomerWalletDeviceBody = zod.object({
+  "pushToken": zod.string().min(registerCustomerWalletDeviceBodyPushTokenMin).max(registerCustomerWalletDeviceBodyPushTokenMax).regex(registerCustomerWalletDeviceBodyPushTokenRegExp)
+})
+
+export const RegisterCustomerWalletDeviceResponse = zod.unknown()
+
+
+/**
+ * @summary Unregister a Wallet pass using pass-scoped ApplePass authorization
+ */
+export const unregisterCustomerWalletDevicePathDeviceLibraryIdentifierMin = 16;
+export const unregisterCustomerWalletDevicePathDeviceLibraryIdentifierMax = 512;
+
+
+export const unregisterCustomerWalletDevicePathDeviceLibraryIdentifierRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+export const unregisterCustomerWalletDevicePathSerialNumberRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const UnregisterCustomerWalletDeviceParams = zod.object({
+  "deviceLibraryIdentifier": zod.coerce.string().min(unregisterCustomerWalletDevicePathDeviceLibraryIdentifierMin).max(unregisterCustomerWalletDevicePathDeviceLibraryIdentifierMax).regex(unregisterCustomerWalletDevicePathDeviceLibraryIdentifierRegExp),
+  "passTypeIdentifier": zod.enum(['pass.uk.co.the147.customer']),
+  "serialNumber": zod.coerce.string().regex(unregisterCustomerWalletDevicePathSerialNumberRegExp)
+})
+
+export const UnregisterCustomerWalletDeviceResponse = zod.unknown()
+
+
+/**
+ * @summary List changed passes using the unguessable device library identifier
+ */
+export const getUpdatedCustomerWalletPassesQueryPassesUpdatedSinceRegExp = new RegExp('^[0-9]{1,15}$');
+
+
+export const GetUpdatedCustomerWalletPassesQueryParams = zod.object({
+  "passesUpdatedSince": zod.string().regex(getUpdatedCustomerWalletPassesQueryPassesUpdatedSinceRegExp).optional()
+})
+
+export const GetUpdatedCustomerWalletPassesResponse = zod.object({
+  "serialNumbers": zod.array(zod.string()),
+  "lastUpdated": zod.string()
+})
+
+
+/**
+ * @summary Download an updated signed pass using pass-scoped ApplePass authorization
+ */
+export const downloadUpdatedCustomerWalletPassPathSerialNumberRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const DownloadUpdatedCustomerWalletPassParams = zod.object({
+  "passTypeIdentifier": zod.enum(['pass.uk.co.the147.customer']),
+  "serialNumber": zod.coerce.string().regex(downloadUpdatedCustomerWalletPassPathSerialNumberRegExp)
+})
+
+export const DownloadUpdatedCustomerWalletPassResponse = zod.unknown()
+
+
+/**
+ * @summary Acknowledge Wallet diagnostics without retaining private content
+ */
+export const receiveCustomerWalletLogBodyLogsItemMax = 2000;
+
+export const receiveCustomerWalletLogBodyLogsMax = 20;
+
+
+
+export const ReceiveCustomerWalletLogBody = zod.object({
+  "logs": zod.array(zod.string().max(receiveCustomerWalletLogBodyLogsItemMax)).max(receiveCustomerWalletLogBodyLogsMax)
+})
+
+export const ReceiveCustomerWalletLogResponse = zod.unknown()
+
+
 export const GetCustomerTillCodeResponse = zod.object({
   "eligible": zod.boolean(),
   "reference": zod.string().nullable()

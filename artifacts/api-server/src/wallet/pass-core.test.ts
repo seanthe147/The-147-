@@ -143,6 +143,19 @@ test("signed pkpass contains customer name and membership snapshot without expos
   assert.match(data.generic.backFields.find((f: { key: string }) => f.key === "snapshot").value, /not proof of current benefits/);
   assert.equal(data.sharingProhibited, true);
   for (const field of ["authenticationToken", "webServiceURL", "expirationDate", "nfc"]) assert.equal(data[field], undefined);
+  const updates = { webServiceURL: "https://wallet.example.test/api/wallet", authenticationToken: "fixture-only-token-".repeat(3) };
+  const renewed = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon },
+    { customerName: details.customerName, membershipType: "No active membership" }, updates));
+  const renewedData = JSON.parse(renewed["pass.json"].toString());
+  assert.equal(renewedData.serialNumber, data.serialNumber);
+  assert.equal(renewedData.barcodes[0].message, reference);
+  assert.equal(renewedData.authenticationToken, updates.authenticationToken);
+  assert.equal(renewedData.webServiceURL, updates.webServiceURL);
+  assert.equal(renewedData.generic.secondaryFields[0].value, "No active membership");
+  assert.match(renewedData.generic.backFields.find((f: { key: string }) => f.key === "snapshot").value, /automatic membership updates/);
+  const closed = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon },
+    { customerName: "Customer", membershipType: "Account unavailable", voided: true }, updates));
+  assert.equal(JSON.parse(closed["pass.json"].toString()).voided, true);
   assert.ok(!files["pass.json"].toString().includes("@"));
   const manifest = JSON.parse(files["manifest.json"].toString());
   for (const [name, hash] of Object.entries(manifest)) assert.equal(createHash("sha1").update(files[name]).digest("hex"), hash);

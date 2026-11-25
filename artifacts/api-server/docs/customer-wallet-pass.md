@@ -16,8 +16,9 @@ claim of Register compatibility. The user authorized Wallet implementation witho
 On 24 November 2026, the user's securely configured signing identity passed validation against
 the pass identifier and Apple G4 chain. A pass generated with a synthetic, non-customer reference
 passed OpenSSL detached-signature verification. The signing certificate expires on 24 December 2027.
-No private material was printed or written to the repository. Actual iPhone installation and
-Wallet-to-till scanning still require confirmation; these checks did not publish an app update.
+No private material was printed or written to the repository. The user subsequently confirmed
+iPhone installation and Wallet-to-Handheld scanning. Automatic-update delivery still needs its
+own real-iPhone check; a static-pass scan does not verify background updates.
 
 The Wallet barcode carries the exact same Square customer reference as the in-app QR.
 The app shows the customer's name below the QR, never the raw reference as text.
@@ -28,10 +29,12 @@ birth, Square customer ID or payment information. It is copyable identification,
 Current Square group/discount rules still govern benefits. Signing, downloading or scanning a pass
 does not create memberships or change customer groups.
 
-The membership label is a saved snapshot, not live entitlement: inactive, held, pending and expired
-subscriptions show **No active membership**. Legacy Black/Maximum tiers display as **Platinum**.
-The pass explains that it must be saved again after a membership change. There is no automatic
-Wallet refresh service; staff must not use the printed membership label to grant benefits.
+The membership label is not live entitlement: inactive, held and expired subscriptions show
+**No active membership**. An existing VIP/Staff invitation may remain visible during a pending
+paid upgrade, but a stale Square group never overrides an inactive local subscription.
+Legacy Black/Maximum tiers display as **Platinum**. Configured update-enabled passes refresh
+through Apple's pass web service; older snapshot passes must be saved again once to join it.
+Staff must not use the printed membership label to grant benefits.
 People with access to the saved pass can see its name and membership label, even after app logout.
 
 ## Secure signing configuration
@@ -73,9 +76,68 @@ not be logged, persisted or shared; a holder can download the pass during that w
 Both responses are private/no-store and prohibit referrers and search indexing.
 
 Passes use a stable opaque serial so re-adding replaces the same pass rather than creating
-duplicates. There is no pass-update web service. An already installed static pass is not
-remotely erased when a user logs out, changes membership or deletes their app account.
+duplicates. Installed passes are not remotely erased when a user logs out. Online update-enabled
+passes can be marked unavailable after account deletion; offline devices or devices with updates
+disabled can retain previously saved personal information.
 Account eligibility and discounts must always be checked in Square.
+
+## Automatic membership updates
+
+The production-only, non-secret `APPLE_WALLET_WEB_SERVICE_URL` must be the stable published
+HTTPS origin followed by `/api/wallet`. It must contain no query, fragment or credentials.
+Do not use the development address and do not change or remove this URL after issuing passes
+without maintaining compatibility for the installed passes that still call it.
+
+With this configured, new/re-saved passes contain Apple's `webServiceURL` and a random,
+pass-scoped `authenticationToken`. Token, serial and QR remain stable across downloads and updates.
+The token is not an app session and cannot access other customer data or another pass.
+Initial issuance still checks the rollout cohort. Later authenticated update requests deliberately
+do not require continuing VIP/Staff eligibility, so an old pass can receive a downgrade, expiry
+or an account-unavailable label instead of remaining stale.
+
+The declared database schema adds `customer_wallet_passes`, `customer_wallet_devices`, and
+`customer_wallet_registrations`. Use the normal development schema push and Replit Publish schema
+diff; never add production DDL to startup or the build command. References, pass authentication
+tokens and Apple push destinations are encrypted with the existing server `ENCRYPTION_KEY`.
+Device library identifiers are stored only as hashes and redacted from application request logs.
+No names or membership labels are persisted in these tables.
+
+Apple registers devices through `/api/wallet/v1/...` using the pass token. Registration is
+idempotent and a device may hold multiple passes. Unregistering one pass preserves its other
+registrations. Diagnostic messages are bounded and acknowledged without being retained.
+Revision tags are ordered under a short database lock; no Square or Apple network calls run
+inside database locks. Competing renders cannot overwrite a newer membership snapshot.
+
+A bounded worker runs every 30 seconds in production, using durable database leases. It normally
+rechecks each registered pass after two minutes and prioritizes membership-subscription changes.
+Larger queues, provider latency, retry backoff or an idle/stopped backend can delay checks.
+Changes are pushed as empty APNs hints using the **Pass Type ID certificate**, not Expo app push
+notifications or the Apple Pay merchant certificate. Failed delivery keeps the revision pending
+with bounded exponential backoff. Invalid Apple destinations are removed without deleting a
+device token that has since been re-registered.
+
+Apple delivery is best effort, not an immediate guarantee. The phone must be online and Wallet
+Automatic Updates must be enabled. A failed source lookup does not fabricate a membership
+downgrade: it retries. Local holds/expiry take precedence over stale Square group labels.
+The Wallet worker cannot take payments, change memberships, or modify Square customer groups.
+
+### Release and real-device check
+
+1. Publish the backend with the three additive Wallet tables and the production web-service URL.
+   Review database changes and do not overwrite production data.
+2. Existing eligible pass holders use the app's existing **Save customer pass** action once more
+   and accept the replacement in Wallet. A static old pass cannot acquire registration metadata
+   on its own. Keep Automatic Updates enabled in Wallet.
+3. Verify a device registration was received, then make an approved test-account membership
+   change and confirm the Wallet label updates without replacing its QR/serial.
+4. Check expiry/hold behavior using fixtures; do not take real payments just to test notifications.
+
+No new native dependency or App Store submission is required for compatible installed apps that
+already have the save-to-Wallet action. This change does not submit or modify a pending iOS release.
+Automated tests cover signing, authorization, display states, retry behavior and isolated
+PostgreSQL registration/concurrency. Apple accepted the configured signing identity's APNs
+connection and rejected a synthetic all-zero destination as expected; no real device was notified.
+This does not replace the real-iPhone background-delivery check.
 
 ## VIP and Staff rollout
 
@@ -126,6 +188,15 @@ No bulk customer provisioning or production activation is performed by developme
   touching app data or Square.
 
 ### Publishing this phase
+
+Individually approved QR-only testers may be configured in production using
+`CUSTOMER_TILL_TEST_ACCOUNTS`, a JSON array of `{customerId, squareCustomerId}` pairs.
+Both identities are pinned and the verified email must still match Square on every request.
+This does not change customer groups, create paid memberships or grant discounts. Test-only access
+does not label a customer as VIP/Staff on the pass. An empty or absent list grants no test exceptions.
+Removing an entry blocks future access unless the customer independently qualifies through Square.
+Keep the original pilot configuration intact when adding testers. Setup remains customer-initiated,
+and uses the same durable reservations, conflict checks and versioned Square update as group access.
 
 - Verify the production VIP and Staff plans are active and mapped to their Square customer groups.
 - Publish the current backend source and accept the additive database change for

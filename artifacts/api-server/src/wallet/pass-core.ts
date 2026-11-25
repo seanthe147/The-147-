@@ -96,7 +96,10 @@ export function readPassLink(token: unknown, secret: string | undefined, now = D
   return payload.customerId;
 }
 
-export type CustomerPassDetails = { customerName: string; membershipType: string };
+export type CustomerPassDetails = { customerName: string; membershipType: string; voided?: boolean };
+export type PassUpdates = { webServiceURL: string; authenticationToken: string };
+export const customerPassSerial = (reference: string) =>
+  createHash("sha256").update(`the147-customer-pass:${reference}`).digest("hex");
 
 /** Display snapshot only; never used to decide till benefits. */
 export function passMembershipType(sub: {
@@ -113,7 +116,7 @@ export function passMembershipType(sub: {
 }
 
 export function buildCustomerPass(reference: string, signer: PassSigner, images: Record<string, Buffer>,
-  details: CustomerPassDetails): Buffer {
+  details: CustomerPassDetails, updates?: PassUpdates): Buffer {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(reference)) throw new WalletPassError(409, "Your customer code needs staff review.");
   if (!details.customerName.trim() || !details.membershipType.trim()) {
     throw new WalletPassError(409, "Your customer pass details need staff review.");
@@ -125,7 +128,7 @@ export function buildCustomerPass(reference: string, signer: PassSigner, images:
     formatVersion: 1,
     passTypeIdentifier: PASS_TYPE_IDENTIFIER,
     // Stable across downloads without disclosing Square IDs or the raw QR reference.
-    serialNumber: createHash("sha256").update(`the147-customer-pass:${reference}`).digest("hex"),
+    serialNumber: customerPassSerial(reference),
     teamIdentifier: signer.teamIdentifier,
     organizationName: "The 147",
     description: "The 147 Customer Pass",
@@ -134,13 +137,17 @@ export function buildCustomerPass(reference: string, signer: PassSigner, images:
     foregroundColor: "rgb(255, 255, 255)",
     labelColor: "rgb(226, 235, 251)",
     sharingProhibited: true,
+    ...(details.voided ? { voided: true } : {}),
+    ...(updates ? { webServiceURL: updates.webServiceURL, authenticationToken: updates.authenticationToken } : {}),
   });
   pass.type = "generic";
   pass.primaryFields.push({ key: "customer", label: "CUSTOMER", value: details.customerName.trim() });
   pass.secondaryFields.push({ key: "membership", label: "MEMBERSHIP TYPE", value: details.membershipType.trim() });
   pass.backFields.push(
     { key: "how", label: "Using your pass", value: "Staff: open Add customer in Square, then scan this code." },
-    { key: "snapshot", label: "Membership information", value: "Membership type is a snapshot from when you saved this pass, not proof of current benefits. Save the pass again from the app after your plan changes. Square checks current eligibility at the till." },
+    { key: "snapshot", label: "Membership information", value: updates
+      ? "This pass supports automatic membership updates when your iPhone is online and Wallet automatic updates are enabled. It is not proof of current benefits. Square checks current eligibility at the till."
+      : "Membership type is a snapshot from when you saved this pass, not proof of current benefits. Save the pass again from the app after your plan changes. Square checks current eligibility at the till." },
     { key: "privacy", label: "Keep this pass private", value: "This code identifies your customer account only. It is not proof of age, identity, payment, or membership. Benefits and discounts are checked in Square." },
     { key: "support", label: "Need help?", value: "Ask The 147 staff to check your account link if scanning does not find the right customer." },
   );

@@ -3,7 +3,7 @@ import { customerTillReferences } from "@workspace/db/schema";
 import { db, storage } from "./storage";
 import { findSquareCustomersForTill, getSquareCustomer, searchSquareCustomerReference, setSquareCustomerReference } from "./square";
 import {
-  customerTillCode, groupCustomerTillCode, parseTillPilot, TillCodeError,
+  customerTillCode, groupCustomerTillCode, parseTillPilot, parseTillTestAccounts, TillCodeError,
   type TillCustomer, type TillReservation,
 } from "./customer-till-code-core";
 
@@ -31,6 +31,7 @@ export async function customerTillAccess(customer: TillCustomer, provision: bool
   }
   return groupCustomerTillCode(customer, provision, {
     ...square,
+    testAccounts: parseTillTestAccounts(process.env.CUSTOMER_TILL_TEST_ACCOUNTS),
     findCustomers: findSquareCustomersForTill,
     allowedGroups: async () => {
       const plans = await storage.getMembershipPlans(true);

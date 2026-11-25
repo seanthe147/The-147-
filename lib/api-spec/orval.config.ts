@@ -67,6 +67,12 @@ export default defineConfig({
         },
         useDates: true,
         useBigInt: true,
+        operations: {
+          // Orval otherwise names both the path validator and query TypeScript type
+          // GetUpdatedCustomerWalletPassesParams. The route reuses the identical
+          // registration path validator (without serialNumber); query validation stays generated.
+          getUpdatedCustomerWalletPasses: { zod: { generate: { param: false } } },
+        },
       },
     },
   },

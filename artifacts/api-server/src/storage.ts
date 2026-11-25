@@ -1,4 +1,5 @@
 import { applyPlatinumOffer, applyPlatinumTillMapping } from "./platinum-offer-migration";
+import { logger } from "./lib/logger";
 import { applyBluePinkMembershipPlans } from "./additional-membership-plans";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -2501,6 +2502,13 @@ export class DatabaseStorage implements IStorage {
 
   async updateMembershipSubscription(id: number, data: Partial<InsertMembershipSubscription>): Promise<MembershipSubscription | undefined> {
     const [sub] = await db.update(membershipSubscriptions).set(data).where(eq(membershipSubscriptions.id, id)).returning();
+    if (sub?.customerId) {
+      // Do not couple successful billing to Wallet/APNs availability.
+      try {
+        const { queueWalletMembershipRefresh } = await import("./wallet/update-store");
+        await queueWalletMembershipRefresh(sub.customerId);
+      } catch { logger.warn("Wallet refresh hint failed; the membership change was retained"); }
+    }
     return sub;
   }
 

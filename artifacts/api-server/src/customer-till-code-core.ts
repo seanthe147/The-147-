@@ -75,7 +75,25 @@ export async function customerTillCode(
 }
 
 export type TillReservation = { customerId: number; squareCustomerId: string; reference: string };
+export type TillTestAccount = { customerId: number; squareCustomerId: string };
+
+/** Operator-approved QR testers only; this never grants a membership or discount. */
+export function parseTillTestAccounts(value: string | undefined): TillTestAccount[] {
+  if (!value) return [];
+  const accounts: unknown = JSON.parse(value);
+  if (!Array.isArray(accounts) || accounts.length > 20 ||
+      accounts.some(account => !account || !Number.isSafeInteger(account.customerId) ||
+        account.customerId < 1 || typeof account.squareCustomerId !== "string" ||
+        !/^[A-Za-z0-9_-]{10,64}$/.test(account.squareCustomerId)) ||
+      new Set(accounts.map(account => account.customerId)).size !== accounts.length ||
+      new Set(accounts.map(account => account.squareCustomerId)).size !== accounts.length) {
+    throw new Error("Invalid QR test account configuration");
+  }
+  return accounts.map(({ customerId, squareCustomerId }) => ({ customerId, squareCustomerId }));
+}
+
 export type GroupTillDependencies = TillDependencies & {
+  testAccounts?: TillTestAccount[];
   findCustomers: (email: string) => Promise<SquareTillCustomer[]>;
   allowedGroups: () => Promise<Array<{ id: string; name: string }>>;
   getReservation: (customerId: number, squareCustomerId: string) => Promise<TillReservation | null>;
@@ -83,10 +101,10 @@ export type GroupTillDependencies = TillDependencies & {
 };
 const validReference = (reference: string) => /^[A-Za-z0-9_-]{8,64}$/.test(reference);
 
-/** VIP/Staff-only phase. Reads never create customers, references, groups or links. */
+/** VIP/Staff and individually approved testers. Reads never create customers, references, groups or links. */
 export async function groupCustomerTillCode(customer: TillCustomer, provision: boolean, deps: GroupTillDependencies) {
   const disabled = () => {
-    if (provision) throw new TillCodeError(403, "A verified customer account in the Square VIP or Staff group is required.");
+    if (provision) throw new TillCodeError(403, "A verified customer account in the Square VIP or Staff group, or approved QR test access, is required.");
     return { eligible: false, reference: null, membershipType: null };
   };
   if (!customer.emailVerified) return disabled();
@@ -106,10 +124,15 @@ export async function groupCustomerTillCode(customer: TillCustomer, provision: b
       throw new TillCodeError(409, "Your Square account link needs staff review.");
     }
     const groups = await deps.allowedGroups();
-    return groups.find(group => record.group_ids?.includes(group.id))?.name ?? null;
+    const group = groups.find(group => record.group_ids?.includes(group.id));
+    const testAccount = deps.testAccounts?.some(account =>
+      account.customerId === customer.id && account.squareCustomerId === record.id);
+    // Test access must never display a membership the customer does not actually have.
+    return group ? { membershipType: group.name } : testAccount ? { membershipType: null } : null;
   };
-  const membershipType = await verify(current);
-  if (!membershipType) return disabled();
+  const access = await verify(current);
+  if (!access) return disabled();
+  const { membershipType } = access;
   const stored = await deps.getReservation(customer.id, current.id);
   if (stored && (stored.customerId !== customer.id || stored.squareCustomerId !== current.id)) {
     throw new TillCodeError(409, "Your customer code is linked to another account. Ask staff to review it.");

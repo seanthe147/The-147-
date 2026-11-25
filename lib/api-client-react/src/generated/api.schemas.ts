@@ -5,6 +5,28 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface WalletDeviceRegistrationInput {
+  /**
+     * @minLength 32
+     * @maxLength 512
+     * @pattern ^[a-fA-F0-9]+$
+     */
+  pushToken: string;
+}
+
+export interface WalletUpdatedPasses {
+  serialNumbers: string[];
+  lastUpdated: string;
+}
+
+export interface WalletLogInput {
+  /**
+     * @maxItems 20
+     * @items.maxLength 2000
+     */
+  logs: string[];
+}
+
 export interface CustomerTillCode {
   eligible: boolean;
   /** @nullable */
@@ -291,6 +313,13 @@ export interface MembershipActionResult {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetUpdatedCustomerWalletPassesParams = {
+/**
+ * @pattern ^[0-9]{1,15}$
+ */
+passesUpdatedSince?: string;
+};
 
 export type DownloadCustomerAppleWalletPassParams = {
 /**

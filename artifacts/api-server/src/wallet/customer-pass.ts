@@ -6,9 +6,12 @@ import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { storage } from "../storage";
 import { customerTillAccess } from "../customer-till-access";
+import { findSquareCustomersForTill, getSquareCustomer, SquareError } from "../square";
 import { logger } from "../lib/logger";
-import { loadPassSigner, passMembershipType, WalletPassError, type PassSigner } from "./pass-core";
+import { loadPassSigner, WalletPassError, type PassSigner } from "./pass-core";
 import { registerWalletPassHandlers } from "./pass-handlers";
+import { createWalletUpdateService } from "./update-service";
+import { resolvePassDetails, unavailablePassCustomer } from "./pass-details";
 
 // Resolve identically in the bundled dist/index.mjs and the source module.
 const sourceRoot = path.basename(path.dirname(fileURLToPath(import.meta.url))) === "dist"
@@ -53,24 +56,34 @@ async function customerReference(id: number): Promise<string> {
   return result.reference;
 }
 export function registerCustomerWalletPass(app: Express, auth: RequestHandler) {
+  async function currentDetails(id: number | null, reference: string) {
+    const customer = id === null ? undefined : await storage.getCustomerById(id);
+    if (unavailablePassCustomer(customer)) {
+      return { customerName: "Customer", membershipType: "Account unavailable", voided: true };
+    }
+    if (!customer) throw new WalletPassError(403, "Your account is no longer available.");
+    // Existing passes retain their update capability even outside the issuance cohort.
+    // Verify ownership without changing Square references, groups, subscriptions or payments.
+    let matches;
+    try {
+      matches = customer.squareCustomerId ? [await getSquareCustomer(customer.squareCustomerId)]
+        : await findSquareCustomersForTill(customer.email);
+    } catch (error) {
+      if (error instanceof SquareError && error.statusCode === 404) matches = [];
+      else throw error; // Outages are retried, never reported as a confirmed loss of membership.
+    }
+    const [subscription, plans] = await Promise.all([
+      storage.getLatestMembershipSubscriptionByCustomer(customer.id), storage.getMembershipPlans(true),
+    ]);
+    return resolvePassDetails(customer, reference, matches, subscription, plans);
+  }
+  const updates = createWalletUpdateService(app, { signer, images: passImages, details: currentDetails });
   registerWalletPassHandlers(app, auth, {
     signer,
     images: passImages,
     reference: customerReference,
-    details: async id => {
-      const [customer, subscription] = await Promise.all([
-        storage.getCustomerById(id), storage.getLatestMembershipSubscriptionByCustomer(id),
-      ]);
-      if (!customer || (customer.expiresAt && customer.expiresAt.getTime() <= Date.now())) {
-        throw new WalletPassError(403, "Your account is no longer available.");
-      }
-      const membershipType = passMembershipType(subscription);
-      // Invitation-only groups may have no locally billed subscription.
-      const access = await customerTillAccess(customer, false);
-      if (!access.eligible) throw new WalletPassError(403, "Your account is no longer eligible for this pass.");
-      return { customerName: customer.name,
-        membershipType: membershipType === "No active membership" ? access.membershipType ?? membershipType : membershipType };
-    },
+    details: currentDetails,
+    updates: updates.prepare,
     secret: () => process.env.SESSION_SECRET,
     unexpectedFailure: () => logger.warn("Customer Wallet pass could not be prepared"),
   });

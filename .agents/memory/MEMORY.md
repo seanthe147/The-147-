@@ -1,5 +1,6 @@
 - [Square till hardware](square-till-hardware.md) — venue uses Square Handheld and Square Register; verify customer lookup on both.
 - [Customer QR rollout](customer-qr-rollout.md) — approved next cohort is Square VIP/Staff customer groups, not staff-portal roles; public access stays separate.
+- [Apple Wallet updates](apple-wallet-updates.md) — installed passes must receive membership changes after leaving the issuance cohort; old static passes need one replacement.
 - [UK display formats](uk-display-formats.md) — UK dates and 12-hour am/pm times; venue timestamps use Europe/London.
 - [Customer search privacy](customer-search-privacy.md) — retain encrypted search; no derived search index without new approval.
 - [Billing operation safety](billing-operation-safety.md) — short database locks require durable reservations and read-only recovery of ambiguous Square outcomes.

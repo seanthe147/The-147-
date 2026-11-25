@@ -11,6 +11,84 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /wallet/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}:
+    parameters:
+      - $ref: "#/components/parameters/WalletDeviceIdentifier"
+      - $ref: "#/components/parameters/WalletPassType"
+      - $ref: "#/components/parameters/WalletPassSerial"
+    post:
+      operationId: registerCustomerWalletDevice
+      summary: Register a Wallet pass for update hints using pass-scoped ApplePass authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletDeviceRegistrationInput"
+      responses:
+        "201": { description: Registration created }
+        "200": { description: Already registered }
+        "400": { description: Invalid request }
+        "401": { description: Invalid pass authorization }
+        "503": { description: Temporarily unavailable }
+    delete:
+      operationId: unregisterCustomerWalletDevice
+      summary: Unregister a Wallet pass using pass-scoped ApplePass authorization
+      responses:
+        "200": { description: Registration removed or already absent }
+        "400": { description: Invalid request }
+        "401": { description: Invalid pass authorization }
+        "503": { description: Temporarily unavailable }
+  /wallet/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}:
+    parameters:
+      - $ref: "#/components/parameters/WalletDeviceIdentifier"
+      - $ref: "#/components/parameters/WalletPassType"
+    get:
+      operationId: getUpdatedCustomerWalletPasses
+      summary: List changed passes using the unguessable device library identifier
+      parameters:
+        - name: passesUpdatedSince
+          in: query
+          schema: { type: string, pattern: "^[0-9]{1,15}$" }
+      responses:
+        "200":
+          description: Updated serial numbers and opaque revision tag
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletUpdatedPasses"
+        "204": { description: No updates or unknown device }
+        "400": { description: Invalid request }
+        "503": { description: Temporarily unavailable }
+  /wallet/v1/passes/{passTypeIdentifier}/{serialNumber}:
+    parameters:
+      - $ref: "#/components/parameters/WalletPassType"
+      - $ref: "#/components/parameters/WalletPassSerial"
+    get:
+      operationId: downloadUpdatedCustomerWalletPass
+      summary: Download an updated signed pass using pass-scoped ApplePass authorization
+      responses:
+        "200":
+          description: Signed pass with the same QR and serial
+          content:
+            application/vnd.apple.pkpass:
+              schema: { type: string, format: binary }
+        "400": { description: Invalid request }
+        "401": { description: Invalid pass authorization }
+        "503": { description: Temporarily unavailable }
+  /wallet/v1/log:
+    post:
+      operationId: receiveCustomerWalletLog
+      summary: Acknowledge Wallet diagnostics without retaining private content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletLogInput"
+      responses:
+        "200": { description: Acknowledged }
+        "400": { description: Invalid request }
   /customers/me/till-code:
     get:
       operationId: getCustomerTillCode
@@ -333,7 +411,44 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 components:
+  parameters:
+    WalletDeviceIdentifier:
+      name: deviceLibraryIdentifier
+      in: path
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+    WalletPassType:
+      name: passTypeIdentifier
+      in: path
+      required: true
+      schema: { type: string, enum: [pass.uk.co.the147.customer] }
+    WalletPassSerial:
+      name: serialNumber
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-f0-9]{64}$" }
   schemas:
+    WalletDeviceRegistrationInput:
+      type: object
+      required: [pushToken]
+      properties:
+        pushToken: { type: string, minLength: 32, maxLength: 512, pattern: "^[a-fA-F0-9]+$" }
+    WalletUpdatedPasses:
+      type: object
+      required: [serialNumbers, lastUpdated]
+      properties:
+        serialNumbers:
+          type: array
+          items: { type: string }
+        lastUpdated: { type: string }
+    WalletLogInput:
+      type: object
+      required: [logs]
+      properties:
+        logs:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 2000 }
     CustomerTillCode:
       type: object
       required: [eligible, reference]

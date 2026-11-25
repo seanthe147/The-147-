@@ -26,6 +26,7 @@ import type {
   GetMembershipDirectoryPageParams,
   GetMembershipPosCatalog200,
   GetMembershipPosPurchases200,
+  GetUpdatedCustomerWalletPassesParams,
   HealthStatus,
   MembershipActionResult,
   MembershipAutoRenew,
@@ -39,7 +40,10 @@ import type {
   MembershipReactivation,
   StaffMembershipChange,
   VipUpgradeCheckoutAction,
-  VipUpgradeCheckoutResult
+  VipUpgradeCheckoutResult,
+  WalletDeviceRegistrationInput,
+  WalletLogInput,
+  WalletUpdatedPasses
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -68,6 +72,441 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getRegisterCustomerWalletDeviceUrl = (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string,) => {
+
+
+
+
+  return `/api/wallet/v1/devices/${deviceLibraryIdentifier}/registrations/${passTypeIdentifier}/${serialNumber}`
+}
+
+/**
+ * @summary Register a Wallet pass for update hints using pass-scoped ApplePass authorization
+ */
+export const registerCustomerWalletDevice = async (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string,
+    walletDeviceRegistrationInput: WalletDeviceRegistrationInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getRegisterCustomerWalletDeviceUrl(deviceLibraryIdentifier,passTypeIdentifier,serialNumber),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(walletDeviceRegistrationInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterCustomerWalletDeviceMutationKey = () => ['registerCustomerWalletDevice'] as const;
+
+export const getRegisterCustomerWalletDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerCustomerWalletDevice>>, TError,RegisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerCustomerWalletDevice>>, TError,RegisterCustomerWalletDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRegisterCustomerWalletDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerCustomerWalletDevice>>, RegisterCustomerWalletDeviceMutationVariables> = (props) => {
+          const {deviceLibraryIdentifier,passTypeIdentifier,serialNumber,data} = props ?? {};
+
+          return  registerCustomerWalletDevice(deviceLibraryIdentifier,passTypeIdentifier,serialNumber,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterCustomerWalletDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof registerCustomerWalletDevice>>>
+    export type RegisterCustomerWalletDeviceMutationBody = BodyType<WalletDeviceRegistrationInput>
+    export type RegisterCustomerWalletDeviceMutationError = ErrorType<void>
+    export type RegisterCustomerWalletDeviceMutationVariables = {deviceLibraryIdentifier: string;passTypeIdentifier: 'pass.uk.co.the147.customer';serialNumber: string;data: BodyType<WalletDeviceRegistrationInput>}
+
+    /**
+ * @summary Register a Wallet pass for update hints using pass-scoped ApplePass authorization
+ */
+export const useRegisterCustomerWalletDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerCustomerWalletDevice>>, TError,RegisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerCustomerWalletDevice>>,
+        TError,
+        RegisterCustomerWalletDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterCustomerWalletDeviceMutationOptions(options));
+    }
+
+export const getUnregisterCustomerWalletDeviceUrl = (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string,) => {
+
+
+
+
+  return `/api/wallet/v1/devices/${deviceLibraryIdentifier}/registrations/${passTypeIdentifier}/${serialNumber}`
+}
+
+/**
+ * @summary Unregister a Wallet pass using pass-scoped ApplePass authorization
+ */
+export const unregisterCustomerWalletDevice = async (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getUnregisterCustomerWalletDeviceUrl(deviceLibraryIdentifier,passTypeIdentifier,serialNumber),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnregisterCustomerWalletDeviceMutationKey = () => ['unregisterCustomerWalletDevice'] as const;
+
+export const getUnregisterCustomerWalletDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>, TError,UnregisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>, TError,UnregisterCustomerWalletDeviceMutationVariables, TContext> => {
+
+const mutationKey = getUnregisterCustomerWalletDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>, UnregisterCustomerWalletDeviceMutationVariables> = (props) => {
+          const {deviceLibraryIdentifier,passTypeIdentifier,serialNumber} = props ?? {};
+
+          return  unregisterCustomerWalletDevice(deviceLibraryIdentifier,passTypeIdentifier,serialNumber,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnregisterCustomerWalletDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>>
+
+    export type UnregisterCustomerWalletDeviceMutationError = ErrorType<void>
+    export type UnregisterCustomerWalletDeviceMutationVariables = {deviceLibraryIdentifier: string;passTypeIdentifier: 'pass.uk.co.the147.customer';serialNumber: string}
+
+    /**
+ * @summary Unregister a Wallet pass using pass-scoped ApplePass authorization
+ */
+export const useUnregisterCustomerWalletDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>, TError,UnregisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>,
+        TError,
+        UnregisterCustomerWalletDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnregisterCustomerWalletDeviceMutationOptions(options));
+    }
+
+export const getGetUpdatedCustomerWalletPassesUrl = (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/wallet/v1/devices/${deviceLibraryIdentifier}/registrations/${passTypeIdentifier}?${stringifiedParams}` : `/api/wallet/v1/devices/${deviceLibraryIdentifier}/registrations/${passTypeIdentifier}`
+}
+
+/**
+ * @summary List changed passes using the unguessable device library identifier
+ */
+export const getUpdatedCustomerWalletPasses = async (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams, options?: Parameters<typeof customFetch>[1]): Promise<WalletUpdatedPasses | void> => {
+
+  return customFetch<WalletUpdatedPasses | void>(getGetUpdatedCustomerWalletPassesUrl(deviceLibraryIdentifier,passTypeIdentifier,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUpdatedCustomerWalletPassesQueryKey = (deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams,) => {
+    return [
+    `/api/wallet/v1/devices/${deviceLibraryIdentifier}/registrations/${passTypeIdentifier}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetUpdatedCustomerWalletPassesQueryOptions = <TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUpdatedCustomerWalletPassesQueryKey(deviceLibraryIdentifier,passTypeIdentifier,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>> = ({ signal }) => getUpdatedCustomerWalletPasses(deviceLibraryIdentifier,passTypeIdentifier,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: deviceLibraryIdentifier !== null && deviceLibraryIdentifier !== undefined && passTypeIdentifier !== null && passTypeIdentifier !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUpdatedCustomerWalletPassesQueryResult = NonNullable<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>>
+export type GetUpdatedCustomerWalletPassesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List changed passes using the unguessable device library identifier
+ */
+
+export function useGetUpdatedCustomerWalletPasses<TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(
+ deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUpdatedCustomerWalletPassesQueryOptions(deviceLibraryIdentifier,passTypeIdentifier,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDownloadUpdatedCustomerWalletPassUrl = (passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string,) => {
+
+
+
+
+  return `/api/wallet/v1/passes/${passTypeIdentifier}/${serialNumber}`
+}
+
+/**
+ * @summary Download an updated signed pass using pass-scoped ApplePass authorization
+ */
+export const downloadUpdatedCustomerWalletPass = async (passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadUpdatedCustomerWalletPassUrl(passTypeIdentifier,serialNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadUpdatedCustomerWalletPassQueryKey = (passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string,) => {
+    return [
+    `/api/wallet/v1/passes/${passTypeIdentifier}/${serialNumber}`
+    ] as const;
+    }
+
+
+export const getDownloadUpdatedCustomerWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadUpdatedCustomerWalletPassQueryKey(passTypeIdentifier,serialNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>> = ({ signal }) => downloadUpdatedCustomerWalletPass(passTypeIdentifier,serialNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: passTypeIdentifier !== null && passTypeIdentifier !== undefined && serialNumber !== null && serialNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadUpdatedCustomerWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>>
+export type DownloadUpdatedCustomerWalletPassQueryError = ErrorType<void>
+
+
+/**
+ * @summary Download an updated signed pass using pass-scoped ApplePass authorization
+ */
+
+export function useDownloadUpdatedCustomerWalletPass<TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(
+ passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadUpdatedCustomerWalletPassQueryOptions(passTypeIdentifier,serialNumber,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReceiveCustomerWalletLogUrl = () => {
+
+
+
+
+  return `/api/wallet/v1/log`
+}
+
+/**
+ * @summary Acknowledge Wallet diagnostics without retaining private content
+ */
+export const receiveCustomerWalletLog = async (walletLogInput: WalletLogInput, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getReceiveCustomerWalletLogUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(walletLogInput)
+  }
+);}
+
+
+
+
+
+export const getReceiveCustomerWalletLogMutationKey = () => ['receiveCustomerWalletLog'] as const;
+
+export const getReceiveCustomerWalletLogMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveCustomerWalletLog>>, TError,ReceiveCustomerWalletLogMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveCustomerWalletLog>>, TError,ReceiveCustomerWalletLogMutationVariables, TContext> => {
+
+const mutationKey = getReceiveCustomerWalletLogMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveCustomerWalletLog>>, ReceiveCustomerWalletLogMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  receiveCustomerWalletLog(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveCustomerWalletLogMutationResult = NonNullable<Awaited<ReturnType<typeof receiveCustomerWalletLog>>>
+    export type ReceiveCustomerWalletLogMutationBody = BodyType<WalletLogInput>
+    export type ReceiveCustomerWalletLogMutationError = ErrorType<void>
+    export type ReceiveCustomerWalletLogMutationVariables = {data: BodyType<WalletLogInput>}
+
+    /**
+ * @summary Acknowledge Wallet diagnostics without retaining private content
+ */
+export const useReceiveCustomerWalletLog = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveCustomerWalletLog>>, TError,ReceiveCustomerWalletLogMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receiveCustomerWalletLog>>,
+        TError,
+        ReceiveCustomerWalletLogMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReceiveCustomerWalletLogMutationOptions(options));
+    }
 
 export const getGetCustomerTillCodeUrl = () => {
 

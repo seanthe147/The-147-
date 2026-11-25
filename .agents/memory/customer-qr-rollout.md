@@ -15,6 +15,18 @@ a personal till identifier or prove membership of a Square discount group.
 groups for eligibility. Keep general customer rollout separate and preserve the existing pilot reference.
 Do not change membership groups or discount rules simply to make a customer eligible for QR setup.
 
+Individually approved QR-only testers can be admitted outside those Square groups, without replacing
+the original pilot or granting any membership benefits.
+
+**Why:** The venue requested another named test account which had a verified app account and a
+unique matching Square record but was not in either rollout group. Changing its group would have
+changed financial benefits without authorisation.
+
+**How to apply:** Require explicit venue approval, pin both the app customer identity and the
+canonical Square identity in server-owned configuration, and recheck verified email ownership.
+Never put names, email addresses or real account identifiers in this memory. Do not label test-only
+access as VIP/Staff membership; Square remains authoritative for discounts.
+
 Treat backend cohort activation separately from native dependency maintenance when installed apps
 already support the QR endpoints and controls.
 

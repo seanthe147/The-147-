@@ -145,6 +145,8 @@ FEATURE_APPEARANCE_THEMES = "true"
 [userenv.production]
 EXPO_PUBLIC_DOMAIN = "the147bradford.replit.app"
 CUSTOMER_TILL_ROLLOUT = "vip_staff"
+CUSTOMER_TILL_TEST_ACCOUNTS = "[{\"customerId\":10,\"squareCustomerId\":\"R7ZVVMBK610NNCWE17S7N4VHYM\"}]"
+APPLE_WALLET_WEB_SERVICE_URL = "https://the147bradford.replit.app/api/wallet"
 
 [nix]
 channel = "stable-25_05"
