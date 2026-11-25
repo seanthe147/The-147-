@@ -83,3 +83,30 @@ export async function customerTillAccess(customer: TillCustomer & { name?: strin
     },
   });
 }
+
+/** Manager review path: inspect an existing all-customer QR operation only. */
+export async function inspectCustomerTillOperation(customer: TillCustomer & { name?: string }) {
+  const forbiddenMutation = async (): Promise<never> => {
+    throw new Error("Read-only customer QR inspection attempted a mutation.");
+  };
+  return publicCustomerTillCode(customer, false, {
+    emailHash: tillStore.emailHash,
+    load: tillStore.load,
+    reserve: forbiddenMutation,
+    claim: forbiddenMutation,
+    bind: (account, operation, squareId) => tillStore.bind(account, operation, squareId, false),
+    getCustomer: async id => {
+      try { return await getSquareCustomer(id); }
+      catch (error) {
+        if (error instanceof SquareError && error.statusCode === 404) {
+          throw new TillCodeError(409, "Your Square customer record may have been merged or removed. Ask staff to review your account link.");
+        }
+        throw error;
+      }
+    },
+    searchReference: searchSquareCustomerReference,
+    setReference: forbiddenMutation,
+    findCustomers: findSquareCustomersForTill,
+    create: forbiddenMutation,
+  });
+}

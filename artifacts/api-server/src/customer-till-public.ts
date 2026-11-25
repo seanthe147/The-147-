@@ -53,12 +53,22 @@ export async function publicCustomerTillCode(customer: TillCustomer & { name?: s
     if (op.emailHash !== deps.emailHash(email) || (op.squareCustomerId && op.squareCustomerId !== current?.id)) throw review();
   }
   if (!current) {
-    if (!provision) return { eligible: true, reference: null };
+    if (!provision) {
+      // A sent create may have committed even if the response was lost and
+      // Square's email search has not caught up yet. Reconcile by the
+      // reserved reference only; never claim the phase or create on a read.
+      const recovered = await deps.searchReference(op.reference);
+      if (recovered.length > 1) throw review();
+      if (recovered.length) current = verify(await deps.getCustomer(recovered[0].id));
+      else return { eligible: true, reference: null };
+    }
+  }
+  if (!current) {
     // Recover lost create responses using the reserved reference, never another create.
     const recovered = await deps.searchReference(op.reference);
     if (recovered.length > 1) throw review();
     if (recovered.length) current = verify(await deps.getCustomer(recovered[0].id));
-    if (!current && op.phase === "reserved" && await deps.claim(customer.id, "create_sent")) {
+    if (provision && !current && op.phase === "reserved" && await deps.claim(customer.id, "create_sent")) {
       try { current = verify(await deps.create(customer.name?.trim() || "Customer", email, op.reference, op.idempotencyKey)); }
       catch (error) {
         if (error instanceof TillCodeError && error.status === 409) throw error;

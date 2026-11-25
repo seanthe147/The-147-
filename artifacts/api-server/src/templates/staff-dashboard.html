@@ -753,6 +753,10 @@
           Memberships
           <span class="nav-badge hidden" id="membersBadge">0</span>
         </div>
+        <div class="nav-item hidden" data-page="customerqr" id="navCustomerQr">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h3v3h-3zM20 14v2M20 20h-2M14 20h2"/></svg>
+          Customer QR Review
+        </div>
         <div class="nav-item hidden" data-page="comms" id="navComms">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           Communications
@@ -1066,6 +1070,32 @@
               <div id="caSearchResults" class="ca-results" role="list" aria-live="polite"></div>
             </section>
             <section class="ca-account-col" id="caAccount" aria-live="polite" tabindex="-1"></section>
+          </div>
+        </div>
+      </div>
+
+      <!-- MANAGER-ONLY CUSTOMER QR REVIEW -->
+      <div class="page" id="pageCustomerqr">
+        <div class="page-body">
+          <div style="max-width:1000px;margin:0 auto">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px">
+              <div>
+                <h2 style="margin:0 0 6px;font-size:20px;color:var(--text)">Customer QR setup review</h2>
+                <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:720px">
+                  Read-only checks for QR setup that still needs review. This page never creates a Square profile,
+                  changes a QR reference, or resets a sent marker. Customer names and contact details stay in
+                  Customer Accounts; raw Square IDs and QR references are not shown here.
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" onclick="loadCustomerQrReview()">Refresh status</button>
+            </div>
+            <div class="ca-notice info" style="margin-bottom:16px">
+              Safe workflow: open the linked customer account, confirm their identity with them, then check Square
+              using the verified contact details available there. Do not create a replacement profile, manually relink
+              accounts, or clear a sent phase. Escalate unresolved duplicate or merge cases to the system owner using
+              account numbers and the issue type only.
+            </div>
+            <div id="customerQrReviewContent" aria-live="polite"></div>
           </div>
         </div>
       </div>
@@ -4095,7 +4125,7 @@
     // — like the weekly leftover-membership audit email — can open straight
     // onto the right tab. Falls back to Bookings for everyone (floor staff
     // included — they need the calendar for daily shift work).
-    const tabNavIds={bookings:'navBookings',customers:'navCustomers',messages:'navMessages',comms:'navComms',crm:'navCrm',staff:'navStaff',memberships:'navMemberships',menu:'navMenu',kiosk:'navKiosk',website:'navWebsite',banners:'navBanners',offers:'navOffers',deals:'navDeals',loyaltygame:'navLoyaltyGame',venuerewards:'navVenueRewards',payments:'navPayments',hr:'navHR',gdpr:'navGDPR',auditlog:'navAuditLog',settings:'navSettings'};
+    const tabNavIds={bookings:'navBookings',customers:'navCustomers',customerqr:'navCustomerQr',messages:'navMessages',comms:'navComms',crm:'navCrm',staff:'navStaff',memberships:'navMemberships',menu:'navMenu',kiosk:'navKiosk',website:'navWebsite',banners:'navBanners',offers:'navOffers',deals:'navDeals',loyaltygame:'navLoyaltyGame',venuerewards:'navVenueRewards',payments:'navPayments',hr:'navHR',gdpr:'navGDPR',auditlog:'navAuditLog',settings:'navSettings'};
     let initialPage='bookings';
     try{
       let hash=(window.location.hash||'').replace(/^#/,'').toLowerCase();
@@ -4158,6 +4188,7 @@
     // server. Hide the nav entry for ordinary staff so they do not get a
     // confusing 403 when they click it.
     el('navMemberships').classList.toggle('hidden',!isManager);
+    el('navCustomerQr').classList.toggle('hidden',!isManager);
     el('navMenu').classList.toggle('hidden',!isManager);
     el('navKiosk').classList.toggle('hidden',!isManager);
     el('navWebsite').classList.toggle('hidden',!isOwner);
@@ -4342,13 +4373,13 @@
     try{window.location.hash=page;}catch(_){}
     // Manager-only pages: redirect non-managers back to Bookings if they
     // try to deep-link directly via #hash or programmatic navigation.
-    const managerOnlyPages=['gdpr','auditlog','settings','payments','deals','crm'];
+    const managerOnlyPages=['gdpr','auditlog','settings','payments','deals','crm','customerqr'];
     if(managerOnlyPages.indexOf(page)>=0&&state.role!=='manager'&&state.role!=='owner'){
       page='bookings';
     }
     document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===page));
     document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page'+cap(page)));
-    const titles={bookings:'Bookings',customers:'Customer Accounts',messages:'Messages',comms:'Communications',crm:'CRM & Marketing',staff:'Staff Accounts',settings:'Settings',memberships:'Memberships',menu:'Orders & Menu',kiosk:'Kiosk Control',website:'Website',banners:'App Banners',offers:'Offers',deals:'Current Deals',loyaltygame:'Loyalty Game',venuerewards:'Venue Rewards',payments:'Events & Payments',hr:'HR & Attendance',gdpr:'GDPR & Compliance',auditlog:'Audit Log',stock:'Stock Management'};
+    const titles={bookings:'Bookings',customers:'Customer Accounts',customerqr:'Customer QR Review',messages:'Messages',comms:'Communications',crm:'CRM & Marketing',staff:'Staff Accounts',settings:'Settings',memberships:'Memberships',menu:'Orders & Menu',kiosk:'Kiosk Control',website:'Website',banners:'App Banners',offers:'Offers',deals:'Current Deals',loyaltygame:'Loyalty Game',venuerewards:'Venue Rewards',payments:'Events & Payments',hr:'HR & Attendance',gdpr:'GDPR & Compliance',auditlog:'Audit Log',stock:'Stock Management'};
     el('topbarTitle').textContent=titles[page]||'';
     el('topbarSub').textContent='';
     if(page==='bookings'){el('topbarActions').style.display='';switchBookingsTab('bookings');loadBookings();loadUpcomingDates();loadDashboardNotices();startBookingsPolling();}
@@ -4357,6 +4388,7 @@
     // below will restart it when we land on the Orders sub-tab.
     if(page!=='menu')stopOrdersPolling();
     if(page==='customers'&&window.caInitPage)window.caInitPage();
+    if(page==='customerqr')loadCustomerQrReview();
     if(page==='messages')loadMessages(true);
     if(page==='comms'){switchCommsTab('notices');loadNotices();loadPopups();}
     if(page==='staff')loadStaff();
@@ -12872,6 +12904,106 @@
       if(btn){btn.disabled=false;btn.innerHTML='Link Loyalty Accounts';}
     }
   };
+
+  /* ── Customer QR investigation (manager+) ── */
+  var _customerQrReview={cases:[],nextAfter:null,hasMore:false,loading:false};
+  var _customerQrIssueText={
+    duplicate_ownership:{
+      title:'Duplicate ownership detected',
+      detail:'The same Square identity or QR reference is recorded against more than one app account. No owner was selected automatically.',
+      next:'Open the listed accounts and confirm each customer identity. Escalate the ownership conflict to the system owner; do not relink or merge accounts here.'
+    },
+    identity_mismatch:{
+      title:'Customer identity links disagree',
+      detail:'The app account, QR setup, membership, or shared Square identity records point to inconsistent Square profiles.',
+      next:'Confirm the customer identity in Customer Accounts, then ask the system owner to review the conflicting links. Do not replace any link.'
+    },
+    setup_not_sent:{
+      title:'Setup has not been sent to Square',
+      detail:'The setup was reserved, but no sent marker is present. This check did not create a profile or change the reservation.',
+      next:'After confirming the customer account, ask the customer to try QR setup once from their app. Do not create a Square profile from this page.'
+    },
+    ambiguous_creation:{
+      title:'Square profile creation is uncertain',
+      detail:'The create request may have reached Square even though the app did not receive confirmation. The sent marker prevents an automatic second creation.',
+      next:'Open the customer account and confirm their verified contact details with them. Check Square for the existing profile; if unresolved, escalate to the system owner. Do not repeat creation.'
+    },
+    ambiguous_reference:{
+      title:'QR reference update is uncertain',
+      detail:'Square may have accepted the reference update without returning confirmation. The sent marker and existing reference have not been reset.',
+      next:'Refresh status later to re-check Square. If it remains unresolved, escalate to the system owner. Do not resend the update or ask the customer to start a replacement setup.'
+    },
+    duplicate_square_match:{
+      title:'Several Square profiles match',
+      detail:'More than one Square profile matched the verified customer details, so the app did not choose one.',
+      next:'Confirm the customer identity and review the possible duplicates in Square. Use the supported Square merge process only after confirming ownership, then ask the system owner to review the app links.'
+    },
+    merged_identity:{
+      title:'Square identity may have been merged',
+      detail:'The previously linked Square profile may have been merged or removed. The app has not transferred ownership to another profile.',
+      next:'Check Square merge history and confirm the surviving profile with the customer. Do not create a replacement or relink it yourself; ask the system owner to review.'
+    },
+    square_unavailable:{
+      title:'Square could not be checked',
+      detail:'The read-only status check could not confirm Square’s current state. No profile or reference was changed.',
+      next:'Wait until Square is available, then refresh status. Do not repeat customer creation or reset a sent marker.'
+    },
+    account_unavailable:{
+      title:'Customer account is unavailable',
+      detail:'The app account could not be loaded for this review. No Square or app data was changed.',
+      next:'Confirm whether the account is still active in Customer Accounts, then ask the system owner to review this case.'
+    }
+  };
+  function customerQrAccountButton(id){
+    id=Number(id);
+    return '<button type="button" class="btn btn-secondary btn-sm" onclick="openCustomerAccount('+id+')">Open account #'+id+'</button>';
+  }
+  function renderCustomerQrReview(){
+    var box=el('customerQrReviewContent');if(!box)return;
+    var rows=_customerQrReview.cases||[];
+    if(!rows.length){
+      box.innerHTML='<div class="ca-card" style="text-align:center;padding:30px"><div class="empty-title">No customer QR cases need review</div><div class="empty-desc">The current read-only checks found no unresolved setup or identity conflicts.</div></div>'+
+        (_customerQrReview.hasMore?'<div style="text-align:center;padding:8px"><button type="button" class="btn btn-secondary" onclick="loadMoreCustomerQrReview()" '+(_customerQrReview.loading?'disabled':'')+'>Load more cases</button></div>':'');
+      return;
+    }
+    box.innerHTML=rows.map(function(row){
+      var info=_customerQrIssueText[row.issue]||_customerQrIssueText.square_unavailable;
+      var related=(row.relatedAccountIds||[]).map(Number).filter(function(id){return Number.isSafeInteger(id)&&id>0;});
+      return '<article class="ca-card" style="margin-bottom:12px" data-testid="customer-qr-review-'+Number(row.accountId)+'">'+
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">'+
+          '<div style="min-width:220px;flex:1"><div style="font-size:15px;font-weight:700;color:var(--text)">'+esc(info.title)+'</div>'+
+            '<div style="font-size:12px;color:var(--text-2);margin-top:5px">Customer account #'+Number(row.accountId)+(related.length?' · related accounts '+related.map(function(id){return '#'+id;}).join(', '):'')+'</div>'+
+          '</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+customerQrAccountButton(row.accountId)+'</div>'+
+        '</div><p style="font-size:13px;line-height:1.55;color:var(--text-2);margin:12px 0 7px">'+esc(info.detail)+'</p>'+
+        '<div style="font-size:12px;line-height:1.55;color:var(--text)"><strong>Next step:</strong> '+esc(info.next)+'</div>'+
+      '</article>';
+    }).join('')+(_customerQrReview.hasMore?
+      '<div style="text-align:center;padding:8px"><button type="button" class="btn btn-secondary" onclick="loadMoreCustomerQrReview()" '+(_customerQrReview.loading?'disabled':'')+'>Load more cases</button></div>':'');
+  }
+  async function loadCustomerQrReview(append){
+    if(_customerQrReview.loading)return;
+    if(!append){_customerQrReview.cases=[];_customerQrReview.nextAfter=null;_customerQrReview.hasMore=false;}
+    _customerQrReview.loading=true;
+    var box=el('customerQrReviewContent');
+    if(box&&!append)box.innerHTML='<div class="loading-state" style="padding:28px"><div class="spinner"></div>Checking setup status…</div>';
+    try{
+      var query='?limit=50'+(_customerQrReview.nextAfter?'&after='+encodeURIComponent(_customerQrReview.nextAfter):'');
+      var r=await api('/api/staff/customer-qr/review'+query);
+      if(!r.ok)throw new Error('Review data could not be loaded.');
+      var data=await r.json();
+      if(!data||!Array.isArray(data.cases))throw new Error('Review data was not in the expected format.');
+      _customerQrReview.cases=append?_customerQrReview.cases.concat(data.cases):data.cases;
+      _customerQrReview.nextAfter=data.nextAfter;
+      _customerQrReview.hasMore=!!data.hasMore;
+      _customerQrReview.loading=false;
+      renderCustomerQrReview();
+    }catch(e){
+      _customerQrReview.loading=false;
+      if(box)box.innerHTML='<div class="ca-notice err" role="alert">'+esc(e.message||'Customer QR review could not be loaded.')+
+        ' <button type="button" class="btn btn-secondary btn-sm" onclick="loadCustomerQrReview()">Retry</button></div>';
+    }
+  }
+  function loadMoreCustomerQrReview(){loadCustomerQrReview(true);}
 
   /* ── Membership Audit Log panel (manager+) ── */
   async function loadMembershipAuditLogPanel(){

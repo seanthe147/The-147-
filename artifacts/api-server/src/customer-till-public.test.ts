@@ -88,6 +88,46 @@ test("lost creation response is recovered read-only and never replayed even if n
     assert.equal(attempts, 1);
   }
 });
+test("read-only status checks never claim or create a reserved operation", async () => {
+  const f = fixture();
+  const reserved = {
+    customerId: customer.id,
+    reference: "reserved-reference",
+    squareCustomerId: null,
+    emailHash: f.deps.emailHash(customer.email),
+    idempotencyKey: "reserved-key",
+    phase: "reserved",
+  };
+  f.deps.load = async () => ({ ...reserved });
+  let claims = 0;
+  f.deps.claim = async () => { claims++; return true; };
+  assert.deepEqual(await publicCustomerTillCode(customer, false, f.deps), { eligible: true, reference: null });
+  assert.equal(claims, 0);
+  assert.equal(f.creates, 0);
+  assert.equal(f.writes, 0);
+});
+test("read-only status checks recover a committed creation by its reservation without repeating it", async () => {
+  const f = fixture();
+  const op: TillOperation = {
+    customerId: customer.id,
+    reference: "reserved-reference",
+    squareCustomerId: null,
+    emailHash: f.deps.emailHash(customer.email),
+    idempotencyKey: "reserved-key",
+    phase: "create_sent",
+  };
+  f.deps.load = async () => ({ ...op });
+  f.deps.findCustomers = async () => [];
+  f.remote = {
+    id: "SQUARECUSTOMER42",
+    email_address: customer.email,
+    reference_id: op.reference,
+  };
+  const result = await publicCustomerTillCode(customer, false, f.deps);
+  assert.equal(result.reference, op.reference);
+  assert.equal(f.creates, 0);
+  assert.equal(f.writes, 0);
+});
 test("reference timeout retains intent and retries read-only; collisions and changed links never expose QR", async () => {
   const f = fixture(true);
   let attempts = 0;

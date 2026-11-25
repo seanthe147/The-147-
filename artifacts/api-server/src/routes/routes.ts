@@ -21,6 +21,7 @@ import { birthdayError } from "../customer-birthday";
 import { notifyMembershipPaymentFailure } from "../membership-failure-notifications";
 import { alignBillingStart, billingState, recordBillingTerms, migrationOffer, prepareMigrationOffer, migrationBillingStart, membershipSignupGuard, reconcileScheduledMembership, registerMembershipBilling, syncPaidMembershipGroups } from "../membership-billing";
 import { registerCustomerTillCode } from "../customer-till-code";
+import { listCustomerTillReviewCases } from "../customer-till-review";
 import { registerCustomerWalletPass } from "../wallet/customer-pass";
 import { queueWalletMembershipRefresh } from "../wallet/update-store";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
@@ -2594,6 +2595,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("[staff-pwreset] history fetch failed:", err?.message);
       res.status(500).json({ message: "Could not load reset history" });
+    }
+  });
+
+  // Read-only manager view. GET requests follow the existing audit convention
+  // and are not written to the state-changing staff action log.
+  app.get("/api/staff/customer-qr/review", staffAuth, managerAuth, async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const afterRaw = req.query.after;
+    const after = afterRaw === undefined ? 0 : Number(afterRaw);
+    const limitRaw = req.query.limit === undefined ? 50 : Number(req.query.limit);
+    if (!Number.isSafeInteger(after) || after < 0 ||
+        !Number.isSafeInteger(limitRaw) || limitRaw < 1 || limitRaw > 100) {
+      res.status(400).json({ message: "Invalid customer QR review page." });
+      return;
+    }
+    try {
+      res.json(await listCustomerTillReviewCases({ after, limit: limitRaw }));
+    } catch {
+      logger.warn("Manager customer QR review list could not be loaded");
+      res.status(503).json({ message: "Customer QR review is temporarily unavailable." });
     }
   });
 

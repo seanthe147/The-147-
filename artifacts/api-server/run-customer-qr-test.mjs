@@ -6,7 +6,7 @@ import path from "node:path";
 const directory = await mkdtemp(path.join(process.cwd(), ".qr-test-"));
 try {
   const files = [];
-  for (const name of ["customer-till-code-core", "customer-till-groups", "customer-till-public"]) {
+  for (const name of ["customer-till-code-core", "customer-till-groups", "customer-till-public", "customer-till-review-core"]) {
     const output = path.join(directory, `${name}.mjs`);
     await build({
       entryPoints: [`src/${name}.test.ts`], outfile: output, bundle: true,
