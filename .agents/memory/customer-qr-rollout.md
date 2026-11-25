@@ -59,3 +59,12 @@ remain authoritative for discounts.
 
 **How to apply:** Explain that eligible VIP/Staff customers can set up their own code once. Do not
 describe QR scans as repeated email lookups or treat the QR itself as proof of membership benefits.
+
+The app should recheck QR eligibility when returning to the foreground, not only after sign-in or a
+screen remount.
+
+**Why:** The venue observed an eligible customer only seeing the QR option after signing out and in,
+which clears cached eligibility state.
+
+**How to apply:** Keep the customer QR queries stale immediately and opt them into native app-focus
+refetch; don't make logout/login the recovery path for normal eligibility changes.

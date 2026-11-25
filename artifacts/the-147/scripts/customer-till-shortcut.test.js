@@ -17,7 +17,7 @@ test("Rewards gates its shortcut by sign-in, focused screen and customer identit
 test("shortcut is scoped to the customer and requires server-confirmed eligibility", () => {
   const source = read("components/CustomerTillCodeShortcut.tsx");
   assert.match(source, /getGetCustomerTillCodeQueryKey\(\), customerId, "rewards-shortcut"/);
-  assert.match(source, /gcTime: 0, staleTime: 0, retry: false/);
+  assert.match(source, /gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: true/);
   assert.match(source, /query\.isLoading \|\| query\.isError \|\| query\.data\?\.eligible !== true/);
   assert.doesNotMatch(source, /console\.|AsyncStorage|localStorage|\.data\?\.reference/);
 });
@@ -51,6 +51,7 @@ test("QR card displays the signed-in name, not the raw till reference", () => {
 
 test("verification and staff-review guidance are visible without exposing another account's code", () => {
   const card = read("components/CustomerTillCode.tsx");
+  assert.match(card, /staleTime: 0, gcTime: 0, retry: false, refetchOnWindowFocus: true/);
   assert.match(card, /query\.data\?\.verificationRequired === true/);
   assert.match(card, /till-verification-required/);
   assert.match(card, /failure\?\.data\?\.error/);

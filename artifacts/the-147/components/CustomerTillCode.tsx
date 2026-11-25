@@ -23,7 +23,7 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
   const client = useQueryClient();
   const key = [...getGetCustomerTillCodeQueryKey(), customerId];
   const query = useGetCustomerTillCode({
-    query: { queryKey: key, staleTime: 0, gcTime: 0, retry: false },
+    query: { queryKey: key, staleTime: 0, gcTime: 0, retry: false, refetchOnWindowFocus: true },
   });
   const provision = useProvisionCustomerTillCode({
     mutation: { onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } },

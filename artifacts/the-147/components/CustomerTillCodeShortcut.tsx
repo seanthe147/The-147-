@@ -14,7 +14,7 @@ export function CustomerTillCodeShortcut({ customerId }: { customerId: number })
   const colors = useColors();
   const key = [...getGetCustomerTillCodeQueryKey(), customerId, "rewards-shortcut"];
   const query = useGetCustomerTillCode({
-    query: { queryKey: key, gcTime: 0, staleTime: 0, retry: false },
+    query: { queryKey: key, gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: true },
   });
 
   // gcTime: 0 and the generated query's AbortSignal handle unmount cleanup.
