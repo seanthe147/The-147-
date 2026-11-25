@@ -11,3 +11,4 @@ artifacts/api-server/.wallet-test-*
 **/*.mobileprovision
 /ios-creds/
 /generated-artifacts/
+/.local/recovery/expo-sdk57-patch/
