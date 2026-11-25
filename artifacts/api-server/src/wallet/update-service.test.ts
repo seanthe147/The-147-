@@ -46,11 +46,14 @@ function fixture() {
     },
   });
   return { pass, service, get sent() { return sent; }, get removed() { return removed; },
-    change(value: string) { details = { ...details, membershipType: value }; due = true; },
+    change(value: string, loyaltyPoints?: number) {
+      details = { ...details, membershipType: value, ...(loyaltyPoints !== undefined ? { loyaltyPoints } : {}) };
+      due = true;
+    },
     retry() { due = true; failNotify = false; }, fail() { failNotify = true; },
     invalidate() { invalid = true; } };
 }
-test("Wallet worker changes the label revision without changing customer QR or token", async () => {
+test("Wallet worker updates membership and loyalty points without changing customer QR or token", async () => {
   const f = fixture();
   await f.service.reconcile();
   assert.equal(f.sent, 0, "Unchanged passes do not create push traffic");
@@ -61,6 +64,10 @@ test("Wallet worker changes the label revision without changing customer QR or t
   assert.equal(f.pass.notifiedRevision, 11);
   assert.equal(decrypt(f.pass.referenceEncrypted), "fixture-reference");
   assert.equal(decrypt(f.pass.tokenEncrypted), "fixture-token");
+  f.change("Pink", 275);
+  await f.service.reconcile();
+  assert.equal(f.sent, 2);
+  assert.equal(f.pass.revision, 12);
 });
 test("Wallet push outage retains pending revision for durable retry; invalid devices are removed", async () => {
   const f = fixture();

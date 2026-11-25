@@ -730,7 +730,9 @@ export default function RewardsScreen() {
           pointerEvents="box-none"
         >
           <Ionicons name="gift" size={28} color={Colors.brand.gold} />
-          <Text style={styles.headerTitle}>Rewards</Text>
+          <Text style={styles.headerTitle}>
+            THE 147 <Text style={styles.headerBrandAccent}>Rewards</Text>
+          </Text>
           <Text style={styles.headerSubtitle}>
             {firstName
               ? `${firstName} — scratch cards, points & prizes`
@@ -740,7 +742,9 @@ export default function RewardsScreen() {
       ) : (
         <View style={[styles.headerGradient, { backgroundColor: colors.surface }]}>
           <Ionicons name="gift" size={28} color={Colors.brand.gold} />
-          <Text style={styles.headerTitle}>Rewards</Text>
+          <Text style={styles.headerTitle}>
+            THE 147 <Text style={styles.headerBrandAccent}>Rewards</Text>
+          </Text>
           <Text style={styles.headerSubtitle}>
             {firstName
               ? `${firstName} — scratch cards, points & prizes`
@@ -751,6 +755,13 @@ export default function RewardsScreen() {
 
       {isAuthenticated && isFocused && customer?.id != null ? (
         <CustomerTillCodeShortcut key={`till-shortcut-${customer.id}`} customerId={customer.id} />
+      ) : null}
+
+      {isAuthenticated && meQuery.data?.account ? (
+        <PointsDisplay
+          balance={meQuery.data.account.balance}
+          terminology={meQuery.data.program?.terminology}
+        />
       ) : null}
 
       {!isAuthenticated ? (
@@ -845,11 +856,6 @@ export default function RewardsScreen() {
           <ScratchCardGame
             onScratchStart={onScratchStart}
             onScratchEnd={onScratchEnd}
-          />
-
-          <PointsDisplay
-            balance={meQuery.data.account.balance}
-            terminology={meQuery.data.program?.terminology}
           />
 
           {SHOW_SQUARE_REWARD_TIERS && (
@@ -963,7 +969,8 @@ const createStyles = (palette: ReturnType<typeof useColors>) => {
   container: { flex: 1, backgroundColor: Colors.light.background },
   content: { paddingHorizontal: 0 },
   headerGradient: { marginHorizontal: 20, borderRadius: 16, padding: 24, alignItems: "center", gap: 8, overflow: "hidden" as const },
-  headerTitle: { fontSize: 22, fontWeight: "700", color: palette.text, fontFamily: "Montserrat_700Bold" },
+  headerTitle: { fontSize: 22, fontWeight: "700", color: palette.text, fontFamily: "Montserrat_700Bold", textAlign: "center" },
+  headerBrandAccent: { color: Colors.brand.gold },
   headerSubtitle: { fontSize: 14, color: palette.textSecondary, textAlign: "center", fontFamily: "Montserrat_400Regular" },
   personalIntro: { fontFamily: "Montserrat_500Medium", fontSize: 14, color: Colors.light.textSecondary, textAlign: "center", marginTop: 16, marginBottom: -4, paddingHorizontal: 20 },
   loadingWrap: { padding: 40, alignItems: "center", gap: 12 },

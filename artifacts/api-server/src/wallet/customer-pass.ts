@@ -6,7 +6,10 @@ import sharp from "sharp";
 import { createHash } from "node:crypto";
 import { storage } from "../storage";
 import { customerTillAccess } from "../customer-till-access";
-import { findSquareCustomersForTill, getSquareCustomer, SquareError } from "../square";
+import {
+  findSquareCustomersForTill, getLoyaltyAccount, getSquareCustomer,
+  searchLoyaltyAccountByCustomerId, SquareError,
+} from "../square";
 import { logger } from "../lib/logger";
 import { loadPassSigner, WalletPassError, type PassSigner } from "./pass-core";
 import { registerWalletPassHandlers } from "./pass-handlers";
@@ -75,7 +78,23 @@ export function registerCustomerWalletPass(app: Express, auth: RequestHandler) {
     const [subscription, plans] = await Promise.all([
       storage.getLatestMembershipSubscriptionByCustomer(customer.id), storage.getMembershipPlans(true),
     ]);
-    return resolvePassDetails(customer, reference, matches, subscription, plans);
+    let loyaltyPoints: number | null | undefined = null;
+    try {
+      let accountId = customer.squareLoyaltyAccountId;
+      if (!accountId && customer.squareCustomerId) {
+        accountId = (await searchLoyaltyAccountByCustomerId(customer.squareCustomerId))?.id ?? null;
+      }
+      if (accountId) {
+        const account = await getLoyaltyAccount(accountId);
+        const balance = Number(account?.balance);
+        loyaltyPoints = Number.isSafeInteger(balance) && balance >= 0 ? balance : undefined;
+      }
+    } catch {
+      // Points are supplementary display data; a temporary Square error must
+      // not block pass downloads or erase the independently resolved plan.
+      loyaltyPoints = undefined;
+    }
+    return resolvePassDetails(customer, reference, matches, subscription, plans, new Date(), loyaltyPoints);
   }
   const updates = createWalletUpdateService(app, { signer, images: passImages, details: currentDetails });
   registerWalletPassHandlers(app, auth, {

@@ -10,7 +10,8 @@ export function unavailablePassCustomer(customer: PassCustomer | undefined, now 
 }
 /** Pure display resolution: never controls prices, edits membership groups or authorizes payments. */
 export function resolvePassDetails(customer: PassCustomer | undefined, reference: string,
-  matches: SquareTillCustomer[], subscription: Subscription, invitations: Invitation[], now = new Date()): CustomerPassDetails {
+  matches: SquareTillCustomer[], subscription: Subscription, invitations: Invitation[], now = new Date(),
+  loyaltyPoints?: number | null): CustomerPassDetails {
   if (unavailablePassCustomer(customer, now)) {
     return { customerName: "Customer", membershipType: "Account unavailable", voided: true };
   }
@@ -32,5 +33,9 @@ export function resolvePassDetails(customer: PassCustomer | undefined, reference
       plan.squareCustomerGroupId && matches[0].group_ids?.includes(plan.squareCustomerGroupId));
     if (invitation) membershipType = invitation.name;
   }
-  return { customerName: customer!.name, membershipType };
+  return {
+    customerName: customer!.name,
+    membershipType,
+    ...(loyaltyPoints !== undefined ? { loyaltyPoints } : {}),
+  };
 }

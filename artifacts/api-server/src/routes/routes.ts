@@ -22,6 +22,7 @@ import { notifyMembershipPaymentFailure } from "../membership-failure-notificati
 import { alignBillingStart, billingState, recordBillingTerms, migrationOffer, prepareMigrationOffer, migrationBillingStart, membershipSignupGuard, reconcileScheduledMembership, registerMembershipBilling, syncPaidMembershipGroups } from "../membership-billing";
 import { registerCustomerTillCode } from "../customer-till-code";
 import { registerCustomerWalletPass } from "../wallet/customer-pass";
+import { queueWalletMembershipRefresh } from "../wallet/update-store";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
 import { membershipPlanChanges, membershipPlanCreation, membershipMemberChanges, protectedMembership, changesProtectedBilling, validMemberPeriod } from "../membership-admin-policy";
 import { prepareMembershipSaleRates } from "../membership-plan-admin";
@@ -4553,6 +4554,9 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           console.log(`[WEBHOOK] loyalty.event.created for unknown account ${accountId} — ignored`);
           return res.sendStatus(200);
         }
+        // Keep the Wallet points field close to current after real Square
+        // loyalty changes. The pass worker still verifies the live balance.
+        await queueWalletMembershipRefresh(customer.id);
 
         // Build the push copy based on the specific event. We only send a
         // push when the event represents a real, non-zero change the

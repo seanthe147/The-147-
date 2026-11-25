@@ -32,6 +32,9 @@ use a higher unused build number before publishing the release source.
   discounts; the QR itself does not grant membership or prove age.
 - Wallet automatic updates are a server feature, not a reason to change native
   signing or add an entitlement to the customer app.
+- Apple Wallet passes now use the **THE 147 Rewards** brand and show linked
+  Square Loyalty points. This server-generated pass change needs a backend
+  republish, not a new iOS binary.
 - The three new Wallet tables were confirmed present in production, read-only,
   during this preparation. This does not prove physical-device registration or
   background delivery.

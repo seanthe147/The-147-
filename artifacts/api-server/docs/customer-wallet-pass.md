@@ -24,9 +24,12 @@ own real-iPhone check; a static-pass scan does not verify background updates.
 The Wallet barcode carries the exact same Square customer reference as the in-app QR.
 The app shows the customer's name below the QR, never the raw reference as text.
 At the user's request the Wallet pass visibly includes the customer's account name and
-membership type, fetched server-side at download time. Its barcode still contains only the
-reference; barcode alternative text shows the name. The pass does not include email, date of
-birth, Square customer ID or payment information. It is copyable identification, not authentication or proof of age.
+membership type, fetched server-side at download time. The Wallet header is branded **THE 147 Rewards**.
+Where Square Loyalty is linked, the pass also displays the live points balance; an unlinked
+customer sees **Not linked**, and a temporary Square lookup failure does not block the pass.
+Its barcode still contains only the reference; barcode alternative text shows the name. The pass
+does not include email, date of birth, Square customer ID or payment information. It is copyable
+identification, not authentication or proof of age.
 Current Square group/discount rules still govern benefits. Signing, downloading or scanning a pass
 does not create memberships or change customer groups.
 
@@ -37,6 +40,7 @@ Legacy Black/Maximum tiers display as **Platinum**. Configured update-enabled pa
 through Apple's pass web service; older snapshot passes must be saved again once to join it.
 Staff must not use the printed membership label to grant benefits.
 People with access to the saved pass can see its name and membership label, even after app logout.
+They can also see the displayed points balance.
 
 ## Secure signing configuration
 
@@ -110,12 +114,16 @@ Revision tags are ordered under a short database lock; no Square or Apple networ
 inside database locks. Competing renders cannot overwrite a newer membership snapshot.
 
 A bounded worker runs every 30 seconds in production, using durable database leases. It normally
-rechecks each registered pass after two minutes and prioritizes membership-subscription changes.
+rechecks each registered pass after two minutes and prioritizes membership and loyalty-point changes.
 Larger queues, provider latency, retry backoff or an idle/stopped backend can delay checks.
 Changes are pushed as empty APNs hints using the **Pass Type ID certificate**, not Expo app push
 notifications or the Apple Pay merchant certificate. Failed delivery keeps the revision pending
 with bounded exponential backoff. Invalid Apple destinations are removed without deleting a
 device token that has since been re-registered.
+
+Points are read from the existing Square Loyalty account without creating or linking an account.
+Square loyalty events prioritize a pass refresh; periodic reconciliation catches missed hints.
+The display is a balance snapshot and does not grant rewards or discounts.
 
 Apple delivery is best effort, not an immediate guarantee. The phone must be online and Wallet
 Automatic Updates must be enabled. A failed source lookup does not fabricate a membership
@@ -124,8 +132,9 @@ The Wallet worker cannot take payments, change memberships, or modify Square cus
 
 ### Release and real-device check
 
-1. Publish the backend with the three additive Wallet tables and the production web-service URL.
-   Review database changes and do not overwrite production data.
+1. Republish the backend containing the branded pass and points lookup. The three additive
+   Wallet tables and production web-service URL are already present in production; review the
+   publish screen and do not overwrite production data.
 2. Existing eligible pass holders use the app's existing **Save customer pass** action once more
    and accept the replacement in Wallet. A static old pass cannot acquire registration metadata
    on its own. Keep Automatic Updates enabled in Wallet.
@@ -133,8 +142,10 @@ The Wallet worker cannot take payments, change memberships, or modify Square cus
    change and confirm the Wallet label updates without replacing its QR/serial.
 4. Check expiry/hold behavior using fixtures; do not take real payments just to test notifications.
 
-No new native dependency or App Store submission is required for compatible installed apps that
-already have the save-to-Wallet action. This change does not submit or modify a pending iOS release.
+No new native dependency or App Store submission is required for the pass branding and points
+display. Republish the backend; a new app build is not required for compatible installed apps
+that already have the save-to-Wallet action. Older static passes still need one replacement to
+register for automatic updates. This does not submit or modify a pending iOS release.
 Automated tests cover signing, authorization, display states, retry behavior and isolated
 PostgreSQL registration/concurrency. Apple accepted the configured signing identity's APNs
 connection and rejected a synthetic all-zero destination as expected; no real device was notified.

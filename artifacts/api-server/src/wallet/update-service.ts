@@ -19,7 +19,8 @@ export function walletUpdateURL(): string | undefined {
 export function walletContentHash(details: CustomerPassDetails) {
   return createHash("sha256").update(JSON.stringify({
     // Increment the format number when existing devices need a template/branding refresh.
-    format: 1, customerName: details.customerName, membershipType: details.membershipType, voided: !!details.voided,
+    format: 2, customerName: details.customerName, membershipType: details.membershipType,
+    loyaltyPoints: details.loyaltyPoints, voided: !!details.voided,
   })).digest("hex");
 }
 export type WalletUpdateDependencies = {

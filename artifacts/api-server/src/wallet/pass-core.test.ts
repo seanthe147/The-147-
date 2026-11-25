@@ -128,12 +128,14 @@ test("membership display handles held, expired, missing and legacy plans safely"
 test("signed pkpass contains customer name and membership snapshot without exposing raw QR as text", () => {
   const icon = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lYQAAAAASUVORK5CYII=", "base64");
   const reference = "147-test-reference-12345";
-  const details = { customerName: "Test Customer", membershipType: "Platinum" };
+  const details = { customerName: "Test Customer", membershipType: "Platinum", loyaltyPoints: 1234 };
   const files = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon, "icon@2x.png": icon, "icon@3x.png": icon }, details));
   const data = JSON.parse(files["pass.json"].toString());
   const second = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon }, details));
   assert.equal(data.passTypeIdentifier, PASS_TYPE_IDENTIFIER);
   assert.equal(data.teamIdentifier, "TESTTEAM12");
+  assert.equal(data.logoText, "THE 147 Rewards");
+  assert.equal(data.description, "THE 147 Rewards");
   assert.equal(data.serialNumber, JSON.parse(second["pass.json"].toString()).serialNumber);
   assert.equal(data.barcodes.length, 1);
   assert.equal(data.barcodes[0].format, "PKBarcodeFormatQR");
@@ -141,6 +143,8 @@ test("signed pkpass contains customer name and membership snapshot without expos
   assert.equal(data.barcodes[0].altText, details.customerName);
   assert.equal(data.generic.primaryFields[0].value, details.customerName);
   assert.equal(data.generic.secondaryFields[0].value, "Platinum");
+  assert.equal(data.generic.auxiliaryFields[0].label, "POINTS");
+  assert.equal(data.generic.auxiliaryFields[0].value, "1,234");
   assert.match(data.generic.backFields.find((f: { key: string }) => f.key === "snapshot").value, /not proof of current benefits/);
   assert.equal(data.sharingProhibited, true);
   for (const field of ["authenticationToken", "webServiceURL", "expirationDate", "nfc"]) assert.equal(data[field], undefined);
@@ -157,6 +161,9 @@ test("signed pkpass contains customer name and membership snapshot without expos
   const closed = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon },
     { customerName: "Customer", membershipType: "Account unavailable", voided: true }, updates));
   assert.equal(JSON.parse(closed["pass.json"].toString()).voided, true);
+  const notLinked = unzip(buildCustomerPass(reference, fixtureSigner, { "icon.png": icon },
+    { customerName: details.customerName, membershipType: "No active membership", loyaltyPoints: null }));
+  assert.equal(JSON.parse(notLinked["pass.json"].toString()).generic.auxiliaryFields[0].value, "Not linked");
   assert.ok(!files["pass.json"].toString().includes("@"));
   const manifest = JSON.parse(files["manifest.json"].toString());
   for (const [name, hash] of Object.entries(manifest)) assert.equal(createHash("sha1").update(files[name]).digest("hex"), hash);

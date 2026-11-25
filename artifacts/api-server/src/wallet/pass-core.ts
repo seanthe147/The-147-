@@ -96,7 +96,12 @@ export function readPassLink(token: unknown, secret: string | undefined, now = D
   return payload.customerId;
 }
 
-export type CustomerPassDetails = { customerName: string; membershipType: string; voided?: boolean };
+export type CustomerPassDetails = {
+  customerName: string;
+  membershipType: string;
+  loyaltyPoints?: number | null;
+  voided?: boolean;
+};
 export type PassUpdates = { webServiceURL: string; authenticationToken: string };
 export const customerPassSerial = (reference: string) =>
   createHash("sha256").update(`the147-customer-pass:${reference}`).digest("hex");
@@ -131,8 +136,8 @@ export function buildCustomerPass(reference: string, signer: PassSigner, images:
     serialNumber: customerPassSerial(reference),
     teamIdentifier: signer.teamIdentifier,
     organizationName: "The 147",
-    description: "The 147 Customer Pass",
-    logoText: "The 147",
+    description: "THE 147 Rewards",
+    logoText: "THE 147 Rewards",
     backgroundColor: "rgb(6, 65, 169)",
     foregroundColor: "rgb(255, 255, 255)",
     labelColor: "rgb(226, 235, 251)",
@@ -143,8 +148,18 @@ export function buildCustomerPass(reference: string, signer: PassSigner, images:
   pass.type = "generic";
   pass.primaryFields.push({ key: "customer", label: "CUSTOMER", value: details.customerName.trim() });
   pass.secondaryFields.push({ key: "membership", label: "MEMBERSHIP TYPE", value: details.membershipType.trim() });
+  if (details.loyaltyPoints !== undefined) {
+    pass.auxiliaryFields.push({
+      key: "points",
+      label: "POINTS",
+      value: details.loyaltyPoints === null
+        ? "Not linked"
+        : new Intl.NumberFormat("en-GB").format(details.loyaltyPoints),
+    });
+  }
   pass.backFields.push(
     { key: "how", label: "Using your pass", value: "Staff: open Add customer in Square, then scan this code." },
+    { key: "points-note", label: "Points balance", value: "This is your linked Square Loyalty balance. It can take a short time to refresh in Wallet." },
     { key: "snapshot", label: "Membership information", value: updates
       ? "This pass supports automatic membership updates when your iPhone is online and Wallet automatic updates are enabled. It is not proof of current benefits. Square checks current eligibility at the till."
       : "Membership type is a snapshot from when you saved this pass, not proof of current benefits. Save the pass again from the app after your plan changes. Square checks current eligibility at the till." },
