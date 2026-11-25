@@ -50,3 +50,12 @@ can leave the customer's billing and QR attached to different profiles.
 **How to apply:** Share one account-level creation intent across these features, preserve established
 customer/membership/QR ownership, prevent unconditional link replacement and test both interleaving
 orders. No Square calls may run inside the reservation's database lock.
+
+QR onboarding uses a verified exact-email match once; after customer setup, the unique Square
+reference on the profile is what till scans use. The QR identifies the customer, while Square groups
+remain authoritative for discounts.
+
+**Why:** The user confirmed this distinction as the intended customer and staff workflow.
+
+**How to apply:** Explain that eligible VIP/Staff customers can set up their own code once. Do not
+describe QR scans as repeated email lookups or treat the QR itself as proof of membership benefits.
