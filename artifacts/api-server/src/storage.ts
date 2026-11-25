@@ -109,6 +109,7 @@ import {
   type VenueRewardClaim,
 } from "@workspace/db";
 import { encrypt, decrypt, hashEmail } from "./encryption";
+import { linkSquareCustomerIdentity } from "./customer-square-identity";
 import {
   buildMenuItemPresentationOverride,
   type MenuItemPresentation,
@@ -3579,14 +3580,15 @@ export class DatabaseStorage implements IStorage {
       expYear: number | null;
     }
   ): Promise<void> {
-    await db.update(customers).set({
-      squareCustomerId: card.squareCustomerId,
+    await linkSquareCustomerIdentity(customerId, card.squareCustomerId);
+    const saved = await db.update(customers).set({
       squareCardId: card.squareCardId,
       squareCardBrand: card.brand,
       squareCardLast4: card.last4,
       squareCardExpMonth: card.expMonth,
       squareCardExpYear: card.expYear,
-    }).where(eq(customers.id, customerId));
+    }).where(and(eq(customers.id, customerId), eq(customers.squareCustomerId, card.squareCustomerId))).returning({ id: customers.id });
+    if (!saved.length) throw new Error("Your Square customer link changed. Ask staff to review it.");
   }
 
   /** Forget the saved card. squareCustomerId is preserved so a re-save
@@ -3679,7 +3681,7 @@ export class DatabaseStorage implements IStorage {
   // ── Square Customer ID ───────────────────────────────────────────────────────
   // Persists the Square customer ID returned after auto-enrollment on signup.
   async setSquareCustomerId(id: number, squareCustomerId: string): Promise<void> {
-    await db.update(customers).set({ squareCustomerId }).where(eq(customers.id, id));
+    await linkSquareCustomerIdentity(id, squareCustomerId);
   }
 
   // ── Loyalty Game ─────────────────────────────────────────────────────────────

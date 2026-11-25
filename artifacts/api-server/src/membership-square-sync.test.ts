@@ -177,7 +177,8 @@ after(async () => {
 });
 
 test("Square birthday creation and updates use the standard birthday field without altering groups", async () => {
-  const created = await createSquareCustomer("Birthday Fixture", "birthday@example.invalid", undefined, "2015-06-10");
+  const created = await createSquareCustomer("Birthday Fixture", "birthday@example.invalid", undefined, "2015-06-10",
+    { idempotencyKey: "fixture-birthday-durable-key" });
   assert.equal(created.birthday, "2015-06-10");
   await updateSquareCustomerBirthday(created.id, "2014-02-28");
   const last = calls.at(-1)!;

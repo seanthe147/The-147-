@@ -7,6 +7,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { membershipBillingStates as states, membershipSubscriptions as subscriptions, membershipAuditLog, membershipPlanVariationAliases, membershipPlans } from "@workspace/db/schema";
 import { db, storage } from "./storage";
 import * as square from "./square";
+import { ensureSquareCustomerIdentity } from "./customer-square-identity";
 import { birthdayError } from "./customer-birthday";
 import { billingOperation } from "./membership-operation";
 import {
@@ -800,8 +801,7 @@ export function registerMembershipBilling(app: Express, customerAuth: RequestHan
 
         squareCustomerId = existing.squareCustomerId ?? null;
         if (!squareCustomerId) {
-          const found = await square.findSquareCustomerByEmail(customer.email);
-          const squareCustomer = found ?? await square.createSquareCustomer(customer.name, customer.email, customer.phone || undefined);
+          const squareCustomer = await ensureSquareCustomerIdentity(customer.id);
           squareCustomerId = squareCustomer?.id ?? null;
         }
         if (!squareCustomerId) throw new Error("Could not verify your Square customer profile.");

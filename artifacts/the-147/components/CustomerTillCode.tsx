@@ -75,8 +75,11 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
     });
   };
 
-  if (query.data?.eligible === false) return null;
+  const verificationRequired = query.data?.verificationRequired === true;
+  if (query.data?.eligible === false && !verificationRequired) return null;
   const error = query.isError || provision.isError;
+  const failure = (provision.error || query.error) as { data?: { error?: string } } | null;
+  const failureMessage = failure?.data?.error || "We couldn’t confirm your till code. Try again shortly, or ask staff to check your Square account link.";
   // Do not display stale code when a fresh Square check fails.
   const reference = !query.isError && !query.isFetching ? query.data?.reference : null;
   const walletMessage =
@@ -91,12 +94,16 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         Show this personal code when staff add you to a sale.
       </Text>
-      {query.isLoading || query.isFetching || provision.isPending ? (
+      {verificationRequired ? (
+        <Text testID="till-verification-required" style={[styles.body, { color: colors.textSecondary }]}>
+          Confirm your email before setting up your code. Use Resend Email below if you need a new verification link.
+        </Text>
+      ) : query.isLoading || query.isFetching || provision.isPending ? (
         <ActivityIndicator accessibilityLabel="Checking your till code" color={colors.tint} style={styles.loader} />
       ) : error ? (
         <>
           <Text accessibilityRole="alert" style={[styles.body, { color: colors.textSecondary }]}>
-            We couldn’t confirm your till code. Try again, or ask staff to check your Square account link.
+            {failureMessage}
           </Text>
           <Pressable testID="retry-till-code" accessibilityRole="button" style={styles.button}
             onPress={() => { provision.reset(); void query.refetch(); }}>

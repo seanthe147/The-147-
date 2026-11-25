@@ -10,4 +10,5 @@ export interface CustomerTillCode {
   eligible: boolean;
   /** @nullable */
   reference: string | null;
+  verificationRequired?: boolean;
 }

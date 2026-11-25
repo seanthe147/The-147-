@@ -48,3 +48,13 @@ test("QR card displays the signed-in name, not the raw till reference", () => {
   assert.doesNotMatch(shortcut, /backgroundColor: colors\.tint/);
   assert.match(shortcut, /minHeight: 48/);
 });
+
+test("verification and staff-review guidance are visible without exposing another account's code", () => {
+  const card = read("components/CustomerTillCode.tsx");
+  assert.match(card, /query\.data\?\.verificationRequired === true/);
+  assert.match(card, /till-verification-required/);
+  assert.match(card, /failure\?\.data\?\.error/);
+  assert.match(card, /!query\.isError && !query\.isFetching/);
+  assert.match(card, /mounted\.current = false/);
+  assert.match(card, /activeRequest\.current !== token/);
+});

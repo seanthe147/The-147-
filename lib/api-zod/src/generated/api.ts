@@ -107,13 +107,15 @@ export const ReceiveCustomerWalletLogResponse = zod.unknown()
 
 export const GetCustomerTillCodeResponse = zod.object({
   "eligible": zod.boolean(),
-  "reference": zod.string().nullable()
+  "reference": zod.string().nullable(),
+  "verificationRequired": zod.boolean().optional()
 })
 
 
 export const ProvisionCustomerTillCodeResponse = zod.object({
   "eligible": zod.boolean(),
-  "reference": zod.string().nullable()
+  "reference": zod.string().nullable(),
+  "verificationRequired": zod.boolean().optional()
 })
 
 

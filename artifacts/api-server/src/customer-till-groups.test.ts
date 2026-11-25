@@ -207,7 +207,21 @@ test("production wiring shares eligibility, excludes portal roles and preserves 
   assert.match(service, /\["vip", "staff", "staff_internal"\]/);
   assert.match(service, /pilot\?\.customerId === customer\.id/);
   assert.match(service, /CUSTOMER_TILL_ROLLOUT !== "vip_staff"/);
-  assert.doesNotMatch(service, /createSquareCustomer|addCustomerToGroup|removeCustomerFromGroup|staffRole|staffSession/);
+  assert.match(service, /mode === "all"/);
+  assert.match(service, /mode === "off"/);
+  assert.doesNotMatch(service, /addCustomerToGroup|removeCustomerFromGroup|staffRole|staffSession/);
   assert.match(readFileSync("src/wallet/customer-pass.ts", "utf8"), /customerTillAccess\(customer, false\)/);
   assert.match(readFileSync("src/customer-till-code.ts", "utf8"), /customerTillAccess\(customer, provision\)/);
+});
+
+test("enrollment, native/web signup, migration and saved cards share the identity reservation", () => {
+  const routes = readFileSync("src/routes/routes.ts", "utf8");
+  const billing = readFileSync("src/membership-billing.ts", "utf8");
+  assert.doesNotMatch(routes + billing, /square\.createSquareCustomer\(/);
+  assert.equal((routes.match(/await ensureSquareCustomerIdentity\(/g) ?? []).length, 5);
+  assert.match(billing, /await ensureSquareCustomerIdentity\(customer\.id\)/);
+  assert.match(readFileSync("src/customer-till-access.ts", "utf8"), /ensureSquareCustomerIdentity\(customer\.id, \{ reference, idempotencyKey \}\)/);
+  const storage = readFileSync("src/storage.ts", "utf8");
+  assert.match(storage, /await linkSquareCustomerIdentity\(id, squareCustomerId\)/);
+  assert.match(storage, /await linkSquareCustomerIdentity\(customerId, card\.squareCustomerId\)/);
 });

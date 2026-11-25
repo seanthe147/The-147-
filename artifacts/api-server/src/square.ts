@@ -695,14 +695,17 @@ export function isAmbiguousPaymentError(err: unknown): boolean {
 
 // ── Subscription helpers ──────────────────────────────────────────────────────
 
-export async function createSquareCustomer(name: string, email: string, phone?: string, birthday?: string | null) {
+/** Low-level provider call; application flows must use ensureSquareCustomerIdentity. */
+export async function createSquareCustomer(name: string, email: string, phone: string | undefined, birthday: string | null | undefined,
+  reservation: { idempotencyKey: string; reference?: string }) {
   const data = await squareRequest("POST", "/v2/customers", {
     given_name: name.split(" ")[0],
     family_name: name.split(" ").slice(1).join(" ") || "",
     email_address: email,
     phone_number: phone ? toE164(phone) : undefined,
     birthday: birthday || undefined,
-    idempotency_key: `cust-${email}-${Date.now()}`,
+    idempotency_key: reservation.idempotencyKey,
+    reference_id: reservation.reference,
   });
   return data.customer;
 }

@@ -15,6 +15,7 @@ import { and as dAnd, eq as dEq, desc as dDesc, isNotNull as dIsNotNull, sql as 
 import { getServerFeatureFlags } from "../featureFlags";
 import { hashPin, verifyPin, hashPassword, verifyPassword, hashEmail, decrypt } from "../encryption";
 import * as square from "../square";
+import { ensureSquareCustomerIdentity } from "../customer-square-identity";
 import { readLoyalty } from "../loyalty-read";
 import { birthdayError } from "../customer-birthday";
 import { notifyMembershipPaymentFailure } from "../membership-failure-notifications";
@@ -3298,8 +3299,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // Ensure a Square customer exists and is linked
       let sqCustomerId = sub.squareCustomerId;
       if (!sqCustomerId) {
-        const sqCustomer = await square.findSquareCustomerByEmail(sub.customer.email)
-          || await square.createSquareCustomer(sub.customer.name, sub.customer.email, sub.customer.phone || undefined).catch(() => null);
+        const sqCustomer = await ensureSquareCustomerIdentity(sub.customer.id);
         if (sqCustomer) {
           sqCustomerId = sqCustomer.id;
           await storage.updateMembershipSubscription(sub.id, { squareCustomerId: sqCustomerId });
@@ -8139,19 +8139,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             // the card to. The helper above only returns a verified account;
             // an unverified email must never create or attach a payment
             // profile.
-            let squareCustomerId = customer.squareCustomerId ?? null;
-            if (!squareCustomerId) {
-              const found = await square.findSquareCustomerByEmail(customer.email);
-              squareCustomerId = found?.id ?? null;
-            }
-            if (!squareCustomerId) {
-              const created = await square.createSquareCustomer(
-                customer.name,
-                customer.email,
-                customer.phone || undefined,
-              );
-              squareCustomerId = created?.id ?? null;
-            }
+            const squareCustomerId = (await ensureSquareCustomerIdentity(customer.id)).id;
             if (squareCustomerId) {
               const card = await square.saveCardOnFile({
                 customerId: squareCustomerId,
@@ -10074,24 +10062,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         return;
       }
 
-      const existing = await square.findSquareCustomerByEmail(customer.email);
-      let sqCustomerId: string;
-
-      if (existing) {
-        sqCustomerId = existing.id;
-        console.log(`[Enroll] customer #${customer.id} linked to existing Square customer ${sqCustomerId}`);
-      } else {
-        const sqCustomer = await square.createSquareCustomer(
-          customer.name, customer.email, customer.phone ?? undefined, verifiedCustomer.dateOfBirth
-        );
-        sqCustomerId = sqCustomer.id;
+      const sqCustomer = await ensureSquareCustomerIdentity(customer.id);
+      const sqCustomerId = sqCustomer.id;
+      if (sqCustomer.newlyCreated) {
         const groupId = await square.getOrCreateCustomerGroup("The 147 Loyalty").catch(() => null);
         if (groupId) await square.addCustomerToGroup(sqCustomerId, groupId).catch(() => {});
-        console.log(`[Enroll] Created Square customer ${sqCustomerId} for app customer #${customer.id}`);
       }
-
-      await storage.setSquareCustomerId(customer.id, sqCustomerId);
-      if (existing && verifiedCustomer.dateOfBirth) await square.updateSquareCustomerBirthday(sqCustomerId, verifiedCustomer.dateOfBirth);
+      if (!sqCustomer.newlyCreated && verifiedCustomer.dateOfBirth) await square.updateSquareCustomerBirthday(sqCustomerId, verifiedCustomer.dateOfBirth);
 
       // Enrol in loyalty programme if they provided a phone number
       if (customer.phone) {
@@ -12230,10 +12207,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             checkoutFailureCode = "CUSTOMER_NOT_FOUND";
           } else {
             // Create or find Square customer
-            let sqCustomer = await square.findSquareCustomerByEmail(customer.email);
-            if (!sqCustomer) {
-              sqCustomer = await square.createSquareCustomer(customer.name, customer.email, customer.phone || undefined, customer.dateOfBirth).catch(() => null);
-            }
+            const sqCustomer = await ensureSquareCustomerIdentity(customer.id);
 
             if (!sqCustomer) {
               checkoutFailureMessage = "Could not set up your payment customer profile. Please try again.";
@@ -12372,10 +12346,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // customer without active access.
 
       // 1) Find or create the Square customer record
-      let sqCustomer = await square.findSquareCustomerByEmail(customer.email);
-      if (!sqCustomer) {
-        sqCustomer = await square.createSquareCustomer(customer.name, customer.email, customer.phone || undefined, customer.dateOfBirth).catch(() => null);
-      }
+      const sqCustomer = await ensureSquareCustomerIdentity(customer.id);
       if (!sqCustomer) return res.status(502).json({ message: "Could not create payment customer profile" });
 
       // 2) Save the tokenised card on file (carries verification_token if SCA was performed)

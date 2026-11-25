@@ -1,6 +1,10 @@
 import { eq, or } from "drizzle-orm";
 import { customerTillReferences } from "@workspace/db/schema";
 import { db, storage } from "./storage";
+import { SquareError } from "./square";
+import { ensureSquareCustomerIdentity } from "./customer-square-identity";
+import { publicCustomerTillCode } from "./customer-till-public";
+import { tillStore } from "./customer-till-store";
 import { findSquareCustomersForTill, getSquareCustomer, searchSquareCustomerReference, setSquareCustomerReference } from "./square";
 import {
   customerTillCode, groupCustomerTillCode, parseTillPilot, parseTillTestAccounts, TillCodeError,
@@ -16,15 +20,46 @@ async function reservation(customerId: number, squareCustomerId: string): Promis
 }
 
 /** Shared by app and Wallet. Portal roles and client-supplied groups are never consulted. */
-export async function customerTillAccess(customer: TillCustomer, provision: boolean) {
+export async function customerTillAccess(customer: TillCustomer & { name?: string }, provision: boolean) {
   const pilot = parseTillPilot(process.env.CUSTOMER_TILL_PILOT);
   const square = {
     getCustomer: getSquareCustomer, searchReference: searchSquareCustomerReference, setReference: setSquareCustomerReference,
   };
+  const mode = process.env.CUSTOMER_TILL_ROLLOUT;
+  if (mode === "off") {
+    if (provision) throw new TillCodeError(403, "Customer QR setup is temporarily disabled.");
+    return { eligible: false, reference: null };
+  }
   if (pilot?.customerId === customer.id) {
     return { ...await customerTillCode(pilot, customer, provision, square), membershipType: null };
   }
-  // This release enables only this explicitly approved cohort. There is no public/all mode.
+  if (mode === "all") {
+    const guardedStore = {
+      ...tillStore,
+      reserve: async (op: Parameters<typeof tillStore.reserve>[0]) => {
+        if (pilot && (op.reference === pilot.reference || op.squareCustomerId === pilot.squareCustomerId)) {
+          throw new TillCodeError(409, "This Square profile is reserved for another account. Ask staff to review it.");
+        }
+        return tillStore.reserve(op);
+      },
+    };
+    return publicCustomerTillCode(customer, provision, {
+      ...square, ...guardedStore,
+      getCustomer: async id => {
+        try { return await getSquareCustomer(id); }
+        catch (error) {
+          if (error instanceof SquareError && error.statusCode === 404) {
+            throw new TillCodeError(409, "Your Square customer record may have been merged or removed. Ask staff to review your account link.");
+          }
+          throw error;
+        }
+      },
+      findCustomers: findSquareCustomersForTill,
+      create: (_name, _email, reference, idempotencyKey) =>
+        ensureSquareCustomerIdentity(customer.id, { reference, idempotencyKey }),
+    });
+  }
+  // Preserve the approved cohort by default; general access always needs an explicit switch.
   if (process.env.CUSTOMER_TILL_ROLLOUT && process.env.CUSTOMER_TILL_ROLLOUT !== "vip_staff") {
     if (provision) throw new TillCodeError(403, "Customer QR setup is not enabled for your account.");
     return { eligible: false, reference: null, membershipType: null };

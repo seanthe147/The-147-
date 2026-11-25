@@ -9,6 +9,7 @@ import { inflateRawSync } from "node:zlib";
 import forge from "node-forge";
 import express, { type Request, type RequestHandler } from "express";
 import { registerWalletPassHandlers } from "./pass-handlers.ts";
+import { publicCustomerTillCode, type TillOperation } from "../customer-till-public";
 import {
   buildCustomerPass, createPassLink, loadPassSigner, PASS_LINK_LIFETIME_MS,
   PASS_TYPE_IDENTIFIER, readPassLink, WalletPassError, passMembershipType,
@@ -249,4 +250,35 @@ test("HTTP flow enforces account ownership, private downloads and fresh mapping 
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }
+});
+
+test("a newly provisioned non-member has exactly the same app and signed Wallet QR", async () => {
+  const customer = { id: 55, email: "fixture@example.test", name: "Fixture Customer", emailVerified: true, squareCustomerId: null };
+  let operation: TillOperation | null = null;
+  let remote: { id: string; email_address: string; reference_id: string; version: number } | undefined;
+  const deps = {
+    emailHash: (email: string) => email,
+    load: async () => operation,
+    reserve: async (value: TillOperation) => (operation = value),
+    claim: async (_id: number, phase: "create_sent" | "reference_sent") => {
+      assert.equal(operation?.phase, "reserved"); operation!.phase = phase; return true;
+    },
+    bind: async () => {},
+    findCustomers: async () => remote ? [remote] : [],
+    searchReference: async (reference: string) => remote?.reference_id === reference ? [remote] : [],
+    getCustomer: async () => remote!,
+    setReference: async () => assert.fail("new customer already carries its QR"),
+    create: async (_name: string, email: string, reference: string) =>
+      (remote = { id: "FIXTURECUSTOMER55", email_address: email, reference_id: reference, version: 1 }),
+  };
+  const provisioned = await publicCustomerTillCode(customer, true, deps);
+  const app = await publicCustomerTillCode(customer, false, deps);
+  assert.equal(app.reference, provisioned.reference);
+  const icon = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lYQAAAAASUVORK5CYII=", "base64");
+  const files = unzip(buildCustomerPass(app.reference!, fixtureSigner, { "icon.png": icon },
+    { customerName: customer.name, membershipType: passMembershipType(null) }));
+  const pass = JSON.parse(files["pass.json"].toString());
+  assert.equal(pass.barcodes[0].message, app.reference);
+  assert.equal(pass.barcodes[0].altText, customer.name);
+  assert.equal(pass.generic.secondaryFields[0].value, "No active membership");
 });

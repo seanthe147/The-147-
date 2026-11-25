@@ -6,9 +6,10 @@ The app account includes the existing customer QR card and an iOS-only **Save cu
 The action opens the server-generated `.pkpass` in the system browser for review and installation.
 It does not claim to know whether the customer tapped Add in Wallet.
 
-Access now covers the existing customer QR pilot plus verified customer accounts whose actual
+Until explicitly activated, access still covers the existing customer QR pilot plus verified customer accounts whose actual
 Square profile belongs to an active mapped VIP or Staff plan group (`vip`, `staff`, or `staff_internal`).
-Staff-portal roles alone do not grant access. General customer rollout remains disabled.
+Staff-portal roles alone do not grant access. The new `all` rollout mode supports every verified,
+signed-in customer, including non-members; it is not activated by this development work.
 The pilot customer confirmed Square Handheld and iPhone Square POS customer assignment.
 Square Register testing requires additional hardware and was deferred by the user; that is not a
 claim of Register compatibility. The user authorized Wallet implementation without waiting for that test.
@@ -139,7 +140,7 @@ PostgreSQL registration/concurrency. Apple accepted the configured signing ident
 connection and rejected a synthetic all-zero destination as expected; no real device was notified.
 This does not replace the real-iPhone background-delivery check.
 
-## VIP and Staff rollout
+## Earlier VIP and Staff rollout
 
 Republish the backend to make this phase available to compatible installed apps that already have
 the Rewards QR shortcut and Account QR controls. This phase introduces no native dependency or
@@ -170,8 +171,108 @@ discount rules still decide benefits.
 
 The default mode in this release is `vip_staff`. Set the server-only non-secret
 `CUSTOMER_TILL_ROLLOUT=pilot` and republish to pause cohort access while preserving the pilot.
-There is deliberately no `all` mode: other non-empty values fail closed to pilot-only access.
+The new `all` mode below requires explicit activation; other unknown values fail closed to pilot-only access.
 No bulk customer provisioning or production activation is performed by development tests.
+
+## General customer rollout
+
+### Operator controls
+
+`CUSTOMER_TILL_ROLLOUT` is a server-only, non-secret release control:
+
+| Value | New app QR reads/setup and Wallet downloads |
+| --- | --- |
+| absent or `vip_staff` | Existing pilot, mapped VIP/Staff groups and approved testers only |
+| `pilot` or unknown non-empty value | Original configured pilot only |
+| `all` | All signed-in customers with verified email, including non-members |
+| `off` | Disable all app QR access, setup and new Wallet downloads, including the pilot |
+
+No configuration is changed automatically. Keep `CUSTOMER_TILL_PILOT` intact: the original
+pilot engine and configured payload remain unchanged, as do previously saved pass serials.
+Disabling issuance cannot erase installed Wallet passes. Existing automatic-update support is
+unchanged and separate from this rollout; this work does not enable or certify background delivery.
+Membership text is display information saved into the signed pass, not an entitlement.
+
+### Identity and durable recovery
+
+- GET never creates or links a Square customer, reserves a code or changes Square. A verified
+  customer without a reservation sees the shortcut and must explicitly tap **Set up my till code**.
+- Existing reservation and safely matching linked Square identity take precedence over email
+  discovery. Otherwise every exact normalized verified-email result is inspected, across pages.
+  Duplicate matches require staff review. Names are display-only and never used to choose identities.
+- A historical linked ID resolving to a different canonical ID is not silently transferred in
+  general mode. Staff must review the merge and existing reference/reservation ownership.
+- A unique local operation reserves a random reference and stable Square idempotency key before
+  any provider write. New customers are created with that reference in the same Square request.
+  Existing compatible uniquely owned references are reused; unrelated references are never replaced.
+- Verification enrollment, web/native membership signup, migration, reactivation and saved-card
+  creation all use a shared per-account identity reservation in `customer_square_identities`.
+  Whichever feature creates first owns the one durable provider attempt; competing features reuse
+  the confirmed identity or return a retry message. Existing customer, membership and QR links
+  are checked together, and a conflicting local link cannot be overwritten. QR setup cannot race
+  background verification into creating a second customer or putting billing on another profile.
+  If another feature created the profile without a reference, QR setup reserves and version-checks
+  the subsequent reference assignment separately. QR setup itself never changes groups.
+- Local customer links, subscription ownership and both old and new reservation tables are checked
+  under a short database lock. Only local queries run under locks; Square requests run afterwards.
+  Names and emails remain encrypted in the existing customer store. No derived search index is added.
+- A durable `create_sent` or `reference_sent` marker is committed before the corresponding request.
+  A timeout, crash or uncertain result permits read-only recovery using the saved identity/reference,
+  never a second create or replacement. The provider receives a durable idempotency key as an
+  additional safeguard. A crash between marking and sending intentionally needs staff review if
+  read-only recovery finds nothing; availability is not allowed to override identity safety.
+- For a persistently unconfirmed operation, staff should inspect the reserved reference, local
+  ownership and Square record. Do not delete reservations, reset sent phases or rerun creation
+  merely because a lookup is temporarily empty. Escalate reconciliation after confirming the
+  provider outcome; there is no automatic destructive reset.
+- Outages do not clear mappings. Unverified customers receive Account verification guidance.
+  Conflicts are explained as staff-review errors; outages/uncertain outcomes have retry guidance.
+- A QR identifies the customer in Square's **Add customer** scanner only. It is not authentication,
+  proof of identity/age/membership or a payment credential. No groups, prices or discounts are
+  changed. Non-members receive no membership-only benefit merely by setting up or saving a QR.
+
+### Release checklist and order
+
+1. Keep general access disabled (`vip_staff`, or `pilot` for a smaller cohort). Review the additive
+   schema for `customer_square_identities` and `customer_till_operations`, as well as the existing
+   `customer_till_references` table. The shared identity table is also needed by verification
+   enrollment and membership/signup flows even while general QR access remains disabled.
+   Apply through the normal reviewed schema-release process; do not overwrite live data or put
+   production DDL in startup/build scripts.
+2. Release the backend first with those tables. Run the focused QR, ownership and Wallet checks
+   listed below. Confirm the original pilot payload and an existing Wallet pass remain unchanged.
+   `test:customer-qr` includes deterministic in-flight interleavings for QR versus verification
+   enrollment and membership signup in both orders, with real database reservations, one provider
+   creation and identical billing/QR ownership. `test:membership-billing` checks the existing
+   billing behavior and routes after the identity coordination change.
+3. Deliver a compatible app update containing the Rewards shortcut, Account setup and Wallet action,
+   plus the new verification and staff-review messages. Older compatible controls can call these
+   endpoints, but do not claim every installed binary contains them or supports a particular update.
+   This change adds no native package and performs no app submission, build or mobile publishing.
+4. Complete and record the physical checks below against the intended installed app version.
+   Use approved accounts and no payment. Do not bulk-create customers or change their groups.
+5. Only with explicit operator approval set `CUSTOMER_TILL_ROLLOUT=all` on the live backend.
+   Record the approval and activation time in the release record. Check a verified non-member,
+   an existing member and the pilot, including setup retry and correct customer attachment.
+6. Pause expansion by restoring `vip_staff`/`pilot`; use `off` to stop all app access and issuance.
+   Keep all reservations and pilot configuration so re-enabling never changes a customer's QR.
+   Saved passes remain identification and Square's current rules still control benefits.
+
+### Physical-device evidence
+
+| Check | Recorded status |
+| --- | --- |
+| Original pilot: in-app scan on Square Handheld and iPhone POS | User-confirmed previously |
+| Original pilot: real iPhone Wallet installation and Wallet-to-Handheld scan | User-confirmed previously |
+| New general-rollout non-member: setup, restart, two-device reuse, correct name/customer on Handheld | **Not performed in development; required release check** |
+| Intended app build: sign out, switch accounts, no former customer's QR or delayed Wallet handoff | **Not performed on physical hardware; required release check** |
+| New general-rollout iPhone pass: name, non-member snapshot, same QR as app, re-add same pass | **Not performed on physical hardware; required release check** |
+| Existing pilot pass preserved after backend/app update | **Required release regression check** |
+| Square Register | **Not verified; separate deferred hardware test, no compatibility claim** |
+| Background Wallet membership delivery | Separate existing follow-up; not verified by static scan tests |
+
+Fill in app version/build, phone OS, till device, date, account category, expected/actual result
+and tester for each new check before activation. These pending checks are not represented as passes.
 
 ## Verification and operation
 

@@ -3,16 +3,18 @@ name: Customer QR rollout policy
 description: Approved customer QR cohorts and the distinction between Square customer groups and staff portal accounts.
 ---
 
-The user approved an intermediate rollout to customers in Square's VIP and Staff customer groups,
-in addition to the existing pilot. Staff-portal roles or credentials alone must not grant customer QR access.
-The user selected “Use Square VIP and Staff groups” on 24 November 2026.
+The user subsequently requested general access for all signed-in, verified customers, including
+non-members. General access must remain an explicit operator activation, not an automatic
+development or release side effect. Preserve the existing pilot code and saved Wallet passes.
+The earlier VIP/Staff cohort remains the default until that activation is approved.
 
-**Why:** The venue wants a controlled expansion before access is made available to all customers.
+**Why:** The venue wants customers to set up their own identification without staff preparing every
+account, while retaining a controlled release and a way to pause expansion.
 Identifying an employee in the staff portal does not establish which customer record should receive
 a personal till identifier or prove membership of a Square discount group.
 
-**How to apply:** Use verified customer-account ownership and the actual mapped Square customer
-groups for eligibility. Keep general customer rollout separate and preserve the existing pilot reference.
+**How to apply:** Use verified customer-account ownership for general access; actual mapped Square
+groups govern the earlier restricted cohort and financial benefits, not general QR eligibility.
 Do not change membership groups or discount rules simply to make a customer eligible for QR setup.
 
 Individually approved QR-only testers can be admitted outside those Square groups, without replacing
@@ -37,3 +39,14 @@ reservation schema through Publish; a new native build alone would not enable th
 **How to apply:** Verify the live backend configuration and reservation schema, use the normal
 Publish flow for production schema changes, and clearly distinguish overall validation status from
 the requirements for activating a backend-only cohort change. Never assume older apps have QR UI.
+
+Durable customer-creation coordination must cover every feature that can create or link a Square
+profile, not just simultaneous QR requests.
+
+**Why:** Verification enrollment and membership signup can both observe an empty Square search
+while QR creation is in flight. Separate feature-specific keys still allow duplicate identities and
+can leave the customer's billing and QR attached to different profiles.
+
+**How to apply:** Share one account-level creation intent across these features, preserve established
+customer/membership/QR ownership, prevent unconditional link replacement and test both interleaving
+orders. No Square calls may run inside the reservation's database lock.
