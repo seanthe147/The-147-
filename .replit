@@ -1,0 +1,153 @@
+modules = ["nodejs-24", "python-3.11", "postgresql-16"]
+
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
+
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start Kiosk"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "typecheck-api-server"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "check-expo-config"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "check-expo-deps"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "test-staff-fixtures"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "test-membership-billing"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "validate-kiosk-env"
+
+[[workflows.workflow]]
+name = "Start Kiosk"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN pnpm --filter @workspace/the-147-kiosk run dev"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "typecheck-api-server"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/api-server run typecheck"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "check-expo-config"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/the-147 run check-expo-config"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "check-expo-deps"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/the-147 run check-expo-deps"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "test-staff-fixtures"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/api-server exec playwright install chromium && pnpm --filter @workspace/api-server run test:staff-fixtures"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "test-membership-billing"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm run validate:release"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "validate-kiosk-env"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "EXPO_PUBLIC_API_BASE_URL=https://ci.example.com/api pnpm --filter @workspace/scripts run validate-kiosk-env"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[agent]
+stack = "PNPM_WORKSPACE"
+expertMode = true
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000
+
+[userenv]
+
+[userenv.shared]
+SQUARE_ENVIRONMENT = "production"
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = "587"
+PUBLIC_FROM_EMAIL = "DONOTREPLY@the147.co.uk"
+RESEND_FROM_EMAIL = "DONOTREPLY@the147.co.uk"
+CUSTOMER_TILL_PILOT = "{\"customerId\":13,\"reference\":\"147-809972bfdb1b30c05aa1b300\",\"squareCustomerId\":\"7DXX28N4B120F034DDG52DW22R\"}"
+
+[userenv.development]
+FEATURE_APPEARANCE_THEMES = "true"
+
+[userenv.production]
+EXPO_PUBLIC_DOMAIN = "the147bradford.replit.app"
+CUSTOMER_TILL_ROLLOUT = "vip_staff"
+CUSTOMER_TILL_TEST_ACCOUNTS = "[{\"customerId\":10,\"squareCustomerId\":\"3D6YGAX2Z12MV2HBCCRN1JD4Q8\"}]"
+APPLE_WALLET_WEB_SERVICE_URL = "https://the147bradford.replit.app/api/wallet"
+
+[nix]
+channel = "stable-25_05"
+packages = ["glib", "nss", "nspr", "atk", "cups", "libdrm", "pango", "cairo", "libxkbcommon", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "xorg.libX11", "mesa", "libglvnd"]

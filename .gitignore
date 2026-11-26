@@ -1,0 +1,67 @@
+# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# compiled output
+dist
+tmp
+out-tsc
+*.tsbuildinfo
+.expo
+.expo-shared
+
+# dependencies
+node_modules
+package-lock.json
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# System Files
+.DS_Store
+Thumbs.db
+
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Replit
+.cache/
+.local/
+artifacts/api-server/.membership-billing-test-*/
+artifacts/api-server/.wallet-test-*/
+*.p12
+*.pfx
+*.p8
+*.mobileprovision
+/ios-creds/
+
+# Data exports / backups — never commit customer data
+artifacts/api-server/backups/
+
+# Firebase — contains credentials, never commit
+/generated-artifacts/
+google-services.json
+GoogleService-Info.plist
+attached_assets/google-services*.json
+attached_assets/GoogleService-Info*.plist

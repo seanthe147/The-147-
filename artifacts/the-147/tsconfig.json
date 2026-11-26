@@ -1,0 +1,32 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "incremental": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "tsBuildInfoFile": ".tsbuildinfo",
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "@workspace/db/schema": [
+        "../../lib/db/src/schema"
+      ],
+      "@workspace/db/policy-dates": [
+        "../../lib/db/src/policy-dates.ts"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "references": [
+    {
+      "path": "../../lib/api-client-react"
+    }
+  ]
+}
