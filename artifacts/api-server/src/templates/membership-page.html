@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Membership — The 147 Snooker Club Bradford</title>
+  <meta name="description" content="Join The 147 Bradford as a member. Priority table bookings, exclusive rates, and accelerated loyalty rewards — monthly and annual plans available." />
+  <link rel="canonical" href="{{CANONICAL_URL}}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="The 147 Bradford" />
+  <meta property="og:locale" content="en_GB" />
+  <meta property="og:title" content="Membership — The 147 Bradford" />
+  <meta property="og:description" content="Priority table bookings, exclusive rates, and accelerated loyalty rewards. Join The 147 Bradford today." />
+  <meta property="og:url" content="{{CANONICAL_URL}}" />
+  <meta property="og:image" content="{{SITE_ORIGIN}}/assets/logo-147.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Membership — The 147 Bradford" />
+  <meta name="twitter:description" content="Priority bookings, exclusive rates, and loyalty rewards at The 147 Bradford snooker club." />
+  <meta name="twitter:image" content="{{SITE_ORIGIN}}/assets/logo-147.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    /* The 147 — official venue identity: white surfaces, near-black ink, royal blue, Montserrat, tight 4px corners. */
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --ink:#0C0F15;--ink-2:#1E232D;--blue:#1559C3;--blue-hi:#116DFF;--blue-deep:#0E3F8C;--blue-wash:#EAF1FC;--blue-line:#C9DAF5;
+      --paper:#FFFFFF;--canvas:#F4F5F7;--line:#E1E4EA;--line-2:#C9CED8;
+      --text:#0C0F15;--text-2:#4A505C;--text-3:#6B7280;
+      --red:#B42318;--ok:#1B6B3A;
+      --gold:var(--blue);--surface:var(--paper);--bg:var(--canvas);--border:var(--line);
+      --font-display:'Montserrat',system-ui,sans-serif;--font-body:'Montserrat',system-ui,sans-serif;
+      --r:4px;--ease:cubic-bezier(.22,1,.36,1);
+      --shadow:0 1px 2px rgba(12,15,21,.06),0 12px 32px -14px rgba(12,15,21,.22);
+    }
+    html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+    body{font-family:var(--font-body);background:var(--canvas);color:var(--text);min-height:100dvh;font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+    button,input{font:inherit;color:inherit}
+    a{color:var(--blue)}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue-hi);outline-offset:2px;border-radius:var(--r)}
+    .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+    /* ─── COMPACT BRAND HEADER ─── */
+    .brandbar{position:relative;z-index:3;background:var(--paper);border-bottom:1px solid var(--line)}
+    .brandbar-inner{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+    .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);min-width:0}
+    .brand-logo{height:42px;width:auto;display:block}
+    .brand-word{display:none;font-weight:900;font-size:22px;letter-spacing:-.02em;line-height:1}
+    .brand.no-logo .brand-logo{display:none}.brand.no-logo .brand-word{display:block}
+    .brand-tag{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);white-space:nowrap;padding-left:12px;border-left:1px solid var(--line)}
+    .hero-signin{min-height:44px;padding:0 16px;border-radius:var(--r);border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+    .hero-signin:hover{background:var(--ink);color:#fff}
+
+    /* ─── VENUE PHOTO BAND ─── */
+    .hero{position:relative;z-index:1;overflow:hidden;color:#fff;background-color:var(--blue-deep);
+      background-image:linear-gradient(180deg,rgba(12,15,21,.25) 0%,rgba(12,15,21,.55) 45%,rgba(12,15,21,.9) 100%),var(--venue-photo,none);
+      background-size:cover;background-position:center 40%;padding:56px 16px 120px}
+    .hero-inner{position:relative;max-width:1080px;margin:0 auto}
+    .hero-kicker{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;background:var(--blue);color:#fff;padding:6px 10px;border-radius:var(--r);margin-bottom:14px}
+    .hero-title{font-weight:900;font-size:clamp(32px,8.5vw,64px);line-height:1;letter-spacing:-.025em;text-transform:uppercase;max-width:14ch;margin-bottom:14px;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+    .hero-title em{font-style:normal;color:#8FB6FF}
+    .hero-sub{max-width:520px;font-size:15px;font-weight:500;line-height:1.65;color:rgba(255,255,255,.9)}
+
+    /* ─── BODY ─── */
+    .page-body{position:relative;z-index:2;max-width:1080px;margin:-88px auto 0;padding:0 16px 56px}
+    .manage-signin{display:none}
+    .loading-wrap{display:flex;align-items:center;justify-content:center;gap:12px;padding:56px 20px;color:var(--text-2);font-size:14px;text-align:center}
+    .spinner{width:24px;height:24px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .skel{background:var(--paper);border-radius:var(--r);padding:8px 0}
+    .skel i{display:block;height:14px;border-radius:2px;margin-bottom:14px;background:linear-gradient(90deg,#ECEEF2,#F7F8FA,#ECEEF2);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+    @keyframes shimmer{to{background-position:-200% 0}}
+    .fadein{opacity:0;transform:translateY(14px);transition:opacity .55s var(--ease),transform .55s var(--ease)}
+    .fadein.visible{opacity:1;transform:none}
+
+    /* ─── OFFER ─── */
+    .offer-shell{background:var(--paper);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;border-top:4px solid var(--blue)}
+    .offer-bar{display:flex;flex-direction:column;gap:12px;padding:18px 18px 0}
+    .offer-bar-label{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+    .freq-toggle{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1.5px solid var(--ink);border-radius:var(--r);overflow:hidden}
+    .freq-btn{min-height:56px;border:0;background:var(--paper);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 8px;color:var(--ink);font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;transition:background .2s,color .2s}
+    .freq-btn + .freq-btn{border-left:1.5px solid var(--ink)}
+    .freq-btn small{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text-2)}
+    .freq-btn:hover:not(.active){background:var(--blue-wash)}
+    .freq-btn.active{background:var(--ink);color:#fff}
+    .freq-btn.active small{color:rgba(255,255,255,.8)}
+    .freq-save{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:2px;background:var(--blue-hi);color:#fff;font-size:10px;font-weight:800;letter-spacing:.04em;vertical-align:1px}
+    .freq-save:empty{display:none}
+
+    .plans-grid{display:block}
+    .plan-card{position:relative;display:grid;grid-template-columns:1fr;padding:18px}
+    .plan-card + .plan-card{border-top:1px solid var(--line)}
+    .plan-main{display:flex;flex-direction:column;min-width:0}
+    .plan-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+    .plan-icon-wrap{width:44px;height:44px;border-radius:var(--r);display:grid;place-items:center;flex-shrink:0;background:var(--ink)!important;border:0!important}
+    .plan-icon-wrap svg{width:22px;height:22px}
+    .plan-icon-wrap svg *{stroke:#fff}
+    .plan-name{font-weight:900;font-size:26px;line-height:1.05;letter-spacing:-.01em;text-transform:uppercase}
+    .plan-tagline{font-size:13px;color:var(--text-2);line-height:1.45;margin-top:3px}
+    .plan-selection-note{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-bottom:12px;padding:5px 9px;border-radius:2px;background:var(--blue-wash);color:var(--blue-deep);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+    .plan-selection-note::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--blue)}
+    .price-plate{border-radius:var(--r);padding:18px;background:var(--ink);color:#fff;position:relative;overflow:hidden;border-left:6px solid var(--blue)}
+    .plan-price-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+    .plan-price{font-weight:900;font-size:clamp(44px,13vw,60px);line-height:1;letter-spacing:-.04em;color:#fff;animation:pop .4s var(--ease)}
+    @keyframes pop{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .plan-per{font-size:15px;font-weight:700;color:#8FB6FF}
+    .plan-period{font-size:13px;font-weight:500;color:rgba(255,255,255,.75);margin-top:6px}
+    .plan-saving{display:flex;align-items:flex-start;gap:8px;margin-top:14px;padding:10px 12px;border-radius:var(--r);background:var(--blue);font-size:13px;line-height:1.45;color:#fff}
+    .plan-saving strong{font-weight:800}
+    .plan-saving svg{width:16px;height:16px;flex-shrink:0;margin-top:2px}
+    .plan-saving.nudge{background:rgba(255,255,255,.08);color:rgba(255,255,255,.88)}
+    .plan-saving button{background:none;border:0;padding:0;color:#8FB6FF;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:24px}
+    .plan-term{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:var(--r);background:var(--canvas);border:1px solid var(--line);color:var(--text-2);font-size:13px;line-height:1.5}
+    .plan-term svg{width:18px;height:18px;flex-shrink:0;margin-top:1px;color:var(--blue)}
+    .plan-term b{display:block;color:var(--ink);font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+    .plan-cta{margin-top:16px;width:100%;min-height:58px;border:0;border-radius:var(--r);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 18px;text-align:center;
+      background:var(--blue);color:#fff;font-weight:800;font-size:15px;letter-spacing:.06em;text-transform:uppercase;transition:background .2s,transform .15s var(--ease)}
+    .plan-cta:hover{background:var(--blue-hi)}
+    .plan-cta:active{transform:scale(.99)}
+    .plan-cta svg{width:18px;height:18px;flex-shrink:0;transition:transform .2s var(--ease)}
+    .plan-cta:hover svg{transform:translateX(3px)}
+    .plan-cta.manage{background:var(--ink)}
+    .cta-note{margin-top:10px;text-align:center;font-size:12.5px;color:var(--text-3);display:flex;align-items:center;justify-content:center;gap:6px}
+    .cta-note svg{width:13px;height:13px;flex-shrink:0}
+    .plan-side{margin-top:24px}
+    .plan-side-title{font-weight:900;font-size:15px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+    .plan-features{list-style:none;display:flex;flex-direction:column}
+    .plan-features li{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45;font-weight:500}
+    .plan-features li:last-child{border-bottom:0}
+    .feat-icon{width:28px;height:28px;border-radius:var(--r);display:grid;place-items:center;flex-shrink:0;background:var(--blue-wash);color:var(--blue);font-weight:800;font-size:14px;margin-top:-3px}
+    .plan-features.empty li{color:var(--text-3)}
+
+    /* ─── PERKS / TRUST / MEMBER ─── */
+    .perks-strip{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:20px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+    .perk-cell{background:var(--paper);padding:16px}
+    .perk-emoji{width:32px;height:32px;border-radius:var(--r);background:var(--ink);color:#fff;display:grid;place-items:center;margin-bottom:10px}
+    .perk-emoji svg{width:16px;height:16px}
+    .perk-title{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+    .perk-text{font-size:12.5px;color:var(--text-2);line-height:1.5}
+    .trust-bar{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;margin-top:20px;padding:12px 8px}
+    .trust-item{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text-2)}
+    .trust-item svg{width:15px;height:15px;color:var(--blue);flex-shrink:0}
+    .member-strip{margin-top:20px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;padding:20px;border-radius:var(--r);background:var(--ink);color:#fff}
+    .member-strip h3{font-weight:900;font-size:18px;text-transform:uppercase;letter-spacing:.02em}
+    .member-strip p{font-size:13.5px;color:rgba(255,255,255,.75);margin-top:4px}
+    .member-strip button{min-height:48px;padding:0 20px;border-radius:var(--r);border:1.5px solid #fff;background:transparent;color:#fff;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap}
+    .member-strip button:hover{background:#fff;color:var(--ink)}
+    .page-foot{margin-top:20px;text-align:center;font-size:12.5px;color:var(--text-3);padding:0 8px}
+    .page-foot a{color:var(--blue);font-weight:700}
+
+    /* ─── MANAGE PORTAL ─── */
+    .manage-card{background:var(--paper);border-top:4px solid var(--blue);border-radius:var(--r);padding:22px 18px;margin-bottom:16px;box-shadow:var(--shadow)}
+    .manage-card h3{font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:12px}
+    .manage-card h4{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);margin:22px 0 8px}
+    .m-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+    .m-row span:first-child{color:var(--text-2)}.m-row span:last-child{font-weight:700;text-align:right}
+    .m-note{font-size:13.5px;color:var(--text-2);line-height:1.6;margin-top:10px}
+    .m-note a,.m-opt a{color:var(--blue);font-weight:700}
+    .m-opt{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:8px;cursor:pointer;font-size:14px;line-height:1.5;transition:border-color .2s,background .2s}
+    .m-opt:hover{border-color:var(--line-2)}
+    .m-opt:has(input[type=radio]:checked){border-color:var(--blue);background:var(--blue-wash)}
+    .m-opt input{margin-top:3px;width:18px;height:18px;flex-shrink:0;accent-color:var(--blue)}
+    .m-btn{min-height:48px;padding:0 20px;border-radius:var(--r);border:0;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;background:var(--blue);color:#fff;margin-top:10px;transition:background .2s}
+    .m-btn:hover{background:var(--blue-hi)}
+    .m-btn:disabled{opacity:.45;cursor:not-allowed}
+    .m-btn.danger{background:var(--red)}.m-btn.ghost{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+    .m-btn.ghost:hover{background:var(--canvas)}
+    .m-msg{font-size:13.5px;padding:10px 12px;border-radius:var(--r);margin-top:10px;display:none}
+    .m-msg.err{display:block;background:#FDECEA;border:1px solid #F1B2AC;color:var(--red)}
+    .m-msg.ok{display:block;background:#E8F4EC;border:1px solid #A8D3B6;color:var(--ok)}
+    .m-link{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;color:var(--text-2);font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;margin-top:8px}
+
+    /* ─── MODAL ─── */
+    .backdrop{display:none;position:fixed;inset:0;z-index:300;background:rgba(12,15,21,.6);align-items:flex-end;justify-content:center}
+    .backdrop.open{display:flex;animation:fade-bg .2s ease}
+    @keyframes fade-bg{from{opacity:0}to{opacity:1}}
+    .modal{width:100%;max-width:520px;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-radius:var(--r) var(--r) 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.3);animation:sheet .32s var(--ease)}
+    @keyframes sheet{from{transform:translateY(32px);opacity:0}to{transform:none;opacity:1}}
+    .modal-head{position:relative;padding:22px 20px 18px;background:var(--ink);color:#fff;border-bottom:4px solid var(--blue)}
+    .modal-plan-pill{display:inline-flex;align-items:center;padding:4px 9px;border-radius:2px;font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px;background:var(--blue)!important;color:#fff!important}
+    .modal-plan-pill:empty{display:none}
+    .modal-title{font-weight:900;font-size:24px;line-height:1.1;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:4px}
+    .modal-sub{font-size:13.5px;color:rgba(255,255,255,.75)}
+    .modal-body{padding:20px}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink);border-radius:var(--r);overflow:hidden;margin-bottom:18px}
+    .tabs:has(#tabReg[style*="none"]){display:none}
+    .tab{min-height:46px;border:0;background:var(--paper);font-weight:800;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);cursor:pointer;transition:background .2s,color .2s}
+    .tab + .tab{border-left:1.5px solid var(--ink)}
+    .tab.active{background:var(--ink);color:#fff}
+    .tab-panel{display:none}.tab-panel.active{display:block}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .fld{margin-bottom:14px}
+    .fld label{display:block;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
+    .fld input{width:100%;min-height:50px;padding:12px 14px;border:1.5px solid var(--line-2);border-radius:var(--r);background:var(--paper);font-size:16px;outline:none;transition:border-color .2s,box-shadow .2s}
+    .fld input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(21,89,195,.18)}
+    .form-note{font-size:12.5px;color:var(--text-3);line-height:1.5}
+    .consent-row{display:flex;align-items:flex-start;gap:12px;margin:6px 0 14px;padding:12px 14px;border-radius:var(--r);background:var(--canvas);border:1px solid var(--line);cursor:pointer;font-size:13px;color:var(--text-2);line-height:1.55}
+    .consent-row:focus-within{border-color:var(--blue)}
+    .consent-row input{margin-top:2px;width:20px;height:20px;flex-shrink:0;accent-color:var(--blue);cursor:pointer}
+    .consent-row a{color:var(--blue);font-weight:700}
+    .consent-row #joinTermsCommit{display:block;margin-top:4px;color:var(--ink);font-weight:600}
+    .form-err{display:none;font-size:13.5px;color:var(--red);padding:11px 14px;background:#FDECEA;border:1px solid #F1B2AC;border-radius:var(--r);margin-bottom:12px;font-weight:600;line-height:1.45}
+    .form-err.show{display:block;animation:shake .3s ease}
+    @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+    .form-ok{display:none;background:#E8F4EC;border:1px solid #A8D3B6;color:var(--ok);padding:11px 14px;border-radius:var(--r);font-size:13.5px;line-height:1.45;margin-bottom:12px}
+    .submit-btn{width:100%;min-height:54px;border:0;border-radius:var(--r);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;margin-top:4px;background:var(--blue);color:#fff;transition:background .2s}
+    .submit-btn:hover{background:var(--blue-hi)}
+    .submit-btn:disabled{opacity:.5;cursor:not-allowed}
+    .submit-btn svg{width:17px;height:17px}
+    .text-link{display:inline-flex;align-items:center;min-height:44px;color:var(--blue);font-size:13.5px;font-weight:700;text-decoration:none}
+    .text-link:hover{text-decoration:underline}
+    .modal-footer{padding:0 20px 20px}
+    .cancel-btn{width:100%;min-height:48px;border-radius:var(--r);border:1.5px solid var(--line-2);background:transparent;color:var(--text-2);font-weight:700;font-size:13px;cursor:pointer;transition:border-color .2s,color .2s}
+    .cancel-btn:hover{border-color:var(--ink);color:var(--ink)}
+    .success-pane{display:none;text-align:center;padding:32px 22px 26px}
+    .success-pane.show{display:block}
+    .success-ring{width:72px;height:72px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;background:var(--blue-wash)}
+    .success-ring svg{width:34px;height:34px}
+    .success-title{font-weight:900;font-size:24px;text-transform:uppercase;margin-bottom:8px}
+    .success-sub{font-size:14.5px;color:var(--text-2);line-height:1.65;margin-bottom:20px}
+    .success-pill{display:inline-flex;padding:6px 12px;border-radius:2px;font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-bottom:20px;background:var(--ink)!important;color:#fff!important}
+    .redirect-row{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--text-2);font-size:13.5px;font-weight:600}
+    #manualPayBtn{min-height:50px;line-height:22px}
+
+    #verifyBanner{position:relative;z-index:5;font-family:var(--font-body)!important;background:var(--blue-wash)!important;border-bottom:1px solid var(--blue-line)!important;color:var(--ink)!important;font-size:13.5px!important}
+    #verifyResendBtn{background:var(--blue)!important;border-radius:var(--r)!important;min-height:40px;margin-top:4px}
+
+    /* ─── RETURNING MEMBER BAR ─── */
+    .member-strip.top{margin:0 0 14px;padding:14px 16px;gap:10px;border-left:6px solid var(--blue)}
+    .member-strip.top h3{font-size:15px}
+    .member-strip.top p{font-size:13px;margin-top:2px}
+    .member-strip.top button{min-height:44px;background:#fff;color:var(--ink);border-color:#fff}
+    .member-strip.top button:hover{background:var(--blue-wash)}
+
+    /* ─── CHECKOUT HAND-OFF ─── */
+    .pay-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;margin-top:6px;padding:12px 22px;background:var(--blue);color:#fff;border-radius:var(--r);font-weight:800;font-size:14px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none}
+    .pay-link:hover{background:var(--blue-hi)}
+    .pay-fallback{margin-top:10px;font-size:12.5px;color:var(--text-2);line-height:1.5;word-break:break-all}
+    .pay-fallback a{font-weight:700}
+    .m-msg .pay-link{margin-top:10px}
+    .fld input[aria-invalid="true"]{border-color:var(--red)}
+
+    /* ─── EMBEDDED (iframe / widget) ─── */
+    .embedded .hero{padding:14px 16px 16px;background-image:none;background:var(--ink)}
+    .embedded .hero-kicker{margin-bottom:6px;padding:4px 8px;font-size:10px}
+    .embedded .hero-title{font-size:22px;max-width:none;margin-bottom:0;text-shadow:none}
+    .embedded .hero-sub{display:none}
+    .embedded .page-body{margin-top:14px;padding-bottom:24px}
+    .embedded .brandbar-inner{min-height:52px;padding-top:6px;padding-bottom:6px}
+    .embedded .brand-logo{height:32px}
+    .embedded .brand-tag{display:none}
+    .embedded .plan-side{margin-top:16px}
+    .embedded .perks-strip,.embedded .trust-bar,.embedded .page-foot{margin-top:14px}
+    @media(min-width:640px){.embedded .hero{padding:16px 28px}.embedded .page-body{padding-bottom:32px}}
+
+    /* ─── RESPONSIVE ─── */
+    @media(max-width:479px){.brand-tag{display:none}}
+    @media(max-width:430px){.form-row{grid-template-columns:1fr;gap:0}}
+    @media(max-width:359px){.modal{max-height:100dvh}.modal-head{padding:16px 14px 14px}.modal-title{font-size:20px}.modal-body{padding:14px}.modal-footer{padding:0 14px 14px}.tab{font-size:12px;letter-spacing:.02em}.success-pane{padding:24px 14px 20px}.pay-link{width:100%}}
+    @media(max-width:359px){.brand-logo{height:34px}.hero-signin{padding:0 10px;font-size:12px}.plan-card,.offer-bar{padding-left:14px;padding-right:14px}.freq-btn{font-size:13px}.freq-save{display:block;margin:2px auto 0;width:max-content}}
+    @media(min-width:640px){
+      .brandbar-inner,.hero{padding-left:28px;padding-right:28px}
+      .hero{padding-top:72px;padding-bottom:136px}
+      .page-body{padding:0 28px 72px}
+      .backdrop{align-items:center;padding:24px}
+      .modal{border-radius:var(--r);max-height:calc(100dvh - 48px)}
+      .modal-head{padding:24px 28px 20px}.modal-body{padding:24px 28px}.modal-footer{padding:0 28px 24px}
+      .perks-strip{grid-template-columns:repeat(4,1fr)}
+      .member-strip{flex-direction:row;align-items:center;justify-content:space-between;padding:22px 26px}
+      .manage-card{padding:28px}
+      .offer-bar{flex-direction:row;align-items:center;justify-content:space-between;padding:22px 26px 0}
+      .freq-toggle{min-width:400px}
+    }
+    @media(min-width:880px){
+      .plan-card{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;padding:26px}
+      .plan-side{margin-top:0}
+    }
+    @media(prefers-reduced-motion:reduce){
+      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+      .fadein{opacity:1;transform:none}
+    }
+  </style>
+  <script>
+    // Compact presentation when embedded (Wix iframe) or served via /widget/.
+    (function(){var f;try{f=window.self!==window.top}catch(_){f=true}
+      if(f||/^\/widget\//.test(location.pathname))document.documentElement.classList.add('embedded')})();
+  </script>
+</head>
+<body>
+
+<!-- ─── Email verification banner (shown to any logged-in unverified customer) ── -->
+<div id="verifyBanner" style="display:none;background:#FFFBEB;border-bottom:1.5px solid #FCD34D;padding:14px 18px;text-align:center;font-size:13px;color:#92400E;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">
+  <strong>Confirm your email.</strong>
+  <span id="verifyBannerMsg">We sent a verification link — please click it so you can recover access if you ever lose your password.</span>
+  <button id="verifyResendBtn" type="button" onclick="resendVerifyEmail()"
+    style="margin-left:10px;background:#92400E;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">
+    Resend Email
+  </button>
+</div>
+
+<!-- ─── COMPACT BRAND HEADER ─────────────────── -->
+<div class="brandbar">
+  <div class="brandbar-inner">
+    <a class="brand" id="brandLink" href="https://www.the147.co.uk/" target="_top" aria-label="The 147 home">
+      <img class="brand-logo" src="https://static.wixstatic.com/media/d8c41a_1d783d5bb4f54a73a7c91a30ddd2ae8d~mv2.png/v1/fill/w_244,h_117,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/High-Resolution-Logo-Black-on-White-Background%202.png" alt="The 147" width="88" height="42" onerror="this.parentNode.classList.add('no-logo')">
+      <span class="brand-word" aria-hidden="true">The 147</span>
+      <span class="brand-tag">Venue · Snooker · Bar · Restaurant</span>
+    </a>
+    <button type="button" class="hero-signin" onclick="openManageLogin()">Member sign in</button>
+  </div>
+</div>
+
+<!-- ─── VENUE PHOTO BAND ─────────────────────── -->
+<header class="hero" style="--venue-photo:url('https://static.wixstatic.com/media/d8c41a_1e0885555eeb4865a44f4ec09d0eb698~mv2.png/v1/fill/w_1905,h_842,al_c,q_90,usm_0.66_1.00_0.01,enc_avif,quality_auto/d8c41a_1e0885555eeb4865a44f4ec09d0eb698~mv2.png')">
+  <div class="hero-inner">
+    <p class="hero-kicker">Club membership</p>
+    <h1 class="hero-title">Play more at <em>The 147.</em></h1>
+    <p class="hero-sub">One membership for regulars at our Bradford venue. See exactly what you get, choose how you pay and join in a couple of minutes.</p>
+  </div>
+</header>
+
+<!-- ─── PAGE BODY ──────────────────────────────── -->
+<main class="page-body">
+
+  <!-- Member management -->
+  <section id="manageSection" class="manage-card" style="display:none" aria-live="polite"></section>
+  <div id="manageSignin" class="manage-signin"></div>
+
+  <!-- Returning member: first thing members see -->
+  <section class="member-strip top" id="memberStrip" aria-labelledby="memberStripTitle">
+    <div><h3 id="memberStripTitle">Already a member?</h3><p>Sign in to see renewals, change billing or update your card.</p></div>
+    <button type="button" onclick="openManageLogin()">Sign in to manage</button>
+  </section>
+
+  <!-- Offer -->
+  <section class="fadein offer-shell" id="plansSection" aria-labelledby="offerLabel">
+    <div class="offer-bar">
+      <h2 class="offer-bar-label" id="offerLabel">How would you like to pay?</h2>
+      <div class="freq-toggle" role="group" aria-label="Billing frequency">
+        <button type="button" class="freq-btn active" id="freqMonthly" aria-pressed="true" onclick="setFreq('monthly')">Monthly<small id="freqMonthlyHint">Pay as you go</small></button>
+        <button type="button" class="freq-btn" id="freqAnnual" aria-pressed="false" onclick="setFreq('annual')"><span>Annual<span class="freq-save" id="freqSave"></span></span><small id="freqAnnualHint">One payment a year</small></button>
+      </div>
+    </div>
+    <div id="plansGrid" class="plans-grid" aria-live="polite">
+      <div class="plan-card" aria-busy="true"><span class="sr-only">Loading membership…</span>
+        <div class="skel" style="box-shadow:none"><i style="width:40%;height:24px"></i><i style="width:70%"></i><i style="width:55%;height:46px"></i><i></i><i style="width:80%"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Perks strip -->
+  <div class="fadein perks-strip" id="perksStrip">
+    <div class="perk-cell">
+      <span class="perk-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="8" cy="12" r="1.5"/></svg></span>
+      <div class="perk-title">Priority Tables</div>
+      <div class="perk-text">First pick at peak times, less waiting around</div>
+    </div>
+    <div class="perk-cell">
+      <span class="perk-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/></svg></span>
+      <div class="perk-title">Food &amp; Drink Savings</div>
+      <div class="perk-text" id="perkDiscountText">Save on food &amp; drink, every visit</div>
+    </div>
+    <div class="perk-cell">
+      <span class="perk-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+      <div class="perk-title">Loyalty Points</div>
+      <div class="perk-text">Earn and redeem points for games &amp; extras</div>
+    </div>
+    <div class="perk-cell">
+      <span class="perk-emoji" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>
+      <div class="perk-title">App Access</div>
+      <div class="perk-text">Book tables and manage everything in the app</div>
+    </div>
+  </div>
+
+  <!-- Trust bar -->
+  <div class="fadein trust-bar" id="trustBar">
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Payment handled securely by Square</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>We never see your card number</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>Manage online any time</div>
+  </div>
+
+  <div class="fadein page-foot" id="pageFoot">
+    Your account also works in The 147 app. <a href="https://the147bradford.replit.app" target="_blank" rel="noopener">Get the app</a> to book tables and track loyalty points.
+  </div>
+
+</main>
+
+<!-- ─── JOIN MODAL ─────────────────────────────── -->
+<div class="backdrop" id="joinModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalHeadSub" tabindex="-1">
+
+    <!-- Modal header -->
+    <div class="modal-head">
+      <div class="modal-plan-pill" id="modalPlanPill"></div>
+      <div class="modal-title" id="modalTitle">Join The 147</div>
+      <div class="modal-sub" id="modalHeadSub">Create an account or sign in to continue</div>
+    </div>
+
+    <!-- Success pane -->
+    <div class="success-pane" id="successPane">
+      <div class="success-ring">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1559C3" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <h3 class="success-title" id="successTitle" tabindex="-1">Almost done</h3>
+      <p class="success-sub" role="status">Preparing your secure Square payment page. Your membership is not active until Square confirms payment.</p>
+      <div id="verifyNotice" style="display:none;background:#EAF1FC;border:1px solid #C9DAF5;border-radius:4px;padding:12px 14px;margin:0 0 18px;text-align:left;font-size:13px;color:#0C0F15;line-height:1.5">
+        <strong>Check your inbox.</strong> We've sent a verification link to confirm your email — please click it so you can recover your bookings if you ever lose access. (You don't need to do this before paying.)
+      </div>
+      <div class="success-pill" id="successPill"></div>
+      <div class="redirect-row">
+        <div class="spinner" style="width:20px;height:20px;border-width:2px"></div>
+        Preparing payment page…
+      </div>
+      <a id="manualPayBtn" class="pay-link" href="#" target="_self" rel="noopener" style="display:none">
+        Continue to secure payment
+      </a>
+      <div id="manualPayHint" class="pay-fallback" style="display:none"></div>
+    </div>
+
+    <!-- Form pane -->
+    <div id="formPane">
+      <div class="modal-body">
+        <div class="tabs">
+          <button type="button" class="tab active" id="tabReg" onclick="switchTab('reg')">New Account</button>
+          <button type="button" class="tab" id="tabLogin" onclick="switchTab('login')">Sign In</button>
+        </div>
+
+        <!-- Register -->
+        <form class="tab-panel active" id="panelReg" onsubmit="doRegister();return false">
+          <div class="form-row">
+            <div class="fld"><label for="rFirst">First Name</label><input type="text" id="rFirst" placeholder="First name" autocomplete="given-name"></div>
+            <div class="fld"><label for="rLast">Last Name</label><input type="text" id="rLast" placeholder="Last name" autocomplete="family-name"></div>
+          </div>
+          <div class="fld"><label for="rEmail">Email</label><input type="email" id="rEmail" placeholder="name@example.com" autocomplete="email"></div>
+          <div class="fld"><label for="rPhone">Phone</label><input type="tel" id="rPhone" placeholder="07xxx xxxxxx" autocomplete="tel"></div>
+          <div class="fld"><label for="rDob">Date of birth (required, DD/MM/YYYY)</label><input type="text" id="rDob" placeholder="DD/MM/YYYY" autocomplete="bday" inputmode="numeric" maxlength="10" required></div>
+          <p class="form-note">Shared with your Square customer record. Under-18s can join; alcohol purchases still require age checks.</p>
+          <div class="fld"><label for="rPass">Password</label><input type="password" id="rPass" placeholder="Min. 6 characters" autocomplete="new-password"></div>
+          <p class="form-note" style="margin-bottom:6px">Your account works across The 147 app and this website.</p>
+          <label for="rConsent" id="rConsentRow" class="consent-row">
+            <input type="checkbox" id="rConsent">
+            <span>
+              I agree to The 147's
+              <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
+              and
+              <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>,
+              and consent to my personal data being processed to manage my account and membership.
+            </span>
+          </label>
+          <div class="form-err" id="regErr" role="alert"></div>
+          <div id="regMsg" class="form-ok" role="status"></div>
+          <button type="submit" class="submit-btn" id="regBtn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+            Create Account
+          </button>
+        </form>
+
+        <!-- Login -->
+        <form class="tab-panel" id="panelLogin" onsubmit="doLogin();return false">
+          <div class="fld"><label for="lEmail">Email</label><input type="email" id="lEmail" placeholder="name@example.com" autocomplete="email"></div>
+          <div class="fld"><label for="lPass">Password</label><input type="password" id="lPass" placeholder="Your password" autocomplete="current-password"></div>
+          <div class="fld" id="birthdayPrompt" style="display:none">
+            <label for="existingDob">Add your date of birth (DD/MM/YYYY)</label>
+            <input type="text" id="existingDob" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10">
+            <p class="form-note">Required before joining. This is shared with your Square customer record.</p>
+            <button type="button" class="submit-btn" onclick="saveBirthdayAndJoin()">Save birthday &amp; continue</button>
+          </div>
+          <label id="joinTermsRow" class="consent-row">
+            <input type="checkbox" id="joinTerms">
+            <span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and recurring billing. <span id="joinTermsCommit"></span></span>
+          </label>
+          <div class="form-err" id="loginErr" role="alert"></div>
+          <div class="form-msg form-ok" id="loginMsg" role="status"></div>
+          <button type="submit" class="submit-btn" id="loginBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Sign In &amp; Pay
+          </button>
+          <div style="margin-top:10px;text-align:center;">
+            <a href="#" id="forgotLink" onclick="showForgot();return false;" class="text-link">Forgot password?</a>
+          </div>
+        </form>
+
+        <!-- Forgot password -->
+        <form class="tab-panel" id="panelForgot" style="display:none;" onsubmit="doForgot();return false">
+          <p class="form-note" style="margin-bottom:14px">Enter the email on your account and we'll send you a reset link.</p>
+          <div class="fld"><label for="fEmail">Email</label><input type="email" id="fEmail" placeholder="name@example.com" autocomplete="email"></div>
+          <div class="form-err" id="forgotErr" role="alert"></div>
+          <div class="form-msg form-ok" id="forgotMsg" role="status"></div>
+          <button type="submit" class="submit-btn" id="forgotBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Send reset link
+          </button>
+          <div style="margin-top:10px;text-align:center;">
+            <a href="#" onclick="hideForgot();return false;" class="text-link">Back to sign in</a>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="cancel-btn" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  const API = '';
+  let selectedPlan = null;
+  let authToken = null;
+  let sessionGeneration = 0;
+  let dialogGeneration = 0;
+  // Website logins live only in this document, never across visits.
+  try{localStorage.removeItem('the147_customer_token')}catch(_){}
+  let activeTab = 'reg';
+  let allPlans = [];
+  let billingFreq = 'monthly';
+  let requestedPlanId = '';
+  try { requestedPlanId = new URLSearchParams(window.location.search).get('planId') || ''; } catch (_) {}
+  let manageOnly = false;
+  let hasMembership = false;
+  let billing = null;
+  let membershipCard=null, membershipPayments=null, cardWorking=false, cardSetup=0;
+  function closeMembershipCard(){
+    cardSetup++;
+    if(membershipCard){membershipCard.destroy().catch(()=>{});membershipCard=null}
+    membershipPayments=null;
+    const form=document.getElementById('mCardForm');if(form)form.style.display='none';
+  }
+  const inFrame = (function(){try{return window.self!==window.top}catch(_){return true}})();
+
+  // Server-derived terms: minimumTermMonths comes from /api/membership/plans
+  // and /billing. The name match is only a fallback for an older payload.
+  function termMonths(p){
+    if(p&&typeof p.minimumTermMonths==='number')return p.minimumTermMonths>0?p.minimumTermMonths:0;
+    const t=String(p&&p.tier||'').trim().toLowerCase(), n=String(p&&p.name||'').trim().toLowerCase();
+    return /\b(black|platinum)\b/.test(t)||/\b(black|platinum)\b/.test(n)?12:0;
+  }
+  function isCommitmentPlan(p){return termMonths(p)>0}
+  // Billing plans (from /billing) lack interval data; read it from the public catalogue.
+  function intervalDays(p){
+    if(!p)return null;
+    if(typeof p.monthlyIntervalDays==='number')return p.monthlyIntervalDays;
+    const pub=allPlans.find(x=>x.id===p.id);
+    return pub&&typeof pub.monthlyIntervalDays==='number'?pub.monthlyIntervalDays:null;
+  }
+  function perShort(p,f){return f==='annual'?'yr':intervalDays(p)===30?'30 days':'mo'}
+  function perPhrase(p,f){return f==='annual'?'every year':intervalDays(p)===30?'every 30 days':'every month'}
+  function commitmentCopy(p,f){
+    const m=termMonths(p);
+    if(m>0){
+      return f==='annual'
+        ? m+'-month minimum term. Billed annually and renews automatically each year until cancelled.'
+        : m+'-month minimum term. Billed '+perPhrase(p,f)+'; after the minimum term it continues until cancelled.';
+    }
+    return f==='annual'
+      ? 'No minimum term. Renews automatically each year until cancelled.'
+      : 'No minimum term. Renews automatically '+perPhrase(p,f)+' until cancelled.';
+  }
+  // Checkout is only ever opened by an explicit customer click on this link.
+  function checkoutLinkHtml(url,label){
+    let safe='';try{const u=new URL(url,location.href);if(u.protocol==='https:'||u.protocol==='http:')safe=u.href}catch(_){}
+    if(!safe)return '<span>Square did not return a valid payment link. Please contact the club.</span>';
+    const tgt=inFrame?'_blank':'_self';
+    return '<a class="pay-link" href="'+esc(safe)+'" target="'+tgt+'" rel="noopener">'+esc(label||'Continue to secure payment')+'</a>'+
+      '<div class="pay-fallback">'+(inFrame?'Opens in a new tab. ':'')+'If the button does not open, copy this link: <a href="'+esc(safe)+'" target="'+tgt+'" rel="noopener">'+esc(safe)+'</a></div>';
+  }
+  function owns(tok,gen){return !!tok&&authToken===tok&&sessionGeneration===gen}
+  function fmtDate(d){if(!d)return '—';const x=new Date(d);return isNaN(x)?esc(d):x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}
+  function getTok(){return authToken}
+
+  function openManageLogin(){
+    manageOnly=true;selectedPlan=null;
+    document.getElementById('modalPlanPill').style.cssText='';
+    document.getElementById('modalPlanPill').textContent='Member portal';
+    document.querySelector('#joinModal .modal-title').textContent='Manage your membership';
+    document.getElementById('modalHeadSub').textContent='Sign in with your The 147 account (not your Wix login)';
+    document.getElementById('successPane').classList.remove('show');
+    document.getElementById('formPane').style.display='';
+    document.getElementById('joinTermsRow').style.display='none';
+    switchTab('login');
+    document.getElementById('tabReg').style.display='none';
+    document.getElementById('loginBtn').lastChild.textContent='Sign In';
+    showDialog();
+  }
+  window.openManageLogin=openManageLogin;
+
+  let manageSeq=0;
+  async function loadManage(){
+    const tok=getTok(),gen=sessionGeneration,seq=++manageSeq;const sec=document.getElementById('manageSection');
+    // Only the latest load for the still-signed-in account may touch the page.
+    const live=()=>owns(tok,gen)&&seq===manageSeq;
+    if(!tok){sec.style.display='none';return}
+    const expired=()=>{
+      sessionGeneration++;closeMembershipCard();authToken=null;billing=null;hasMembership=false;
+      sec.innerHTML='';sec.style.display='none';
+      {const ms=document.getElementById('memberStrip');if(ms)ms.style.display=''}
+      if(allPlans.length)renderPlans();
+    };
+    try{
+      // Refresh Square-group memberships first so invitation-only VIP status
+      // is present before deciding which self-service controls to render.
+      const sr=await fetch(API+'/api/membership/my-subscription',{headers:{Authorization:'Bearer '+tok}});
+      if(!live())return;
+      if(sr.status===401){expired();return}
+      if(!sr.ok)throw new Error('Could not refresh your membership from Square ('+sr.status+').');
+      const r=await fetch(API+'/api/membership/billing',{headers:{Authorization:'Bearer '+tok}});
+      if(!live())return;
+      if(r.status===401){expired();return}
+      const bd=await r.json().catch(()=>null);
+      if(!live())return;
+      if(!r.ok)throw new Error((bd&&bd.message)||('Could not load your billing details ('+r.status+').'));
+      billing=bd||{subscription:null,plans:[]};
+    }catch(e){
+      if(!live())return;
+      sec.style.display='block';
+      sec.innerHTML='<h3>Your membership</h3><p class="m-note" role="alert">'+esc((e&&e.message)||'We could not load your billing details.')+'</p><button class="m-btn ghost" onclick="loadManage()">Try again</button> <button class="m-link" onclick="signOutPortal()">Sign out</button>';
+      return;
+    }
+    hasMembership=!!(billing&&billing.subscription);
+    document.getElementById('manageSignin').style.display='none';{const ms=document.getElementById('memberStrip');if(ms)ms.style.display='none'}
+    if(allPlans.length)renderPlans();
+    renderManage();
+  }
+  window.loadManage=loadManage;
+
+  function priceOf(p,f){return f==='annual'?p.annualPence:p.monthlyPence}
+  function renderManage(){
+    closeMembershipCard();
+    const sec=document.getElementById('manageSection');
+    const sub=billing&&billing.subscription;
+    sec.style.display='block';
+    const signOut='<button class="m-link" onclick="signOutPortal()">Sign out</button>';
+    if(!sub){sec.innerHTML='<h3>Signed in</h3><p class="m-note">You do not have an active membership yet. Choose a plan below to join.</p>'+signOut;return}
+    const plans=billing.plans||[];
+    const cur=plans.find(p=>p.id===sub.planId);
+    const curPrice=cur?(priceOf(cur,sub.frequency)??cur.monthlyPence):0;
+    const curEq=sub.frequency==='annual'?curPrice/12:curPrice;
+    const opts=[];
+    plans.forEach(p=>['monthly','annual'].forEach(f=>{
+      const pr=priceOf(p,f);if(pr==null)return;
+      if(p.id===sub.planId){if(f!==sub.frequency)opts.push({p,f,pr});return}
+      if((f==='annual'?pr/12:pr)>curEq)opts.push({p,f,pr});
+    }));
+    let h='<h3>Your membership</h3>'+
+      row('Plan',esc(sub.planName))+
+      (sub.source==='square_pos'
+        ?row('Billing',sub.autoRenewScheduled?'Prepaid (automatic billing scheduled)':'Prepaid 12 months (no auto renewal)')
+        :row('Billing',sub.frequency==='annual'?'Annual (auto-renews)':intervalDays(cur)===30?'Every 30 days':'Monthly')+row('Next renewal',fmtDate(sub.renewalDate)))+
+      (sub.commitmentEndDate?row('Minimum term ends',fmtDate(sub.commitmentEndDate)):'')+
+      (sub.pendingPlanName?row('Scheduled change',esc(sub.pendingPlanName)+' from '+fmtDate(sub.pendingDate)):'')+
+      (sub.cancellationDate?row('Ends on',fmtDate(sub.cancellationDate)):'');
+    if(sub.source==='square_pos')h+=renderPrepaid(sub,cur);
+    if(sub.cardReplacementAllowed){
+      const c=sub.paymentCard;
+      h+='<h4>Membership payment card</h4><p class="m-note">'+
+        (c&&c.last4?esc(c.brand||'Card')+' ending '+esc(c.last4)+' · expires '+esc(c.expiryMonth||'—')+'/'+esc(c.expiryYear||'—'):'No payment card on file.')+'</p>'+
+        '<p class="m-note">No payment is taken now. Your renewal date, minimum term and scheduled upgrade remain unchanged.</p>'+
+        '<button class="m-btn ghost" id="mCardOpen" onclick="mOpenCard()">Replace payment card</button>'+
+        '<div id="mCardForm" style="display:none;margin-top:14px"><div id="mCardContainer"></div>'+
+        '<label class="m-opt" style="border:none"><input type="checkbox" id="mCardConsent" onchange="mCardConsentChanged()"><span>I authorise this replacement card for my existing recurring membership payments.</span></label>'+
+        '<button class="m-btn" id="mCardSave" disabled onclick="mSaveCard()">Authorise replacement card</button> '+
+        '<button class="m-btn ghost" id="mCardClose" onclick="mCloseCard()">Close</button></div>'+
+        '<div class="m-msg" role="status" id="mCardMsg"></div>';
+    }
+    if(sub.source==='square_pos'){
+      // Prepaid renewal/withdrawal controls are rendered above, not generic swaps.
+    }else if(sub.migrationNeedsReview){
+      h+='<p class="m-note">Your move from the old website billing is being checked by the club. Changes are available once the owner confirms your previous payments have stopped.</p>';
+    }else if(billing.pendingUpgrade){
+      const u=billing.pendingUpgrade;
+      h+='<h4>Unfinished upgrade to '+esc(u.planName)+'</h4><p class="m-note">VIP stays active until Square confirms payment.</p>';
+      h+=u.canManage
+        ?'<button class="m-btn" onclick="mUpgradeCheckout(\'resume\')">Resume checkout</button> <button class="m-btn ghost" onclick="mUpgradeCheckout(\'abandon\')">Abandon unpaid upgrade</button>'
+        :'<p class="m-note">Payment may already be processing, or this checkout needs staff review. Refresh membership or contact the club. Do not start another payment.</p>';
+      h+='<div class="m-msg" id="mChangeMsg" role="status"></div>';
+    }else if(sub.currentTier==='vip'){
+      h+='<h4>Upgrade from VIP</h4>'+
+        '<p class="m-note">Choose a paid membership below. Your first payment is due now; VIP benefits stay active until Square confirms it. VIP is not available as a customer downgrade option.</p>';
+      if(!opts.length)h+='<p class="m-note">No paid membership options are available right now.</p>';
+      else{
+        h+=opts.map((o,i)=>'<label class="m-opt"><input type="radio" name="mOpt" value="'+i+'" onchange="mOptChanged()"><span><strong>'+esc(o.p.name)+' · £'+(o.pr/100).toFixed(2)+'/'+perShort(o.p,o.f)+'</strong><br><span style="color:var(--text-2)">'+(o.p.minimumTermMonths>0?o.p.minimumTermMonths+'-month minimum term starting with today’s first payment.':'No minimum term.')+'</span></span></label>').join('');
+        h+='<label class="m-opt" style="border:none;padding:4px 0"><input type="checkbox" id="mTerms" onchange="mOptChanged()"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, the selected membership price and billing frequency, and any minimum term. I authorise the first payment now.</span></label>';
+        h+='<button class="m-btn" id="mVipUpgradeBtn" disabled onclick="mSubmitVipUpgrade()">Upgrade and pay now</button>';
+      }
+      h+='<div class="m-msg" id="mChangeMsg" role="status"></div>';
+    }else if(!sub.managedInSquare&&sub.source!=='square_pos'){
+      h+='<p class="m-note">This membership is managed by the club. Please speak to staff to make changes.</p>';
+    }else if(sub.cancellationDate){
+      if(sub.cancellationReversible){
+        h+='<h4>Cancellation scheduled</h4>'+
+          '<p class="m-note">Your paid access continues until the date shown above. Keep the membership active and normal recurring payments continue at the usual renewal. Nothing is charged today.</p>'+
+          '<div id="mUndoCancelWrap"><button class="m-btn" id="mUndoCancelBtn" onclick="mUndoCancel()">Keep membership</button></div>'+
+          '<div class="m-msg" role="status" id="mUndoCancelMsg"></div>';
+      }else{
+        h+='<p class="m-note">This cancellation can no longer be changed online. Contact the club if you need help.</p>';
+      }
+    }else if(sub.pendingPlanName){
+      h+='<p class="m-note">A plan change is already scheduled. Contact the club if you need to alter it.</p>';
+    }else{
+      h+='<h4>Upgrade or switch billing</h4><p class="m-note" style="margin:0 0 8px">Changes take effect at your next renewal ('+fmtDate(sub.renewalDate)+').</p>';
+      if(!opts.length)h+='<p class="m-note">You are on the highest available option.</p>';
+      else{
+        h+=opts.map((o,i)=>'<label class="m-opt"><input type="radio" name="mOpt" value="'+i+'" onchange="mOptChanged()"><span><strong>'+esc(o.p.name)+' · £'+(o.pr/100).toFixed(2)+'/'+perShort(o.p,o.f)+'</strong><br><span style="color:var(--text-2)">'+(o.p.minimumTermMonths>0?o.p.minimumTermMonths+'-month minimum term from the change date.':'No minimum term.')+'</span></span></label>').join('');
+        h+='<label class="m-opt" style="border:none;padding:4px 0"><input type="checkbox" id="mTerms" onchange="mOptChanged()"><span id="mTermsText">I agree to the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> for the selected change, including any minimum term.</span></label>';
+        h+='<button class="m-btn" id="mChangeBtn" disabled onclick="mSubmitChange()">Schedule change</button>';
+      }
+      h+='<div class="m-msg" id="mChangeMsg"></div><h4>Cancel</h4>';
+      if(sub.cancellationAllowed){
+        h+='<div id="mCancelWrap"><button class="m-btn ghost" onclick="mAskCancel()">Cancel at next renewal</button></div>';
+      }else{
+        h+='<p class="m-note">'+(sub.commitmentEndDate?'Cancellation is available after your minimum term ends on '+fmtDate(sub.commitmentEndDate)+'.':'Cancellation is not available online for this membership.')+'</p>';
+      }
+      h+='<div class="m-msg" id="mCancelMsg"></div>';
+    }
+    sec.innerHTML=h+signOut;
+    sec._opts=opts;
+  }
+  function addMonthsIso(d,n){if(!d)return null;const x=new Date(String(d).slice(0,10)+'T12:00:00Z');if(isNaN(x))return null;const day=x.getUTCDate();x.setUTCDate(1);x.setUTCMonth(x.getUTCMonth()+n);const last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(day,last));return x.toISOString().slice(0,10)}
+  function addDaysIso(d,n){if(!d)return null;const x=new Date(String(d).slice(0,10)+'T12:00:00Z');if(isNaN(x))return null;x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+  function arStart(sub){return sub.autoRenewStartDate||sub.prepaidUntilDate||null}
+  function renderPrepaid(sub,cur){
+    let h='<h4>Prepaid membership</h4>'+
+      row('Purchased',sub.firstPaidAt?fmtDate(sub.firstPaidAt):'Unknown')+
+      (sub.lastPaidAt&&sub.lastPaidAt!==sub.firstPaidAt?row('Last renewed',fmtDate(sub.lastPaidAt)):'')+
+      row('Paid through',sub.prepaidUntilDate?fmtDate(sub.prepaidUntilDate):'Unknown');
+    if(sub.autoRenewScheduled){
+      h+=row('Automatic billing starts',fmtDate(sub.autoRenewStartDate))+
+        '<p class="m-note">Automatic '+(sub.frequency==='annual'?'annual':intervalDays(cur)===30?'30-day':'monthly')+' billing is scheduled. Nothing is charged before '+fmtDate(sub.autoRenewStartDate)+'.</p>'+
+        (sub.cancellationDate?'':'<div id="mArCancelWrap"><button class="m-btn ghost" id="mArCancelAsk" onclick="mArAskCancel()">Cancel automatic billing</button></div>')+
+        '<div class="m-msg" role="status" id="mArCancelMsg"></div>';
+      return h;
+    }
+    h+='<p class="m-note">Bought at the club till: 12 months prepaid, with no future charges unless you turn on automatic billing below.</p>';
+    if(!sub.autoRenewEligible||!cur||!arStart(sub)){
+      h+='<p class="m-note">Automatic billing is not available for this membership online. Please speak to staff.</p>';return h;
+    }
+    const start=arStart(sub);
+    const opt=f=>{const pr=priceOf(cur,f);if(pr==null)return '';const thr=f==='annual'?addMonthsIso(start,12):intervalDays(cur)===30?addDaysIso(start,30):addMonthsIso(start,1);
+      return '<label class="m-opt"><input type="radio" name="mArFreq" value="'+f+'" onchange="mArChanged()"><span><strong>'+esc(cur.name)+' · £'+(pr/100).toFixed(2)+'/'+perShort(cur,f)+'</strong><br><span style="color:var(--text-2)">First charge '+fmtDate(start)+', covering to '+fmtDate(thr)+'. '+(cur.minimumTermMonths>0?cur.minimumTermMonths+'-month minimum term starting '+fmtDate(start)+' (ends '+fmtDate(addMonthsIso(start,cur.minimumTermMonths))+').':'No minimum term.')+'</span></span></label>'};
+    h+='<h4>Turn on automatic billing</h4><p class="m-note" style="margin:0 0 8px">Keep the same plan after your prepaid period. No charge today. The minimum term (if any) starts at the first billing date, not your till purchase.</p>'+
+      opt('monthly')+opt('annual')+
+      '<button class="m-btn ghost" id="mArOpen" disabled onclick="mArOpenCard()">Set up card</button>'+
+      '<div id="mArForm" style="display:none;margin-top:14px"><div id="mArContainer"></div>'+
+      '<label class="m-opt" style="border:none"><input type="checkbox" id="mArTerms" onchange="mArChanged()"><span id="mArTermsText"></span></label>'+
+      '<button class="m-btn" id="mArSave" disabled onclick="mArSave()">Authorise card and schedule billing</button> '+
+      '<button class="m-btn ghost" id="mArClose" onclick="mArClose()">Close</button></div>'+
+      '<div class="m-msg" role="status" id="mArMsg"></div>';
+    return h;
+  }
+  function arFreq(){const r=document.querySelector('input[name="mArFreq"]:checked');return r?r.value:null}
+  function arMsg(t,e){const m=document.getElementById('mArMsg');if(m){m.textContent=t;m.className='m-msg'+(t?(e?' err':' ok'):'')}}
+  window.mArChanged=function(){
+    const f=arFreq(),sub=billing&&billing.subscription,cur=sub&&(billing.plans||[]).find(p=>p.id===sub.planId);
+    const o=document.getElementById('mArOpen');if(o&&!membershipCard)o.disabled=!f||cardWorking;
+    const tt=document.getElementById('mArTermsText');
+    if(tt&&f&&cur){const start=arStart(sub),pr=priceOf(cur,f);
+      tt.innerHTML='I agree to the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a> and authorise The 147 to charge this card £'+(pr/100).toFixed(2)+' '+perPhrase(cur,f)+' from '+fmtDate(start)+' until I cancel.'+(cur.minimumTermMonths>0?' I accept a '+cur.minimumTermMonths+'-month minimum term starting '+fmtDate(start)+'.':'')+' Nothing is charged today.'}
+    const t=document.getElementById('mArTerms'),b=document.getElementById('mArSave');
+    if(b)b.disabled=cardWorking||!membershipCard||!f||!t||!t.checked;
+  };
+  window.mArClose=function(){if(cardWorking)return;closeMembershipCard();const fm=document.getElementById('mArForm');if(fm)fm.style.display='none';arMsg('',false);window.mArChanged()};
+  window.mArOpenCard=async function(){
+    if(cardWorking||!arFreq())return;
+    closeMembershipCard();
+    const setup=cardSetup,open=document.getElementById('mArOpen');
+    open.disabled=true;arMsg('Loading secure card form…',false);
+    try{
+      const ownerToken=getTok(),gen=sessionGeneration;
+      const r=await fetch(API+'/api/public/square-config'),cfg=await r.json();
+      if(setup!==cardSetup||!owns(ownerToken,gen))return;
+      if(!r.ok||!cfg.configured||!cfg.applicationId||!cfg.locationId)throw new Error('Secure card setup is unavailable. Please retry later.');
+      const src=cfg.environment==='production'?'https://web.squarecdn.com/v1/square.js':'https://sandbox.web.squarecdn.com/v1/square.js';
+      if(!window.Square)await new Promise((resolve,reject)=>{
+        const s=document.createElement('script');s.src=src;
+        const timeout=setTimeout(()=>{s.remove();reject(new Error('Card form timed out. Please retry.'))},15000);
+        s.onload=()=>{clearTimeout(timeout);resolve()};s.onerror=()=>{clearTimeout(timeout);s.remove();reject(new Error('Could not load the secure card form. Please retry.'))};
+        document.head.appendChild(s);
+      });
+      if(setup!==cardSetup)return;
+      membershipPayments=window.Square.payments(cfg.applicationId,cfg.locationId);
+      const card=await membershipPayments.card();
+      if(setup!==cardSetup){await card.destroy();return}
+      membershipCard=card;
+      document.getElementById('mArForm').style.display='block';
+      document.getElementById('mArTerms').checked=false;
+      await card.attach('#mArContainer');
+      if(setup!==cardSetup)return;
+      arMsg('',false);window.mArChanged();
+    }catch(e){if(setup===cardSetup){closeMembershipCard();arMsg(e.message||'Could not load card form.',true);open.disabled=false}}
+  };
+  window.mArSave=async function(){
+    const f=arFreq(),t=document.getElementById('mArTerms');
+    if(cardWorking||!membershipCard||!f||!t||!t.checked)return;
+    const ownerToken=getTok(),gen=sessionGeneration,sub=billing&&billing.subscription,subscriptionId=sub&&sub.id;
+    const cur=sub&&(billing.plans||[]).find(p=>p.id===sub.planId);
+    if(!ownerToken||!subscriptionId||!cur)return;
+    cardWorking=true;window.mArChanged();document.getElementById('mArClose').disabled=true;
+    arMsg('Authorising card…',false);
+    try{
+      const result=await membershipCard.tokenize();
+      if(result.status!=='OK'||!result.token)throw new Error('Check your card details and try again.');
+      const verified=await membershipPayments.verifyBuyer(result.token,{intent:'STORE',customerInitiated:true,sellerKeyedIn:false,billingContact:{}});
+      if(!verified||!verified.token)throw new Error('Card authorisation was not completed. Please retry.');
+      if(getTok()!==ownerToken||!billing||!billing.subscription||billing.subscription.id!==subscriptionId)throw new Error('Your signed-in account changed. Please reopen the card form.');
+      const body={billingFrequency:f,termsAccepted:true,sourceId:result.token,verificationToken:verified.token};
+      if(cur.minimumTermMonths>0)body.minimumTermAccepted=true;
+      const r=await fetch(API+'/api/membership/enable-auto-renew',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Automatic billing could not be confirmed. Refresh before retrying.');
+      cardWorking=false;closeMembershipCard();await loadManage();
+      if(!owns(ownerToken,gen))return;
+      const m=document.getElementById('mArCancelMsg');if(m){m.className='m-msg ok';m.textContent=(d.message||'Automatic billing scheduled.')+(d.effectiveDate?' First charge '+fmtDate(d.effectiveDate)+'.':'')}
+    }catch(e){
+      cardWorking=false;if(!owns(ownerToken,gen))return;await loadManage();if(!owns(ownerToken,gen))return;arMsg(e.message||'Card authorisation failed or was cancelled. Please retry.',true);
+    }finally{cardWorking=false}
+  };
+  window.mArAskCancel=function(){
+    const sub=billing.subscription;
+    document.getElementById('mArCancelWrap').innerHTML='<p class="m-note">Automatic billing will not start. Your prepaid access continues until '+fmtDate(sub.prepaidUntilDate)+'.</p><button class="m-btn ghost" onclick="renderManageAgain()">Keep automatic billing</button> <button class="m-btn danger" id="mArCancelBtn" onclick="mArDoCancel()">Confirm cancellation</button>';
+  };
+  window.mArDoCancel=async function(){
+    const b=document.getElementById('mArCancelBtn'),m=document.getElementById('mArCancelMsg');
+    const ownerToken=getTok(),gen=sessionGeneration;if(!ownerToken)return;
+    b.disabled=true;b.textContent='Cancelling…';m.className='m-msg';
+    try{
+      const r=await fetch(API+'/api/membership/cancel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify({confirmed:true})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not cancel.');
+      await loadManage();if(!owns(ownerToken,gen))return;
+      const m2=document.getElementById('mArCancelMsg')||document.getElementById('manageSection').appendChild(document.createElement('div'));
+      m2.className='m-msg ok';m2.textContent=d.message||'Automatic billing cancelled.';
+    }catch(e){if(!owns(ownerToken,gen))return;m.className='m-msg err';m.textContent=e.message||'Network error — please try again.';b.disabled=false;b.textContent='Confirm cancellation'}
+  };
+  function row(a,b){return '<div class="m-row"><span>'+a+'</span><span>'+b+'</span></div>'}
+  function cardMessage(text,error){
+    const m=document.getElementById('mCardMsg');
+    if(m){m.textContent=text;m.className='m-msg '+(error?'err':'ok')}
+  }
+  window.mCardConsentChanged=function(){
+    const b=document.getElementById('mCardSave'),c=document.getElementById('mCardConsent');
+    if(b)b.disabled=cardWorking||!membershipCard||!c||!c.checked;
+  };
+  window.mCloseCard=function(){if(!cardWorking){closeMembershipCard();document.getElementById('mCardOpen').disabled=false}};
+  window.mOpenCard=async function(){
+    if(cardWorking)return;
+    closeMembershipCard();
+    const setup=cardSetup,open=document.getElementById('mCardOpen');
+    open.disabled=true;cardMessage('Loading secure card form…',false);
+    try{
+      const ownerToken=getTok(),gen=sessionGeneration;
+      const r=await fetch(API+'/api/public/square-config'),cfg=await r.json();
+      if(setup!==cardSetup||!owns(ownerToken,gen))return;
+      if(!r.ok||!cfg.configured||!cfg.applicationId||!cfg.locationId)throw new Error('Secure card setup is unavailable. Please retry later.');
+      const src=cfg.environment==='production'?'https://web.squarecdn.com/v1/square.js':'https://sandbox.web.squarecdn.com/v1/square.js';
+      if(!window.Square)await new Promise((resolve,reject)=>{
+        const s=document.createElement('script');s.src=src;
+        const timeout=setTimeout(()=>{s.remove();reject(new Error('Card form timed out. Please retry.'))},15000);
+        s.onload=()=>{clearTimeout(timeout);resolve()};s.onerror=()=>{clearTimeout(timeout);s.remove();reject(new Error('Could not load the secure card form. Please retry.'))};
+        document.head.appendChild(s);
+      });
+      if(setup!==cardSetup)return;
+      membershipPayments=window.Square.payments(cfg.applicationId,cfg.locationId);
+      const card=await membershipPayments.card();
+      if(setup!==cardSetup){await card.destroy();return}
+      membershipCard=card;
+      document.getElementById('mCardForm').style.display='block';
+      document.getElementById('mCardConsent').checked=false;
+      await card.attach('#mCardContainer');
+      if(setup!==cardSetup)return;
+      cardMessage('',false);window.mCardConsentChanged();
+    }catch(e){if(setup===cardSetup){closeMembershipCard();cardMessage(e.message||'Could not load card form.',true);open.disabled=false}}
+  };
+  window.mSaveCard=async function(){
+    const consent=document.getElementById('mCardConsent');
+    if(cardWorking||!membershipCard||!consent||!consent.checked)return;
+    const ownerToken=getTok(),gen=sessionGeneration,subscriptionId=billing&&billing.subscription&&billing.subscription.id;
+    if(!ownerToken||!subscriptionId)return;
+    cardWorking=true;window.mCardConsentChanged();document.getElementById('mCardClose').disabled=true;
+    cardMessage('Authorising card…',false);
+    try{
+      const result=await membershipCard.tokenize();
+      if(result.status!=='OK'||!result.token)throw new Error('Check your card details and try again.');
+      const verified=await membershipPayments.verifyBuyer(result.token,{intent:'STORE',customerInitiated:true,sellerKeyedIn:false,billingContact:{}});
+      if(!verified||!verified.token)throw new Error('Card authorisation was not completed. Please retry.');
+      if(getTok()!==ownerToken||!billing||!billing.subscription||billing.subscription.id!==subscriptionId)throw new Error('Your signed-in account changed. Please reopen the card form.');
+      const r=await fetch(API+'/api/membership/payment-card',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},
+        body:JSON.stringify({sourceId:result.token,verificationToken:verified.token,authorised:true})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Card update could not be confirmed. Refresh billing before retrying.');
+      cardWorking=false;closeMembershipCard();await loadManage();if(owns(ownerToken,gen))cardMessage(d.message||'Replacement card authorised.',false);
+    }catch(e){
+      // Discard a used nonce. Retry always tokenises and authorises afresh.
+      cardWorking=false;if(!owns(ownerToken,gen))return;await loadManage();if(!owns(ownerToken,gen))return;cardMessage(e.message||'Card authorisation failed or was cancelled. Please retry.',true);
+    }finally{cardWorking=false;if(owns(ownerToken,gen))window.mCardConsentChanged()}
+  };
+  function selectedOpt(){const r=document.querySelector('input[name="mOpt"]:checked');const o=document.getElementById('manageSection')._opts||[];return r?o[Number(r.value)]:null}
+  window.mOptChanged=function(){
+    const o=selectedOpt();const t=document.getElementById('mTerms');const b=document.getElementById('mChangeBtn')||document.getElementById('mVipUpgradeBtn');
+    if(b)b.disabled=!(o&&t&&t.checked);
+  };
+  window.mSubmitChange=async function(){
+    const o=selectedOpt();const t=document.getElementById('mTerms');const b=document.getElementById('mChangeBtn');const m=document.getElementById('mChangeMsg');
+    if(!o||!t||!t.checked)return;
+    const ownerToken=getTok(),gen=sessionGeneration;if(!ownerToken)return;
+    b.disabled=true;b.textContent='Scheduling…';m.className='m-msg';
+    try{
+      const r=await fetch(API+'/api/membership/change-plan',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify({planId:o.p.id,billingFrequency:o.f,termsAccepted:true})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not schedule the change.');
+      await loadManage();if(!owns(ownerToken,gen))return;
+      const m2=document.getElementById('mChangeMsg')||document.getElementById('manageSection').appendChild(document.createElement('div'));
+      m2.className='m-msg ok';m2.textContent=(d.message||'Change scheduled.')+(d.effectiveDate?' Effective '+fmtDate(d.effectiveDate)+'.':'');
+    }catch(e){if(!owns(ownerToken,gen))return;m.className='m-msg err';m.textContent=e.message||'Network error — please try again.';b.disabled=false;b.textContent='Schedule change'}
+  };
+  window.mSubmitVipUpgrade=async function(){
+    const o=selectedOpt(),t=document.getElementById('mTerms'),b=document.getElementById('mVipUpgradeBtn'),m=document.getElementById('mChangeMsg');
+    if(!o||!t||!t.checked||!b||!m)return;
+    const ownerToken=getTok(),gen=sessionGeneration;
+    if(!ownerToken)return;
+    b.disabled=true;b.textContent='Starting upgrade…';m.className='m-msg';
+    try{
+      const body={planId:o.p.id,billingFrequency:o.f,termsAccepted:true};
+      if(o.p.minimumTermMonths>0)body.minimumTermAccepted=true;
+      const r=await fetch(API+'/api/membership/join',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify(body)});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not start the upgrade.');
+      if(!d.checkoutUrl)throw new Error('Square did not provide a payment page. Your VIP membership has not been changed.');
+      b.textContent='Payment page ready';
+      m.className='m-msg ok';m.innerHTML='Payment pending. Your VIP benefits stay active until Square confirms your first payment.<br>'+checkoutLinkHtml(d.checkoutUrl,'Continue to secure payment');
+    }catch(e){if(!owns(ownerToken,gen))return;m.className='m-msg err';m.textContent=e.message||'Network error — please try again.';b.disabled=false;b.textContent='Upgrade and pay now'}
+  };
+  let upgradeCheckoutWorking=false;
+  window.mUpgradeCheckout=async function(action){
+    if(upgradeCheckoutWorking||!billing?.pendingUpgrade)return;
+    if(action==='abandon'&&!window.confirm('Abandon this unpaid upgrade? VIP remains active. Square must confirm cancellation before another upgrade is allowed.'))return;
+    const ownerToken=getTok(),gen=sessionGeneration,attemptId=billing.pendingUpgrade.id;
+    if(!ownerToken)return;
+    upgradeCheckoutWorking=true;
+    const m=document.getElementById('mChangeMsg');m.className='m-msg ok';m.textContent='Checking Square…';
+    try{
+      const r=await fetch(API+'/api/membership/upgrade-checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify({attemptId,action})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not verify checkout. Please refresh.');
+      await loadManage();
+      if(!owns(ownerToken,gen))return;
+      const m2=document.getElementById('mChangeMsg')||document.getElementById('manageSection').appendChild(document.createElement('div'));
+      if(d.checkoutUrl){m2.className='m-msg ok';m2.innerHTML='Payment pending. Nothing changes until Square confirms payment.<br>'+checkoutLinkHtml(d.checkoutUrl,'Continue to secure payment')}
+      else if(d.message){m2.className='m-msg ok';m2.textContent=d.message}
+    }catch(e){if(owns(ownerToken,gen)){const me=document.getElementById('mChangeMsg')||m;me.className='m-msg err';me.textContent=e.message||'Network error — please try again.'}}
+    finally{upgradeCheckoutWorking=false}
+  };
+  window.mAskCancel=function(){
+    const sub=billing.subscription;
+    document.getElementById('mCancelWrap').innerHTML='<p class="m-note">Your membership will stop at '+fmtDate(sub.renewalDate)+'. Benefits continue until then.</p><button class="m-btn ghost" onclick="renderManageAgain()">Keep membership</button> <button class="m-btn danger" id="mCancelBtn" onclick="mDoCancel()">Confirm cancellation</button>';
+  };
+  window.renderManageAgain=function(){renderManage()};
+  window.mDoCancel=async function(){
+    const b=document.getElementById('mCancelBtn');const m=document.getElementById('mCancelMsg');
+    const ownerToken=getTok(),gen=sessionGeneration;if(!ownerToken)return;
+    b.disabled=true;b.textContent='Cancelling…';m.className='m-msg';
+    try{
+      const r=await fetch(API+'/api/membership/cancel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify({confirmed:true})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not cancel.');
+      await loadManage();if(!owns(ownerToken,gen))return;
+      const m2=document.getElementById('mCancelMsg')||document.getElementById('manageSection').appendChild(document.createElement('div'));
+      m2.className='m-msg ok';m2.textContent=d.message||'Cancellation scheduled.';
+    }catch(e){if(!owns(ownerToken,gen))return;m.className='m-msg err';m.textContent=e.message||'Network error — please try again.';b.disabled=false;b.textContent='Confirm cancellation'}
+  };
+  window.mUndoCancel=async function(){
+    const b=document.getElementById('mUndoCancelBtn'),m=document.getElementById('mUndoCancelMsg');
+    if(!b||!m)return;
+    const ownerToken=getTok(),gen=sessionGeneration,subscriptionId=billing&&billing.subscription&&billing.subscription.id;
+    if(!ownerToken||!subscriptionId)return;
+    b.disabled=true;b.textContent='Keeping membership…';m.className='m-msg';
+    try{
+      if(getTok()!==ownerToken||!billing||!billing.subscription||billing.subscription.id!==subscriptionId)throw new Error('Your signed-in account changed. Refresh your membership details.');
+      const r=await fetch(API+'/api/membership/undo-cancel',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ownerToken},body:JSON.stringify({confirmed:true})});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(ownerToken,gen))return;
+      if(!r.ok)throw new Error(d.message||'Could not keep the membership.');
+      await loadManage();if(!owns(ownerToken,gen))return;
+      const m2=document.getElementById('mUndoCancelMsg')||document.getElementById('manageSection').appendChild(document.createElement('div'));
+      m2.className='m-msg ok';m2.setAttribute('role','status');m2.textContent=d.message||'Your membership continues on its existing billing schedule.';
+    }catch(e){if(!owns(ownerToken,gen))return;m.className='m-msg err';m.textContent=e.message||'Network error — please try again.';b.disabled=false;b.textContent='Keep membership'}
+  };
+  window.signOutPortal=function(){
+    sessionGeneration++;
+    const departingToken=authToken;
+    authToken=null;
+    if(departingToken)fetch(API+'/api/customers/logout',{method:'POST',headers:{Authorization:'Bearer '+departingToken},keepalive:true}).catch(()=>{});
+    closeMembershipCard();
+    try{localStorage.removeItem('the147_customer_token')}catch(_){}
+    authToken=null;billing=null;hasMembership=false;
+    document.getElementById('manageSection').innerHTML='';
+    document.getElementById('manageSection').style.display='none';
+    document.getElementById('manageSignin').style.display='';{const ms=document.getElementById('memberStrip');if(ms)ms.style.display=''}
+    if(allPlans.length)renderPlans();
+    closeModal();
+    resetSuccessPane();
+    hideVerifyBanner();
+    document.querySelectorAll('#joinModal input').forEach(input=>{
+      if(input.type==='checkbox')input.checked=false;else input.value='';
+    });
+  };
+  window.addEventListener('pagehide',()=>window.signOutPortal());
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted)window.signOutPortal();
+  });
+
+  /* ── helpers ── */
+  function esc(s){const d=document.createElement('div');d.textContent=s??'';return d.innerHTML}
+  function hexAlpha(hex,a){
+    const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  /* ── feature builder — uses canonical `benefitsDetailed` array from
+       /api/membership/plans (built by shared/membership-benefits.ts) so
+       wording stays in sync with the customer app and staff dashboard.
+       Icons are mapped from the stable `key` (not text matching). ── */
+  const BENEFIT_ICONS={hours:'◷',discount:'−',priority:'↗',guests:'+',loyalty:'✦',app:'▣'};
+  function buildFeatures(p){
+    const list=Array.isArray(p.benefitsDetailed)?p.benefitsDetailed:[];
+    return list.map(b=>{
+      let icon=BENEFIT_ICONS[b.key]||'✓';
+      // Single special case: unlimited (no hours) gets the infinity glyph
+      if(b.key==='hours'&&p.snookerUnlimited)icon='∞';
+      return {icon,text:b.text};
+    });
+  }
+
+  /* ── only allow safe hex CSS colours ── */
+  function safeColor(c){
+    return (typeof c==='string'&&/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c))?c:'#0047AB';
+  }
+
+  /* ── plan icons by tier name (graceful fallback) ── */
+  function tierIcon(tier,color){
+    const icons={
+      rack:`<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>`,
+      century:`<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 000 5H6"/><path d="M18 9h1.5a2.5 2.5 0 010 5H18"/><path d="M8 9h8M8 15h8M9 9v6M15 9v6"/></svg>`,
+      maximum:`<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    };
+    return icons[tier]||icons.rack;
+  }
+
+  function money(pence){const v=pence/100;return '£'+(Number.isInteger(v)?String(v):v.toFixed(2))}
+  function annualSaving(p){
+    if(p.priceMonthly==null||p.priceAnnual==null)return 0;
+    const d=monthlyYearCost(p)-p.priceAnnual;return d>0?d:0;
+  }
+  // A 30-day cadence charges about 12.17 times a year, not 12.
+  function monthlyYearCost(p){return intervalDays(p)===30?Math.round(p.priceMonthly*365/30):p.priceMonthly*12}
+  function monthlyYearLabel(p){return intervalDays(p)===30?'a year of 30-day payments ('+money(monthlyYearCost(p))+')':'12 monthly payments of '+money(p.priceMonthly)}
+  const ICON_ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+  function renderPlan(p, isPopular, isSelected){
+    const color = safeColor(p.color);
+    const icon  = tierIcon(p.tier||'rack','#FFFFFF');
+    const feats = buildFeatures(p);
+    const annual = billingFreq==='annual' && p.priceAnnual!=null;
+    const pence = annual?p.priceAnnual:p.priceMonthly;
+    const price = '£'+(pence/100).toFixed(2);
+    const thirtyDay = !annual && p.monthlyIntervalDays===30;
+    const per = annual?'yr':thirtyDay?'30 days':'mo';
+    const save = annualSaving(p);
+    const commit = isCommitmentPlan(p);
+    let saving='';
+    if(annual&&save>0){
+      saving='<div class="plan-saving"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Works out at <strong>'+money(Math.round(p.priceAnnual/12))+' a month</strong>. That is <strong>'+money(save)+' less</strong> than '+monthlyYearLabel(p)+'.</span></div>';
+    }else if(!annual&&save>0){
+      saving='<div class="plan-saving nudge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Paying yearly is '+money(p.priceAnnual)+', saving '+money(save)+'. <button type="button" onclick="setFreq(\'annual\')">Switch to annual</button></span></div>';
+    }
+    const ctaAction = hasMembership?"document.getElementById('manageSection').scrollIntoView({behavior:'smooth'})":'openModal('+p.id+')';
+    const ctaLabel = hasMembership?'Manage your membership above':'Join '+esc(p.name)+' for '+price+'/'+per;
+    return `
+      <article class="plan-card${isPopular?' featured':''}${isSelected?' selected':''}"${isSelected?' aria-current="true"':''} aria-label="${esc(p.name)} membership">
+        <div class="plan-main">
+          ${isSelected?'<div class="plan-selection-note" role="status">Selected from your link</div>':''}
+          <div class="plan-head">
+            <div class="plan-icon-wrap" >${icon}</div>
+            <div>
+              <div class="plan-name">${esc(p.name)}</div>
+              <div class="plan-tagline">One clear membership for regular players</div>
+            </div>
+          </div>
+          <div class="price-plate">
+            <div class="plan-price-row"><span class="plan-price" key="${billingFreq}">${price}</span><span class="plan-per">/ ${annual?'year':thirtyDay?'30 days':'month'}</span></div>
+            <div class="plan-period">${annual?'One payment a year, renews automatically':thirtyDay?'Charged every 30 days by card':'Billed monthly by card'}</div>
+            ${saving}
+          </div>
+          <div class="plan-term">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span><b>${commit?'12-month membership':'Flexible membership'}</b>${esc(commitmentCopy(p,billingFreq))}</span>
+          </div>
+          <button type="button" class="plan-cta${hasMembership?' manage':''}" onclick="${ctaAction}">${ctaLabel}${ICON_ARROW}</button>
+          ${hasMembership?'':'<p class="cta-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>Create or sign in to your account, then pay on Square</p>'}
+        </div>
+        <div class="plan-side">
+          <h3 class="plan-side-title">What you get</h3>
+          <ul class="plan-features${feats.length?'':' empty'}">
+            ${feats.length?feats.map(f=>`
+              <li><span class="feat-icon" aria-hidden="true">${esc(f.icon)}</span><span>${esc(f.text)}</span></li>`).join(''):'<li>Benefit details are shown at the club.</li>'}
+          </ul>
+        </div>
+      </article>`;
+  }
+
+  function renderPlans(){
+    const list=billingFreq==='annual'?allPlans.filter(p=>p.priceAnnual!=null):allPlans;
+    // Don't call a sole available plan "Most Popular" when customers have no comparison.
+    const popIdx=list.length===1?-1:(list.length===3?1:0);
+    // Toggle hints reflect the focused (link-selected, else first) plan's real prices.
+    const focus=allPlans.find(p=>String(p.id)===requestedPlanId)||allPlans[0];
+    if(focus){
+      const mh=document.getElementById('freqMonthlyHint'),ah=document.getElementById('freqAnnualHint'),sv=document.getElementById('freqSave');
+      if(mh&&focus.priceMonthly!=null)mh.textContent=money(focus.priceMonthly)+(intervalDays(focus)===30?' every 30 days':' a month');
+      if(ah&&focus.priceAnnual!=null)ah.textContent=money(focus.priceAnnual)+' a year';
+      const save=annualSaving(focus);
+      if(sv)sv.textContent=save>0?'Save '+money(save):'';
+    }
+    document.getElementById('plansGrid').innerHTML=list.length
+      ? list.map((p,i)=>renderPlan(p,i===popIdx,String(p.id)===requestedPlanId)).join('')
+      : '<div class="loading-wrap">No annual plans are available right now.</div>';
+  }
+  function setFreq(f){
+    billingFreq=f;
+    document.getElementById('freqMonthly').classList.toggle('active',f==='monthly');
+    document.getElementById('freqAnnual').classList.toggle('active',f==='annual');
+    document.getElementById('freqMonthly').setAttribute('aria-pressed',f==='monthly'?'true':'false');
+    document.getElementById('freqAnnual').setAttribute('aria-pressed',f==='annual'?'true':'false');
+    if(allPlans.length)renderPlans();
+  }
+  window.setFreq=setFreq;
+
+  async function loadPlans(){
+    try{
+      const r=await fetch(API+'/api/membership/plans');
+      if(!r.ok)throw new Error();
+      const plans=await r.json();
+      if(!plans.length)throw new Error();
+      // Sort by sortOrder; mark most popular as the one with highest sortOrder among middle plans
+      // or just the one explicitly marked. We use the middle plan if 3 plans.
+      const sorted=[...plans].sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+      allPlans=sorted;
+      // The staff-shared planId is a hint for visual preselection only. It is
+      // honoured only when the public plans endpoint returns that active plan.
+      if(requestedPlanId&&!allPlans.some(p=>String(p.id)===requestedPlanId))requestedPlanId='';
+      renderPlans();
+      // Drive the perks-strip's discount line from the actual plans so the
+      // marketing copy never drifts from what plans really offer.
+      const maxDisc=sorted.reduce((m,p)=>Math.max(m,p.foodDrinkDiscount||0),0);
+      const dEl=document.getElementById('perkDiscountText');
+      if(dEl&&maxDisc>0)dEl.textContent='Up to '+maxDisc+'% off every food & drink order';
+      // Trigger fade-in
+      document.getElementById('plansSection').classList.add('visible');
+    }catch{
+      document.getElementById('plansGrid').innerHTML=`<div class="loading-wrap" style="color:var(--red);flex-direction:column">We could not load the membership details just now.<button type="button" class="m-btn ghost" onclick="location.reload()">Try again</button></div>`;
+    }
+  }
+
+  /* ── modal ── */
+  function openModal(id){
+    // Signed-in current members manage here; never relaunch join.
+    if(hasMembership){const ms=document.getElementById('manageSection');if(ms)ms.scrollIntoView({behavior:'smooth'});return}
+    const p=allPlans.find(pl=>pl.id===id);
+    if(!p)return;
+    const color=p.color||'#0047AB';
+    const annual=billingFreq==='annual'&&p.priceAnnual!=null;
+    const thirtyDay=!annual&&p.monthlyIntervalDays===30;
+    const price='£'+((annual?p.priceAnnual:p.priceMonthly)/100).toFixed(2)+(annual?'/yr':thirtyDay?'/30 days':'/mo');
+    const name=p.name;
+    const tier=p.tier||'rack';
+    selectedPlan={id,name,tier,color,price,frequency:annual?'annual':'monthly',commitment:isCommitmentPlan(p)};
+    manageOnly=false;
+    document.getElementById('joinTermsRow').style.display='flex';
+    document.getElementById('joinTerms').checked=false;
+    document.getElementById('joinTermsCommit').textContent='I understand: '+commitmentCopy(p,annual?'annual':'monthly')+' Price: '+price+'.';
+    document.getElementById('tabReg').style.display='';
+    document.querySelector('#joinModal .modal-title').textContent='Join The 147';
+    document.getElementById('modalHeadSub').textContent='Create an account or sign in to continue';
+    document.getElementById('loginBtn').lastChild.textContent='Sign In & Pay';
+    // pill
+    const pill=document.getElementById('modalPlanPill');
+    pill.style.cssText=`background:${hexAlpha(color,.15)};color:${color}`;
+    pill.textContent=name+' Membership · '+price;
+    // success pill
+    const sPill=document.getElementById('successPill');
+    sPill.style.cssText=`background:${hexAlpha(color,.12)};color:${color}`;
+    sPill.textContent=name+' Membership';
+    // reset state
+    document.getElementById('successPane').classList.remove('show');
+    document.getElementById('formPane').style.display='';
+    const vn=document.getElementById('verifyNotice');if(vn)vn.style.display='none';
+    const cb=document.getElementById('rConsent');
+    if(cb)cb.checked=false;
+    switchTab('reg');
+    syncConsentBtn();
+    showDialog();
+  }
+
+  /* Accessible dialog: focus moves in, Tab is trapped, Escape closes,
+     background is inert, focus returns to the opener. */
+  let dialogReturnFocus=null;
+  const FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function dialogEl(){return document.querySelector('#joinModal .modal')}
+  function focusables(){
+    return Array.from(dialogEl().querySelectorAll(FOCUSABLE)).filter(el=>el.offsetParent!==null||el===document.activeElement);
+  }
+  function setBackgroundInert(on){
+    document.querySelectorAll('body > .brandbar, body > .hero, body > main, #verifyBanner').forEach(el=>{
+      if(on){el.setAttribute('inert','');el.setAttribute('aria-hidden','true')}else{el.removeAttribute('inert');el.removeAttribute('aria-hidden')}
+    });
+  }
+  function showDialog(){
+    dialogGeneration++;
+    const loginBtn=document.getElementById('loginBtn');
+    loginBtn.disabled=false;
+    loginBtn.textContent=manageOnly?'Sign In':'Sign In & Pay';
+    syncConsentBtn();
+    const bd=document.getElementById('joinModal');
+    if(!bd.classList.contains('open')){
+      const a=document.activeElement;
+      dialogReturnFocus=(a&&a!==document.body)?a:null;
+    }
+    bd.classList.add('open');
+    setBackgroundInert(true);
+    dialogEl().scrollTop=0;
+    requestAnimationFrame(()=>{
+      const first=focusables().find(el=>el.tagName==='INPUT')||focusables()[0]||dialogEl();
+      try{first.focus({preventScroll:true})}catch(_){first.focus()}
+    });
+  }
+  function closeModal(){
+    dialogGeneration++;
+    const bd=document.getElementById('joinModal');
+    const wasOpen=bd.classList.contains('open');
+    bd.classList.remove('open');
+    setBackgroundInert(false);
+    if(!wasOpen)return;
+    let target=dialogReturnFocus;dialogReturnFocus=null;
+    // The opener may have been re-rendered; fall back to a stable control.
+    if(!target||!document.contains(target)||target.offsetParent===null){
+      const ms=document.getElementById('manageSection');
+      target=(ms&&ms.style.display!=='none'&&ms.querySelector('h3'))||document.querySelector('.hero-signin');
+      if(target&&target.tagName==='H3')target.setAttribute('tabindex','-1');
+    }
+    if(target)try{target.focus({preventScroll:false})}catch(_){}
+  }
+  document.addEventListener('keydown',e=>{
+    const bd=document.getElementById('joinModal');
+    if(!bd.classList.contains('open'))return;
+    if(e.key==='Escape'){e.preventDefault();closeModal();return}
+    if(e.key!=='Tab')return;
+    const list=focusables();
+    if(!list.length){e.preventDefault();dialogEl().focus();return}
+    const first=list[0],last=list[list.length-1],cur=document.activeElement;
+    if(!dialogEl().contains(cur)){e.preventDefault();first.focus();return}
+    if(e.shiftKey&&(cur===first||cur===dialogEl())){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&cur===last){e.preventDefault();first.focus()}
+  });
+  function showFieldError(errId,msg,fieldId){
+    const err=document.getElementById(errId);
+    err.textContent=msg;err.classList.remove('show');void err.offsetWidth;err.classList.add('show');
+    document.querySelectorAll('#joinModal input[aria-invalid]').forEach(i=>{i.removeAttribute('aria-invalid');i.removeAttribute('aria-describedby')});
+    const f=fieldId&&document.getElementById(fieldId);
+    if(f){f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',errId);f.focus()}
+  }
+
+  // close on backdrop click — only when both press AND release happen on the backdrop itself
+  // (prevents the modal from closing when text-selecting, dragging, or interacting with form fields)
+  (function(){
+    const m=document.getElementById('joinModal');
+    let downOn=null;
+    m.addEventListener('mousedown',e=>{downOn=e.target});
+    m.addEventListener('mouseup',e=>{if(downOn===m && e.target===m)closeModal();downOn=null});
+    m.addEventListener('touchstart',e=>{downOn=e.target},{passive:true});
+    m.addEventListener('touchend',e=>{if(downOn===m && e.target===m)closeModal();downOn=null},{passive:true});
+  })();
+
+  function switchTab(t){
+    activeTab=t;
+    document.getElementById('tabReg').classList.toggle('active',t==='reg');
+    document.getElementById('tabLogin').classList.toggle('active',t==='login');
+    document.getElementById('panelReg').classList.toggle('active',t==='reg');
+    document.getElementById('panelLogin').classList.toggle('active',t==='login');
+    document.getElementById('regErr').classList.remove('show');
+    document.getElementById('loginErr').classList.remove('show');
+    // Always reset forgot pane back to hidden when switching primary tabs
+    hideForgot();
+  }
+  window.switchTab=switchTab;
+
+  function showForgot(){
+    document.getElementById('panelLogin').classList.remove('active');
+    document.getElementById('panelLogin').style.display='none';
+    document.getElementById('panelForgot').style.display='block';
+    // Pre-fill from login email if entered
+    const le=document.getElementById('lEmail').value.trim();
+    if(le)document.getElementById('fEmail').value=le;
+    document.getElementById('forgotErr').classList.remove('show');
+    document.getElementById('forgotMsg').style.display='none';
+  }
+  function hideForgot(){
+    document.getElementById('panelForgot').style.display='none';
+    document.getElementById('panelLogin').style.display='';
+    if(activeTab==='login')document.getElementById('panelLogin').classList.add('active');
+    document.getElementById('forgotErr').classList.remove('show');
+    document.getElementById('forgotMsg').style.display='none';
+  }
+  window.showForgot=showForgot;window.hideForgot=hideForgot;
+  window.openModal=openModal;
+  window.closeModal=closeModal;
+
+  /* ── consent toggle: enable Create Account button only when ticked ── */
+  function syncConsentBtn(){
+    const cb=document.getElementById('rConsent');
+    const btn=document.getElementById('regBtn');
+    if(!cb||!btn)return;
+    if(cb.checked){
+      btn.disabled=false;
+      btn.style.opacity='1';
+      btn.style.cursor='pointer';
+    } else {
+      btn.disabled=true;
+      btn.style.opacity='.55';
+      btn.style.cursor='not-allowed';
+    }
+  }
+  (function initConsent(){
+    const cb=document.getElementById('rConsent');
+    if(cb)cb.addEventListener('change',syncConsentBtn);
+    syncConsentBtn();
+  })();
+
+  /* ── register ── */
+  function birthdayISO(value){
+    const match=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+    return match?match[3]+'-'+match[2]+'-'+match[1]:null;
+  }
+  window.saveBirthdayAndJoin=async function(){
+    const tok=authToken,gen=sessionGeneration;
+    const dateOfBirth=birthdayISO(document.getElementById('existingDob').value);
+    if(!dateOfBirth){showFieldError('loginErr','Enter your date of birth as DD/MM/YYYY.','existingDob');return;}
+    try{
+      const r=await fetch(API+'/api/customers/me',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({dateOfBirth})});
+      const d=await r.json();
+      if(!owns(tok,gen))return;
+      if(!r.ok){showFieldError('loginErr',d.message||'Could not save birthday.','existingDob');return;}
+      document.getElementById('birthdayPrompt').style.display='none';
+      await doJoin();
+    }catch{if(owns(tok,gen))showFieldError('loginErr','Could not save birthday. Please retry.','existingDob');}
+  };
+  async function doRegister(){
+    const first=document.getElementById('rFirst').value.trim();
+    const last=document.getElementById('rLast').value.trim();
+    const email=document.getElementById('rEmail').value.trim();
+    const phone=document.getElementById('rPhone').value.trim();
+    const pass=document.getElementById('rPass').value;
+    const dateOfBirth=birthdayISO(document.getElementById('rDob').value);
+    const consent=document.getElementById('rConsent').checked;
+    const err=document.getElementById('regErr');
+    err.classList.remove('show');
+    if(!first||!last){showFieldError('regErr','Please enter your full name.',first?'rLast':'rFirst');return}
+    if(!email||!email.includes('@')){showFieldError('regErr','Please enter a valid email address.','rEmail');return}
+    if(!dateOfBirth){showFieldError('regErr','Enter your date of birth as DD/MM/YYYY.','rDob');return}
+    if(pass.length<6){showFieldError('regErr','Password must be at least 6 characters.','rPass');return}
+    if(!consent){showFieldError('regErr','Please tick the box to agree to the Privacy Policy.','rConsent');return}
+    const btn=document.getElementById('regBtn');
+    btn.disabled=true;btn.textContent='Creating account…';
+    try{
+      const r=await fetch(API+'/api/customers/register',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:first+' '+last,email,phone:phone||null,password:pass,privacyConsent:true,dateOfBirth}),
+      });
+      const d=await r.json();
+      if(!r.ok){err.textContent=d.message||'Registration failed.';err.classList.add('show');return}
+      // Server always returns { success: true } without a session token —
+      // the user must verify their email and then sign in. This makes the
+      // response indistinguishable between new and already-registered addresses.
+      const msg=document.getElementById('regMsg');
+      if(msg){msg.textContent="If that email isn't already registered, we've created your account and sent a verification link. Please check your inbox, then sign in.";msg.style.display='block';}
+      return;
+    }catch{err.textContent='Network error — please try again.';err.classList.add('show');}
+    finally{btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>Create Account';syncConsentBtn();}
+  }
+  window.doRegister=doRegister;
+
+  /* ── login ── */
+  async function doLogin(){
+    const email=document.getElementById('lEmail').value.trim();
+    const pass=document.getElementById('lPass').value;
+    const err=document.getElementById('loginErr');
+    err.classList.remove('show');
+    if(!email||!pass){showFieldError('loginErr','Please enter your email and password.',email?'lPass':'lEmail');return}
+    if(!manageOnly&&!document.getElementById('joinTerms').checked){showFieldError('loginErr','Please tick the box to accept the membership terms.','joinTerms');return}
+    const btn=document.getElementById('loginBtn');
+    btn.disabled=true;btn.textContent='Signing in…';
+    const loginGeneration=sessionGeneration;
+    const loginDialog=dialogGeneration, loginPlan=selectedPlan, loginManage=manageOnly;
+    const currentAttempt=()=>loginGeneration===sessionGeneration && loginDialog===dialogGeneration &&
+      loginPlan===selectedPlan && loginManage===manageOnly && document.getElementById('joinModal').classList.contains('open');
+    try{
+      const r=await fetch(API+'/api/customers/login',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({email,password:pass}),
+      });
+      const d=await r.json();
+      if(!currentAttempt()){
+        if(d.token)fetch(API+'/api/customers/logout',{method:'POST',headers:{Authorization:'Bearer '+d.token},keepalive:true}).catch(()=>{});
+        return;
+      }
+      if(!r.ok){err.textContent=d.message||'Sign-in failed. Check your email and password.';err.classList.add('show');return}
+      authToken=d.token;
+      const tok=d.token,gen=sessionGeneration;
+      if(d.customer && d.customer.emailVerified===false) showVerifyBanner(false);
+      if(manageOnly){closeModal();await loadManage();return}
+      await loadManage();
+      if(!owns(tok,gen)||!currentAttempt())return;
+      if(hasMembership){closeModal();document.getElementById('manageSection').scrollIntoView({behavior:'smooth'});return}
+      await doJoin(loginPlan,loginDialog);
+    }catch{if(currentAttempt()){err.textContent='Network error — please try again.';err.classList.add('show');}}
+    finally{if(currentAttempt()){btn.disabled=false;btn.textContent=manageOnly?'Sign In':'Sign In & Pay';syncConsentBtn();}}
+  }
+  window.doLogin=doLogin;
+
+  /* ── forgot password ── */
+  async function doForgot(){
+    const email=document.getElementById('fEmail').value.trim();
+    const err=document.getElementById('forgotErr');
+    const msg=document.getElementById('forgotMsg');
+    err.classList.remove('show');msg.style.display='none';
+    if(!email||!email.includes('@')){showFieldError('forgotErr','Please enter a valid email address.','fEmail');return;}
+    const btn=document.getElementById('forgotBtn');
+    btn.disabled=true;btn.textContent='Sending…';
+    try{
+      const r=await fetch(API+'/api/customers/forgot-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){err.textContent=d.message||'Could not send reset link.';err.classList.add('show');return;}
+      msg.textContent="If an account exists for that email, we've sent a reset link. Please check your inbox.";
+      msg.style.display='block';
+    }catch{err.textContent='Network error — please try again.';err.classList.add('show');}
+    finally{btn.disabled=false;btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="16" height="16"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Send reset link';}
+  }
+  window.doForgot=doForgot;
+
+  /* ── verification banner ── */
+  function showVerifyBanner(isResent){
+    const b=document.getElementById('verifyBanner');
+    if(!b)return;
+    b.style.display='block';
+    if(isResent){
+      const m=document.getElementById('verifyBannerMsg');
+      if(m)m.textContent='Verification email re-sent — check your inbox (and spam folder).';
+    }
+  }
+  function hideVerifyBanner(){
+    const b=document.getElementById('verifyBanner');
+    if(b)b.style.display='none';
+  }
+  async function checkVerificationStatus(){
+    const tok=getTok();
+    if(!tok)return;
+    try{
+      const gen=sessionGeneration;
+      const r=await fetch(API+'/api/customers/me',{headers:{'Authorization':'Bearer '+tok}});
+      if(!owns(tok,gen)||!r.ok)return;
+      const d=await r.json();
+      if(!owns(tok,gen))return;
+      if(d && d.emailVerified===false){showVerifyBanner(false)}
+      else hideVerifyBanner();
+    }catch(_){}
+  }
+  async function resendVerifyEmail(){
+    const tok=authToken,gen=sessionGeneration;
+    if(!tok)return;
+    const btn=document.getElementById('verifyResendBtn');
+    if(btn){btn.disabled=true;btn.textContent='Sending…'}
+    try{
+      const r=await fetch(API+'/api/customers/me/resend-verification',{method:'POST',headers:{'Authorization':'Bearer '+tok}});
+      const d=await r.json().catch(()=>({}));
+      if(!owns(tok,gen))return;
+      const m=document.getElementById('verifyBannerMsg');
+      if(r.ok){if(d.alreadyVerified){hideVerifyBanner()}else{showVerifyBanner(true)}}
+      else if(m){m.textContent=d.message||'Couldn\u2019t send right now — please try again shortly.'}
+    }catch(_){
+      if(!owns(tok,gen))return;
+      const m=document.getElementById('verifyBannerMsg');
+      if(m)m.textContent='Network error — please try again.';
+    }finally{
+      if(btn){btn.disabled=false;btn.textContent='Resend Email'}
+    }
+  }
+  window.resendVerifyEmail=resendVerifyEmail;
+
+  /* ── join + checkout hand-off ── */
+  function resetSuccessPane(){
+    const pane=document.getElementById('successPane');
+    pane.querySelector('.success-ring').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#1559C3" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+    pane.querySelector('h3').textContent='Almost done';
+    pane.querySelector('.success-sub').textContent='Preparing your secure Square payment page. Your membership is not active until Square confirms payment.';
+    const btn=document.getElementById('manualPayBtn');btn.href='#';btn.style.display='none';
+    const hint=document.getElementById('manualPayHint');hint.innerHTML='';hint.style.display='none';
+  }
+  async function doJoin(expectedPlan=selectedPlan,expectedDialog=dialogGeneration){
+    if(!authToken||!selectedPlan||manageOnly||hasMembership)return;
+    if(expectedPlan!==selectedPlan||expectedDialog!==dialogGeneration||
+      !document.getElementById('joinModal').classList.contains('open')||
+      !document.getElementById('joinTerms').checked)return;
+    const tok=authToken,gen=sessionGeneration,plan=selectedPlan;
+    const joinCurrent=()=>owns(tok,gen)&&expectedDialog===dialogGeneration&&plan===selectedPlan;
+    document.getElementById('formPane').style.display='none';
+    resetSuccessPane();
+    document.getElementById('successPane').classList.add('show');
+    document.querySelector('.redirect-row').style.display='';
+    document.getElementById('manualPayBtn').style.display='none';
+    document.getElementById('manualPayHint').style.display='none';
+
+    // Watchdog: if the request takes longer than 30s, abort and show a recoverable error
+    const ac=new AbortController();
+    const watchdog=setTimeout(()=>ac.abort(),30000);
+
+    try{
+      const r=await fetch(API+'/api/membership/join',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
+        body:JSON.stringify(Object.assign({planId:plan.id,billingFrequency:plan.frequency||'monthly',termsAccepted:true},plan.commitment&&document.getElementById('joinTerms').checked?{minimumTermAccepted:true}:{})),
+        signal:ac.signal,
+      });
+      clearTimeout(watchdog);
+      const d=await r.json().catch(()=>({}));
+      if(!joinCurrent())return;
+      if(!r.ok){
+        // bounce back to form with error
+        document.getElementById('successPane').classList.remove('show');
+        document.getElementById('formPane').style.display='';
+        if(d.code==='DOB_REQUIRED'){
+          switchTab('login');
+          document.getElementById('birthdayPrompt').style.display='';
+          document.getElementById('existingDob').focus();
+        }
+        const errEl=activeTab==='reg'?document.getElementById('regErr'):document.getElementById('loginErr');
+        errEl.textContent=d.message||'Could not activate membership.';errEl.classList.add('show');
+        return;
+      }
+      if(d.checkoutUrl){
+        // No automatic navigation: the customer opens Square with an explicit click.
+        // Inside the Wix iframe the link opens a new top-level tab.
+        let safe='';try{const u=new URL(d.checkoutUrl,location.href);if(u.protocol==='https:'||u.protocol==='http:')safe=u.href}catch(_){}
+        document.querySelector('.redirect-row').style.display='none';
+        if(!safe)throw new Error('Square did not return a valid payment link. Nothing has been charged.');
+        const btn=document.getElementById('manualPayBtn');
+        btn.href=safe;
+        btn.target=inFrame?'_blank':'_self';
+        btn.style.display='inline-flex';
+        document.querySelector('.success-sub').textContent='Payment pending. Continue to Square to pay securely. Your membership is not active until Square confirms payment; nothing has been charged yet.';
+        const hint=document.getElementById('manualPayHint');
+        hint.innerHTML=(inFrame?'Opens in a new tab. ':'')+'If the button does not open, copy this link: <a href="'+esc(safe)+'" target="'+(inFrame?'_blank':'_self')+'" rel="noopener">'+esc(safe)+'</a>';
+        hint.style.display='block';
+        btn.focus();
+      }else if(d.status==='active'){
+        // Activated without payment (free plan or Square not configured)
+        document.querySelector('.success-sub').textContent='Your membership is now active! Download The 147 app to book tables, track loyalty points, and manage your account.';
+        document.querySelector('.redirect-row').style.display='none';
+      }else{
+        // Payment link couldn't be generated — subscription is pending
+        document.getElementById('successPane').querySelector('.success-ring').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        document.getElementById('successPane').querySelector('h3').textContent='Account Created';
+        document.querySelector('.success-sub').textContent='Your account is ready but the payment link could not be generated right now. Please contact the club to finish setting up your payment.';
+        document.querySelector('.redirect-row').style.display='none';
+      }
+    }catch(err){
+      clearTimeout(watchdog);
+      if(!joinCurrent())return;
+      const aborted=(err && err.name==='AbortError');
+      document.getElementById('successPane').classList.remove('show');
+      document.getElementById('formPane').style.display='';
+      const errEl=activeTab==='reg'?document.getElementById('regErr'):document.getElementById('loginErr');
+      errEl.textContent=aborted
+        ? 'The payment system took too long to respond. Please try again in a moment.'
+        : (err&&err.message&&!/fetch|network/i.test(err.message)?err.message:'Network error — please try again.');
+      errEl.classList.add('show');
+    }
+  }
+
+  /* ── intersection observer for fade-ins ── */
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');obs.unobserve(e.target)}})
+  },{threshold:.15});
+  document.querySelectorAll('.fadein').forEach(el=>obs.observe(el));
+
+  loadPlans();
+  checkVerificationStatus();
+  loadManage();
+})();
+</script>
+</body>
+</html>

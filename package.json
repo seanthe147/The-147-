@@ -1,0 +1,20 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) case \"$npm_execpath\" in *pnpm*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac ;; esac'",
+    "build": "pnpm run validate:release && pnpm run typecheck && pnpm -r --if-present run build",
+    "validate:release": "pnpm --filter @workspace/the-147 run test:privacy-notices && pnpm --filter @workspace/api-server run test:membership-billing",
+    "test:dependency-security": "node --test scripts/dependency-security.test.cjs",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+  },
+  "private": true,
+  "packageManager": "pnpm@10.26.1",
+  "devDependencies": {
+    "prettier": "^3.8.3",
+    "react-native-worklets": "0.5.1",
+    "typescript": "~5.9.3"
+  }
+}
