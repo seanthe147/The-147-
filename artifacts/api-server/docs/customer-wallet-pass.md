@@ -6,10 +6,10 @@ The app account includes the existing customer QR card and an iOS-only **Save cu
 The action opens the server-generated `.pkpass` in the system browser for review and installation.
 It does not claim to know whether the customer tapped Add in Wallet.
 
-Until explicitly activated, access still covers the existing customer QR pilot plus verified customer accounts whose actual
-Square profile belongs to an active mapped VIP or Staff plan group (`vip`, `staff`, or `staff_internal`).
-Staff-portal roles alone do not grant access. The new `all` rollout mode supports every verified,
-signed-in customer, including non-members; it is not activated by this development work.
+Current restricted access covers the existing customer QR pilot plus verified customer accounts whose actual
+Square profile belongs to an active mapped VIP, Staff or Platinum plan group (`vip`, `staff`,
+`staff_internal` or `platinum`). Staff-portal roles alone do not grant access. The separate `all`
+mode covers every verified signed-in customer, including non-members; that wider mode remains off.
 The pilot customer confirmed Square Handheld and iPhone Square POS customer assignment.
 Square Register testing requires additional hardware and was deferred by the user; that is not a
 claim of Register compatibility. The user authorized Wallet implementation without waiting for that test.
@@ -34,7 +34,7 @@ Current Square group/discount rules still govern benefits. Signing, downloading 
 does not create memberships or change customer groups.
 
 The membership label is not live entitlement: inactive, held and expired subscriptions show
-**No active membership**. An existing VIP/Staff invitation may remain visible during a pending
+**No active membership**. An existing VIP/Staff/Platinum invitation may remain visible during a pending
 paid upgrade, but a stale Square group never overrides an inactive local subscription.
 Legacy Black/Maximum tiers display as **Platinum**. Configured update-enabled passes refresh
 through Apple's pass web service; older snapshot passes must be saved again once to join it.
@@ -97,7 +97,7 @@ With this configured, new/re-saved passes contain Apple's `webServiceURL` and a 
 pass-scoped `authenticationToken`. Token, serial and QR remain stable across downloads and updates.
 The token is not an app session and cannot access other customer data or another pass.
 Initial issuance still checks the rollout cohort. Later authenticated update requests deliberately
-do not require continuing VIP/Staff eligibility, so an old pass can receive a downgrade, expiry
+do not require continuing VIP/Staff/Platinum eligibility, so an old pass can receive a downgrade, expiry
 or an account-unavailable label instead of remaining stale.
 
 The declared database schema adds `customer_wallet_passes`, `customer_wallet_devices`, and
@@ -151,7 +151,7 @@ PostgreSQL registration/concurrency. Apple accepted the configured signing ident
 connection and rejected a synthetic all-zero destination as expected; no real device was notified.
 This does not replace the real-iPhone background-delivery check.
 
-## Earlier VIP and Staff rollout
+## VIP, Staff and Platinum rollout
 
 Republish the backend to make this phase available to compatible installed apps that already have
 the Rewards QR shortcut and Account QR controls. This phase introduces no native dependency or
@@ -163,7 +163,7 @@ The application does not create this table on startup.
 1. The customer signs in to their customer account with a verified email.
 2. The server reads their linked Square profile, or finds exactly one matching Square profile by
    verified email when no link exists. It does not create Square customers or infer identity from names.
-3. Only actual membership of an active, mapped VIP/Staff Square group grants eligibility.
+3. Only actual membership of an active, mapped VIP, Staff or Platinum Square group grants eligibility.
 4. Rewards exposes the existing compact **Show my QR code** shortcut. Account shows **Set up my till code**
    until the customer explicitly requests setup.
 5. Setup reserves an opaque random reference durably before a version-checked Square update. Unique
@@ -172,7 +172,7 @@ The application does not create this table on startup.
    references are left untouched with a staff-review error. A timeout is recovered by reading, never
    by silently generating a replacement reference.
 6. Account displays the customer's name below the QR. On iPhone, **Save customer pass** creates the
-   same QR in Wallet; VIP/Staff group names supply the membership snapshot when no active local
+    same QR in Wallet; VIP/Staff/Platinum group names supply the membership snapshot when no active local
    subscription exists.
 
 Your pilot reference is preserved. No group, discount, subscription or payment is changed by setup.
@@ -193,7 +193,7 @@ No bulk customer provisioning or production activation is performed by developme
 
 | Value | New app QR reads/setup and Wallet downloads |
 | --- | --- |
-| absent or `vip_staff` | Existing pilot, mapped VIP/Staff groups and approved testers only |
+| absent or `vip_staff` | Existing pilot, mapped VIP/Staff/Platinum groups and approved testers only |
 | `pilot` or unknown non-empty value | Original configured pilot only |
 | `all` | All signed-in customers with verified email, including non-members |
 | `off` | Disable all app QR access, setup and new Wallet downloads, including the pilot |
@@ -293,7 +293,7 @@ and tester for each new check before activation. These pending checks are not re
   OpenSSL verifies the generated detached CMS signature.
 - `pnpm --filter @workspace/the-147 run test:customer-wallet-link`: rejects external or malformed links.
 - The original customer QR safety tests remain applicable.
-- `pnpm --filter @workspace/api-server run test:customer-qr`: covers the original pilot and VIP/Staff
+- `pnpm --filter @workspace/api-server run test:customer-qr`: covers the original pilot and VIP/Staff/Platinum
   eligibility, identity conflicts, existing references, group removal, concurrent setup and timeouts.
   It also starts a disposable PostgreSQL instance on a private Unix socket to verify reservation
   uniqueness and ownership using SQL exported from the actual declared Drizzle schema, without
@@ -305,17 +305,17 @@ Individually approved QR-only testers may be configured in production using
 `CUSTOMER_TILL_TEST_ACCOUNTS`, a JSON array of `{customerId, squareCustomerId}` pairs.
 Both identities are pinned and the verified email must still match Square on every request.
 This does not change customer groups, create paid memberships or grant discounts. Test-only access
-does not label a customer as VIP/Staff on the pass. An empty or absent list grants no test exceptions.
+does not label a customer as VIP/Staff/Platinum on the pass. An empty or absent list grants no test exceptions.
 Removing an entry blocks future access unless the customer independently qualifies through Square.
 Keep the original pilot configuration intact when adding testers. Setup remains customer-initiated,
 and uses the same durable reservations, conflict checks and versioned Square update as group access.
 
-- Verify the production VIP and Staff plans are active and mapped to their Square customer groups.
+- Verify the production VIP, Staff and Platinum plans are active and mapped to their Square customer groups.
 - Publish the current backend source and accept the additive database change for
   `customer_till_references`. Do not overwrite production data with development data.
 - No Expo dependency upgrade is required merely to enable server-side cohort eligibility in an
   installed app that already supports the current QR endpoints and controls.
-- Recheck that the table exists in production and verify one VIP and one Staff account can complete
+- Recheck that the table exists in production and verify VIP, Staff and Platinum accounts can complete
   setup and scan correctly at the till. No production customer setup or Square reference write is
   performed by development tests.
 - Real Apple signing and installation require the user's credentials; synthetic certificate tests

@@ -83,7 +83,11 @@ function fixture(group = "vip-group") {
       remote = { ...remote, reference_id: reference, version: version + 1 };
     },
     findCustomers: async () => [{ ...remote }],
-    allowedGroups: async () => [{ id: "vip-group", name: "VIP" }, { id: "staff-group", name: "Staff" }],
+    allowedGroups: async () => [
+      { id: "vip-group", name: "VIP" },
+      { id: "staff-group", name: "Staff" },
+      { id: "platinum-group", name: "Platinum" },
+    ],
     getReservation: async () => saved,
     reserve: async record => {
       reservations++;
@@ -99,8 +103,8 @@ function fixture(group = "vip-group") {
   };
 }
 
-test("VIP and Staff get setup access; GET never reserves or writes", async () => {
-  for (const [group, name] of [["vip-group", "VIP"], ["staff-group", "Staff"]]) {
+test("VIP, Staff and Platinum get setup access; GET never reserves or writes", async () => {
+  for (const [group, name] of [["vip-group", "VIP"], ["staff-group", "Staff"], ["platinum-group", "Platinum"]]) {
     const f = fixture(group);
     assert.deepEqual(await groupCustomerTillCode(customer, false, f.deps),
       { eligible: true, reference: null, membershipType: name });
@@ -109,9 +113,9 @@ test("VIP and Staff get setup access; GET never reserves or writes", async () =>
   }
 });
 test("public and unverified customers cannot provision codes", async () => {
-  for (const f of [fixture("platinum-group"), fixture("public")]) {
+  for (const f of [fixture("other-group"), fixture("public")]) {
     assert.equal((await groupCustomerTillCode(customer, false, f.deps)).eligible, false);
-    await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP or Staff/);
+    await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP, Staff or Platinum/);
     assert.equal(f.writes + f.reservations, 0);
   }
   const f = fixture();
@@ -209,11 +213,11 @@ test("removal from Square group removes app and Wallet eligibility even with an 
   f.remote = { ...f.remote, group_ids: [] };
   assert.deepEqual(await groupCustomerTillCode(customer, false, f.deps),
     { eligible: false, reference: null, membershipType: null });
-  await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP or Staff/);
+  await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP, Staff or Platinum/);
 });
 test("production wiring shares eligibility, excludes portal roles and preserves pilot", () => {
   const service = readFileSync("src/customer-till-access.ts", "utf8");
-  assert.match(service, /\["vip", "staff", "staff_internal"\]/);
+  assert.match(service, /\["vip", "staff", "staff_internal", "platinum"\]/);
   assert.match(service, /pilot\?\.customerId === customer\.id/);
   assert.match(service, /CUSTOMER_TILL_ROLLOUT !== "vip_staff"/);
   assert.match(service, /mode === "all"/);

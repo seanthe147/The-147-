@@ -101,10 +101,10 @@ export type GroupTillDependencies = TillDependencies & {
 };
 const validReference = (reference: string) => /^[A-Za-z0-9_-]{8,64}$/.test(reference);
 
-/** VIP/Staff and individually approved testers. Reads never create customers, references, groups or links. */
+/** VIP/Staff/Platinum and individually approved testers. Reads never create or link records. */
 export async function groupCustomerTillCode(customer: TillCustomer, provision: boolean, deps: GroupTillDependencies) {
   const disabled = () => {
-    if (provision) throw new TillCodeError(403, "A verified customer account in the Square VIP or Staff group, or approved QR test access, is required.");
+    if (provision) throw new TillCodeError(403, "A verified customer account in a mapped Square VIP, Staff or Platinum group, or approved QR test access, is required.");
     return { eligible: false, reference: null, membershipType: null };
   };
   if (!customer.emailVerified) return disabled();

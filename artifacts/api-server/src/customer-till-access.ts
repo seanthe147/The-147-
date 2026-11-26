@@ -71,7 +71,7 @@ export async function customerTillAccess(customer: TillCustomer & { name?: strin
     allowedGroups: async () => {
       const plans = await storage.getMembershipPlans(true);
       return plans.filter(plan =>
-        ["vip", "staff", "staff_internal"].includes(plan.tier.toLowerCase()) && !!plan.squareCustomerGroupId,
+        ["vip", "staff", "staff_internal", "platinum"].includes(plan.tier.toLowerCase()) && !!plan.squareCustomerGroupId,
       ).map(plan => ({ id: plan.squareCustomerGroupId!, name: plan.name }));
     },
     getReservation: reservation,
