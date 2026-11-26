@@ -78,6 +78,9 @@ for (const file of untracked) {
 const config = JSON.parse(
   fs.readFileSync(path.join(appDir, "app.json"), "utf8"),
 ).expo;
+const buildProperties = config.plugins?.find(
+  (plugin) => Array.isArray(plugin) && plugin[0] === "expo-build-properties",
+)?.[1];
 if (!/^\d+\.\d+\.\d+$/.test(config.version)) {
   errors.push(`app version "${config.version}" must use semantic x.y.z format`);
 }
@@ -91,6 +94,12 @@ if (!/^\d+$/.test(String(config.ios?.buildNumber))) {
 }
 if (!Number.isSafeInteger(config.android?.versionCode)) {
   errors.push("android.versionCode must be an integer");
+}
+if (buildProperties?.android?.enableMinifyInReleaseBuilds !== true) {
+  errors.push("Android release builds must enable R8 minification");
+}
+if (buildProperties?.android?.enableShrinkResourcesInReleaseBuilds !== true) {
+  errors.push("Android release builds must enable resource shrinking");
 }
 
 if (errors.length) {

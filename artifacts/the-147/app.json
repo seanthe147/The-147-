@@ -119,7 +119,7 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "versionCode": 129
+      "versionCode": 130
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -160,7 +160,9 @@
             "enableSceneSupport": true
           },
           "android": {
-            "minSdkVersion": 28
+            "minSdkVersion": 28,
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
           }
         }
       ]
