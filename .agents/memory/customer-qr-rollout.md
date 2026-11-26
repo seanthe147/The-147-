@@ -29,6 +29,17 @@ canonical Square identity in server-owned configuration, and recheck verified em
 Never put names, email addresses or real account identifiers in this memory. Do not label test-only
 access as VIP/Staff membership; Square remains authoritative for discounts.
 
+When an approved QR-only tester has duplicate Square profiles with the same verified email, resolve
+the tester through its pinned Square identity rather than an ambiguous email search.
+
+**Why:** Exact-email search correctly rejects duplicate Square records, but an operator-approved
+tester can still use the profile already associated with their active membership without changing
+either Square profile or granting group benefits.
+
+**How to apply:** Keep the profile pin scoped to the approved app customer, fetch only that Square
+profile, and verify its exact email before QR access. Preserve any existing app-level Square link;
+do not merge records, alter groups, or change billing links as part of QR-only access.
+
 Treat backend cohort activation separately from native dependency maintenance when installed apps
 already support the QR endpoints and controls.
 

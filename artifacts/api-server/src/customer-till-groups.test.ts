@@ -33,6 +33,15 @@ test("an approved QR-only tester can set up without being labelled as VIP or Sta
   assert.equal((await groupCustomerTillCode(customer, false, f.deps)).reference, setup.reference);
 });
 
+test("an approved tester uses its pinned exact-email profile without ambiguous email search", async () => {
+  const f = fixture("public-group");
+  f.deps.testAccounts = [{ customerId: customer.id, squareCustomerId: customer.squareCustomerId }];
+  f.deps.findCustomers = async () => { throw new Error("ambiguous email search must not be used for a pinned tester"); };
+  const result = await groupCustomerTillCode({ ...customer, squareCustomerId: null }, false, f.deps);
+  assert.deepEqual(result, { eligible: true, reference: null, membershipType: null });
+  assert.equal((await groupCustomerTillCode({ ...customer, squareCustomerId: null }, true, f.deps)).eligible, true);
+});
+
 test("QR test access requires both pinned identities and verified matching email", async () => {
   for (const testAccount of [
     { customerId: 99, squareCustomerId: customer.squareCustomerId },

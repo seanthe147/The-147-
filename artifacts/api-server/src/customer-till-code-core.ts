@@ -108,9 +108,15 @@ export async function groupCustomerTillCode(customer: TillCustomer, provision: b
     return { eligible: false, reference: null, membershipType: null };
   };
   if (!customer.emailVerified) return disabled();
+  const testAccount = deps.testAccounts?.find(account => account.customerId === customer.id);
   let current: SquareTillCustomer;
   if (customer.squareCustomerId) {
     current = await deps.getCustomer(customer.squareCustomerId);
+  } else if (testAccount) {
+    // An individually approved tester has an operator-pinned Square identity.
+    // Verify that profile's exact email below instead of choosing among
+    // duplicate email matches or changing the app account's canonical link.
+    current = await deps.getCustomer(testAccount.squareCustomerId);
   } else {
     const matches = await deps.findCustomers(customer.email.trim().toLowerCase());
     if (!matches.length) return disabled(); // Group members must already exist in Square.
@@ -125,10 +131,9 @@ export async function groupCustomerTillCode(customer: TillCustomer, provision: b
     }
     const groups = await deps.allowedGroups();
     const group = groups.find(group => record.group_ids?.includes(group.id));
-    const testAccount = deps.testAccounts?.some(account =>
-      account.customerId === customer.id && account.squareCustomerId === record.id);
+    const approvedTestAccount = testAccount?.squareCustomerId === record.id;
     // Test access must never display a membership the customer does not actually have.
-    return group ? { membershipType: group.name } : testAccount ? { membershipType: null } : null;
+    return group ? { membershipType: group.name } : approvedTestAccount ? { membershipType: null } : null;
   };
   const access = await verify(current);
   if (!access) return disabled();
