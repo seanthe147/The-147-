@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  getGetCustomerTillCodeQueryKey, useCreateCustomerAppleWalletPassLink, useGetCustomerTillCode, useProvisionCustomerTillCode,
+  getGetCustomerTillCodeQueryKey, useCreateCustomerAppleWalletPassLink, useCreateCustomerGoogleWalletPassLink,
+  useGetCustomerTillCode, useProvisionCustomerTillCode,
 } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 import { qrPalette } from "@/constants/colors";
 import { getApiUrl } from "@/lib/query-client";
 import { resolveWalletPassUrl } from "@/lib/customer-wallet-link";
+import { resolveGoogleWalletPassUrl } from "@/lib/google-wallet-link";
 
 function errorStatus(err: unknown): number | undefined {
   const s = (err as { status?: unknown } | null)?.status;
@@ -30,8 +32,11 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
   });
   // Pass link is short-lived and sensitive: no cache retention, never stored in state.
   const walletLink = useCreateCustomerAppleWalletPassLink({ mutation: { gcTime: 0 } });
+  const googleWalletLink = useCreateCustomerGoogleWalletPassLink({ mutation: { gcTime: 0 } });
   const [walletIssue, setWalletIssue] = useState<WalletIssue>(null);
+  const [googleWalletIssue, setGoogleWalletIssue] = useState<WalletIssue>(null);
   const [opened, setOpened] = useState(false);
+  const [googleWalletOpened, setGoogleWalletOpened] = useState(false);
   // Each request gets a token; unmount/account switch invalidates any in-flight one.
   const activeRequest = useRef(0);
   const mounted = useRef(true);
@@ -75,6 +80,33 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
     });
   };
 
+  const saveGooglePass = () => {
+    if (googleWalletLink.isPending || !mounted.current) return;
+    const token = ++activeRequest.current;
+    const forCustomer = customerId;
+    setGoogleWalletIssue(null);
+    setGoogleWalletOpened(false);
+    googleWalletLink.mutate(undefined, {
+      onSuccess: async (data) => {
+        googleWalletLink.reset();
+        if (!mounted.current || activeRequest.current !== token || forCustomer !== customerId) return;
+        const url = resolveGoogleWalletPassUrl(data?.path, getApiUrl());
+        if (!url) { setGoogleWalletIssue("failed"); return; }
+        try {
+          await Linking.openURL(url);
+          if (mounted.current && activeRequest.current === token) setGoogleWalletOpened(true);
+        } catch {
+          if (mounted.current && activeRequest.current === token) setGoogleWalletIssue("open");
+        }
+      },
+      onError: (err) => {
+        if (!mounted.current || activeRequest.current !== token) return;
+        const status = errorStatus(err);
+        setGoogleWalletIssue(status === 501 || status === 503 ? "unavailable" : "failed");
+      },
+    });
+  };
+
   const verificationRequired = query.data?.verificationRequired === true;
   if (query.data?.eligible === false && !verificationRequired) return null;
   const error = query.isError || provision.isError;
@@ -87,6 +119,12 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
     : walletIssue === "open" ? "We couldn’t open Safari to fetch your pass. Try again, or keep using the QR code above."
     : walletIssue === "failed" ? "We couldn’t prepare your pass. Try again, or keep using the QR code above."
     : opened ? "Safari opened your pass. Review it there and choose Add if you want it in Apple Wallet."
+    : null;
+  const googleWalletMessage =
+    googleWalletIssue === "unavailable" ? "Google Wallet isn’t set up yet. Your QR code above still works at the till."
+    : googleWalletIssue === "open" ? "We couldn’t open Google Wallet. Try again, or keep using the QR code above."
+    : googleWalletIssue === "failed" ? "We couldn’t prepare your pass. Try again, or keep using the QR code above."
+    : googleWalletOpened ? "Google Wallet opened. Review the pass and choose Add to save it."
     : null;
   return (
     <View testID="customer-till-card" style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -146,6 +184,30 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
               ) : null}
             </View>
           ) : null}
+          {Platform.OS === "android" ? (
+            <View style={[styles.wallet, { borderTopColor: colors.border }]}>
+              <Text style={[styles.note, { color: colors.textSecondary }]}>
+                Add this customer QR and your current membership details to Google Wallet.
+              </Text>
+              <Pressable testID="save-customer-pass-google" accessibilityRole="button"
+                accessibilityLabel="Add customer pass to Google Wallet"
+                accessibilityState={{ disabled: googleWalletLink.isPending, busy: googleWalletLink.isPending }}
+                disabled={googleWalletLink.isPending}
+                style={[styles.googleWalletButton, { opacity: googleWalletLink.isPending ? 0.6 : 1 }]}
+                onPress={saveGooglePass}>
+                {googleWalletLink.isPending ? (
+                  <ActivityIndicator accessibilityLabel="Preparing your Google Wallet pass" color={colors.tint} />
+                ) : (
+                  <Image source={require("../assets/google-wallet-button.png")}
+                    style={styles.googleWalletButtonImage} resizeMode="contain" accessible={false} />
+                )}
+              </Pressable>
+              {googleWalletMessage ? (
+                <Text accessibilityRole={googleWalletIssue ? "alert" : undefined} accessibilityLiveRegion="polite"
+                  style={[styles.note, { color: colors.textSecondary }]}>{googleWalletMessage}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </>
       ) : query.data?.eligible ? (
         <Pressable testID="activate-till-code" accessibilityRole="button" style={styles.button}
@@ -169,4 +231,6 @@ const styles = StyleSheet.create({
   buttonText: { fontFamily: "Montserrat_600SemiBold", fontSize: 15 },
   wallet: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 8 },
   outline: { borderWidth: 1, borderRadius: 12 },
+  googleWalletButton: { width: "100%", maxWidth: 283, minHeight: 50, justifyContent: "center", alignItems: "center", alignSelf: "center" },
+  googleWalletButtonImage: { width: "100%", aspectRatio: 283 / 50 },
 });

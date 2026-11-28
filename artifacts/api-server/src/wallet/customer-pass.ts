@@ -13,6 +13,7 @@ import {
 import { logger } from "../lib/logger";
 import { loadPassSigner, WalletPassError, type PassSigner } from "./pass-core";
 import { registerWalletPassHandlers } from "./pass-handlers";
+import { registerGoogleWalletPassHandlers } from "./google-wallet-handlers";
 import { createWalletUpdateService } from "./update-service";
 import { resolvePassDetails, unavailablePassCustomer } from "./pass-details";
 
@@ -105,5 +106,10 @@ export function registerCustomerWalletPass(app: Express, auth: RequestHandler) {
     updates: updates.prepare,
     secret: () => process.env.SESSION_SECRET,
     unexpectedFailure: () => logger.warn("Customer Wallet pass could not be prepared"),
+  });
+  registerGoogleWalletPassHandlers(app, auth, {
+    reference: customerReference,
+    details: currentDetails,
+    secret: () => process.env.SESSION_SECRET,
   });
 }

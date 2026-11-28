@@ -39,6 +39,11 @@ export interface CustomerAppleWalletPassLink {
   expiresAt: string;
 }
 
+export interface CustomerGoogleWalletPassLink {
+  path: string;
+  expiresAt: string;
+}
+
 export interface MembershipDirectoryEntry {
   id: number;
   status: string;
@@ -326,6 +331,15 @@ export type DownloadCustomerAppleWalletPassParams = {
 /**
  * @minLength 32
  * @maxLength 512
+ */
+token: string;
+};
+
+export type OpenCustomerGoogleWalletPassParams = {
+/**
+ * @minLength 32
+ * @maxLength 512
+ * @pattern ^[A-Za-z0-9_-]+$
  */
 token: string;
 };

@@ -21,6 +21,7 @@ import type {
 
 import type {
   CustomerAppleWalletPassLink,
+  CustomerGoogleWalletPassLink,
   CustomerTillCode,
   DownloadCustomerAppleWalletPassParams,
   GetMembershipDirectoryPageParams,
@@ -38,6 +39,7 @@ import type {
   MembershipMigrationReview,
   MembershipPosImport,
   MembershipReactivation,
+  OpenCustomerGoogleWalletPassParams,
   StaffMembershipChange,
   VipUpgradeCheckoutAction,
   VipUpgradeCheckoutResult,
@@ -715,6 +717,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateCustomerAppleWalletPassLinkMutationOptions(options));
     }
 
+export const getCreateCustomerGoogleWalletPassLinkUrl = () => {
+
+
+
+
+  return `/api/customers/me/google-wallet-pass-link`
+}
+
+export const createCustomerGoogleWalletPassLink = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerGoogleWalletPassLink> => {
+
+  return customFetch<CustomerGoogleWalletPassLink>(getCreateCustomerGoogleWalletPassLinkUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateCustomerGoogleWalletPassLinkMutationKey = () => ['createCustomerGoogleWalletPassLink'] as const;
+
+export const getCreateCustomerGoogleWalletPassLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>, TError,void, TContext> => {
+
+const mutationKey = getCreateCustomerGoogleWalletPassLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>, void> = () => {
+
+
+          return  createCustomerGoogleWalletPassLink(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerGoogleWalletPassLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>>
+
+    export type CreateCustomerGoogleWalletPassLinkMutationError = ErrorType<void>
+
+
+    export const useCreateCustomerGoogleWalletPassLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateCustomerGoogleWalletPassLinkMutationOptions(options));
+    }
+
 export const getDownloadCustomerAppleWalletPassUrl = (params: DownloadCustomerAppleWalletPassParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -781,6 +851,84 @@ export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<ty
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDownloadCustomerAppleWalletPassQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getOpenCustomerGoogleWalletPassUrl = (params: OpenCustomerGoogleWalletPassParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/wallet/google-customer-pass?${stringifiedParams}` : `/api/wallet/google-customer-pass`
+}
+
+export const openCustomerGoogleWalletPass = async (params: OpenCustomerGoogleWalletPassParams, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getOpenCustomerGoogleWalletPassUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenCustomerGoogleWalletPassQueryKey = (params?: OpenCustomerGoogleWalletPassParams,) => {
+    return [
+    `/api/wallet/google-customer-pass`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getOpenCustomerGoogleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(params: OpenCustomerGoogleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getOpenCustomerGoogleWalletPassQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>> = ({ signal }) => openCustomerGoogleWalletPass(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type OpenCustomerGoogleWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>>
+export type OpenCustomerGoogleWalletPassQueryError = ErrorType<void>
+
+
+
+export function useOpenCustomerGoogleWalletPass<TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(
+ params: OpenCustomerGoogleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getOpenCustomerGoogleWalletPassQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -7,6 +7,7 @@
  */
 
 export * from './customerAppleWalletPassLink';
+export * from './customerGoogleWalletPassLink';
 export * from './customerTillCode';
 export * from './downloadCustomerAppleWalletPassParams';
 export * from './getMembershipDirectoryPageParams';
@@ -36,6 +37,7 @@ export * from './membershipReactivation';
 export * from './membershipReactivationBillingFrequency';
 export * from './membershipReactivationOffer';
 export * from './membershipReactivationOfferFrequency';
+export * from './openCustomerGoogleWalletPassParams';
 export * from './pendingVipUpgrade';
 export * from './staffMembershipChange';
 export * from './staffMembershipChangeBillingFrequency';

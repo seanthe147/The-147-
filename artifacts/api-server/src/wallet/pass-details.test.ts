@@ -32,3 +32,15 @@ test("pass details preserve the difference between no linked loyalty account and
   assert.equal(resolvePassDetails(customer, reference, [match], null, [], new Date(), null).loyaltyPoints, null);
   assert.equal(resolvePassDetails(customer, reference, [match], null, []).loyaltyPoints, undefined);
 });
+
+test("verified Platinum Square group is displayed when no local subscription exists", () => {
+  const platinumGroup = "platinum-group";
+  const result = resolvePassDetails(
+    customer,
+    reference,
+    [{ ...match, group_ids: [platinumGroup] }],
+    null,
+    [{ name: "Platinum", tier: "platinum", squareCustomerGroupId: platinumGroup }],
+  );
+  assert.equal(result.membershipType, "Platinum");
+});

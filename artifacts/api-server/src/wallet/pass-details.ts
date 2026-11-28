@@ -29,7 +29,7 @@ export function resolvePassDetails(customer: PassCustomer | undefined, reference
   // A scheduled paid upgrade doesn't remove an existing invitation before it takes effect.
   // A held/cancelled/expired local subscription must never regain its label from stale Square groups.
   if (!subscription || ["pending", "pending_payment", "pending_start", "pending_upgrade"].includes(subscription.status)) {
-    const invitation = invitations.find(plan => ["vip", "staff", "staff_internal"].includes(plan.tier.toLowerCase()) &&
+    const invitation = invitations.find(plan => ["vip", "staff", "staff_internal", "platinum"].includes(plan.tier.toLowerCase()) &&
       plan.squareCustomerGroupId && matches[0].group_ids?.includes(plan.squareCustomerGroupId));
     if (invitation) membershipType = invitation.name;
   }

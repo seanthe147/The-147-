@@ -9,7 +9,7 @@ try {
   const external = Object.keys(JSON.parse(readFileSync("package.json", "utf8")).dependencies)
     .filter(name => !name.startsWith("@workspace/"));
   const outputs = [];
-  const available = ["pass-core", "pass-details", "update-protocol", "update-service"];
+  const available = ["pass-core", "pass-details", "update-protocol", "update-service", "google-wallet-core", "google-wallet-api", "google-wallet-handlers"];
   const suites = process.argv.length > 2 ? process.argv.slice(2) : available;
   if (suites.some(name => !available.includes(name))) throw new Error("Unknown Wallet test suite");
   for (const name of suites) {

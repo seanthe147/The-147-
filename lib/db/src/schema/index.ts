@@ -6,3 +6,4 @@ export * from './customer-till-references';
 export * from './customer-wallet-passes';
 export * from './customer-wallet-devices';
 export * from './customer-wallet-registrations';
+export * from './customer-google-wallet-passes';

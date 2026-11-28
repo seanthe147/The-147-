@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { db, pool, customerWalletDevices, customerWalletPasses } from "@workspace/db";
+import { db, pool, customerWalletDevices, customerWalletPasses, customerGoogleWalletPasses } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { decrypt } from "../encryption";
 import * as store from "./update-store";
+import * as googleStore from "./google-wallet-store";
 
-test("PostgreSQL preserves Wallet identity, authorization, registration ownership and durable revisions", async () => {
+test("PostgreSQL preserves Apple and Google Wallet pass identity and durable refresh work", async () => {
   try {
     const simultaneous = await Promise.all(Array.from({ length: 8 }, () =>
       store.ensureUpdatePass(1, "fixture-reference-customer-one")));
@@ -60,9 +61,36 @@ test("PostgreSQL preserves Wallet identity, authorization, registration ownershi
     await store.unregisterUpdateDevice(second.serial, device);
     await store.unregisterUpdateDevice(second.serial, anotherDevice);
     assert.equal((await db.select().from(customerWalletDevices)).length, 0);
+
+    const googleIssuer = "3388000000023195735";
+    const googlePasses = await Promise.all(Array.from({ length: 8 }, () =>
+      googleStore.ensureGoogleWalletPass(1, googleIssuer, "fixture-google-reference-one")));
+    assert.equal(new Set(googlePasses.map(pass => pass.objectId)).size, 1);
+    const googlePass = googlePasses[0];
+    assert.ok(googlePass.referenceEncrypted.startsWith("enc:"));
+    assert.equal(googleStore.decryptGoogleWalletReference(googlePass), "fixture-google-reference-one");
+    await assert.rejects(googleStore.ensureGoogleWalletPass(1, googleIssuer, "changed-google-reference"));
+    assert.equal(await googleStore.commitGoogleWalletPassContent(googlePass, "google-membership-one"), true);
+    assert.equal(await googleStore.commitGoogleWalletPassContent(googlePass, "stale-google-membership"), false);
+    const claims = await Promise.all([
+      googleStore.claimGoogleWalletPass(googlePass.objectId),
+      googleStore.claimGoogleWalletPass(googlePass.objectId),
+    ]);
+    assert.equal(claims.filter(Boolean).length, 1, "Only one worker can update a Google object at a time");
+    const claimedGooglePass = claims.find(Boolean)!;
+    await googleStore.finishGoogleWalletPass(claimedGooglePass, false);
+    await googleStore.queueGoogleWalletRefresh(1);
+    const dueGooglePasses = await googleStore.claimDueGoogleWalletPasses(10);
+    assert.deepEqual(dueGooglePasses.map(pass => pass.objectId), [googlePass.objectId]);
+    await googleStore.finishGoogleWalletPass(dueGooglePasses[0], false);
+
     await pool.query("DELETE FROM customers WHERE id=1");
     const retained = (await db.select().from(customerWalletPasses).where(eq(customerWalletPasses.serial, first.serial)))[0];
     assert.equal(retained.customerId, null, "An existing pass can still be voided after account deletion");
     assert.equal(store.passAuthorized(retained, `ApplePass ${token}`), true);
+    const retainedGooglePass = (await db.select().from(customerGoogleWalletPasses)
+      .where(eq(customerGoogleWalletPasses.objectId, googlePass.objectId)))[0];
+    assert.equal(retainedGooglePass.customerId, null, "An existing Google pass can be marked unavailable after account deletion");
+    assert.equal(googleStore.decryptGoogleWalletReference(retainedGooglePass), "fixture-google-reference-one");
   } finally { await pool.end(); }
 });

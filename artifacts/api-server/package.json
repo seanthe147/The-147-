@@ -10,6 +10,7 @@
     "typecheck": "pnpm --filter @workspace/db exec tsc -p tsconfig.json && pnpm --filter @workspace/api-zod exec tsc -p tsconfig.json && tsc -p tsconfig.json --noEmit",
     "test:push": "node --experimental-strip-types --test src/push-core.test.ts",
     "test:customer-wallet": "node run-customer-wallet-test.mjs && node run-customer-wallet-db-test.mjs",
+    "test:google-wallet": "node run-customer-wallet-test.mjs google-wallet-core google-wallet-api google-wallet-handlers",
     "test:customer-qr": "node run-customer-qr-test.mjs && node run-customer-qr-db-test.mjs",
     "test:staff-idle": "node --experimental-strip-types --test src/staff-idle-client.test.ts",
     "test:customer-order-history": "node --experimental-strip-types --test src/customer-order-history.test.ts",

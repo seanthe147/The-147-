@@ -127,6 +127,19 @@ paths:
         "403": { description: Customer pass not enabled for this account }
         "409": { description: Customer link or Square reference needs staff review }
         "503": { description: Pass signing is unavailable or Square could not be checked }
+  /customers/me/google-wallet-pass-link:
+    post:
+      operationId: createCustomerGoogleWalletPassLink
+      responses:
+        "200":
+          description: Short-lived link to open the customer's Google Wallet save flow
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerGoogleWalletPassLink" }
+        "401": { description: Sign in required }
+        "403": { description: Customer pass not enabled for this account }
+        "409": { description: Customer link or Square reference needs staff review }
+        "503": { description: Google Wallet setup is unavailable }
   /wallet/customer-pass:
     get:
       operationId: downloadCustomerAppleWalletPass
@@ -144,6 +157,22 @@ paths:
         "400": { description: Invalid pass link }
         "410": { description: Pass link expired }
         "503": { description: Pass signing is unavailable }
+  /wallet/google-customer-pass:
+    get:
+      operationId: openCustomerGoogleWalletPass
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+      responses:
+        "302":
+          description: Redirect to the Google Wallet save page
+          headers:
+            Location: { schema: { type: string, format: uri } }
+        "400": { description: Invalid pass link }
+        "410": { description: Pass link expired }
+        "503": { description: Google Wallet setup is unavailable }
   /staff/membership/directory:
     get:
       operationId: getMembershipDirectoryPage
@@ -457,6 +486,12 @@ components:
         reference: { type: ["string", "null"] }
         verificationRequired: { type: boolean }
     CustomerAppleWalletPassLink:
+      type: object
+      required: [path, expiresAt]
+      properties:
+        path: { type: string }
+        expiresAt: { type: string, format: date-time }
+    CustomerGoogleWalletPassLink:
       type: object
       required: [path, expiresAt]
       properties:

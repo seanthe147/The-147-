@@ -125,6 +125,12 @@ export const CreateCustomerAppleWalletPassLinkResponse = zod.object({
 })
 
 
+export const CreateCustomerGoogleWalletPassLinkResponse = zod.object({
+  "path": zod.string(),
+  "expiresAt": zod.coerce.date()
+})
+
+
 export const downloadCustomerAppleWalletPassQueryTokenMin = 32;
 export const downloadCustomerAppleWalletPassQueryTokenMax = 512;
 
@@ -135,6 +141,20 @@ export const DownloadCustomerAppleWalletPassQueryParams = zod.object({
 })
 
 export const DownloadCustomerAppleWalletPassResponse = zod.unknown()
+
+
+export const openCustomerGoogleWalletPassQueryTokenMin = 32;
+export const openCustomerGoogleWalletPassQueryTokenMax = 512;
+
+
+export const openCustomerGoogleWalletPassQueryTokenRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const OpenCustomerGoogleWalletPassQueryParams = zod.object({
+  "token": zod.coerce.string().min(openCustomerGoogleWalletPassQueryTokenMin).max(openCustomerGoogleWalletPassQueryTokenMax).regex(openCustomerGoogleWalletPassQueryTokenRegExp)
+})
+
+export const OpenCustomerGoogleWalletPassResponse = zod.void()
 
 
 

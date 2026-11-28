@@ -27,8 +27,8 @@ try {
   try {
     await pool.query("CREATE TABLE customers (id INTEGER PRIMARY KEY); INSERT INTO customers VALUES (1), (2)");
     const exported = run("pnpm", ["--filter", "@workspace/db", "exec", "drizzle-kit", "export", "--config", "./drizzle.config.ts"]);
-    const statements = exported.stdout.split(";").filter(statement =>
-      /CREATE TABLE "customer_wallet_|ALTER TABLE "customer_wallet_|CREATE (?:UNIQUE )?INDEX .* ON "customer_wallet_/.test(statement));
+  const statements = exported.stdout.split(";").filter(statement =>
+      /CREATE TABLE "(?:customer_wallet_|customer_google_wallet_)|ALTER TABLE "(?:customer_wallet_|customer_google_wallet_)|CREATE (?:UNIQUE )?INDEX .* ON "(?:customer_wallet_|customer_google_wallet_)/.test(statement));
     assert.ok(statements.length >= 8, "Wallet tables, foreign keys and indexes must come from the actual schema");
     for (const statement of statements) await pool.query(statement);
   } finally { await pool.end(); }

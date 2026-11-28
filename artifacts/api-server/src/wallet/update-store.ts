@@ -112,4 +112,11 @@ export async function queueWalletMembershipRefresh(customerId: number) {
     // A Wallet outage must never undo a membership/payment operation.
     logger.warn("Wallet membership refresh could not be queued; periodic reconciliation will retry");
   }
+  try {
+    const googleWallet = await import("./google-wallet-store");
+    await googleWallet.queueGoogleWalletRefresh(customerId);
+  } catch {
+    // Google Wallet is an independent display mirror; never couple it to billing.
+    logger.warn("Google Wallet refresh could not be queued; periodic reconciliation will retry");
+  }
 }
