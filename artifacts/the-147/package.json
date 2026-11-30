@@ -11,8 +11,8 @@
     "build": "node scripts/build.js",
     "serve": "node server/serve.js",
     "typecheck": "pnpm --filter @workspace/api-client-react exec tsc -p tsconfig.json && tsc -p tsconfig.json --noEmit",
-    "eas-build-pre-install": "node scripts/prepare-android-firebase.js",
-    "build:android": "pnpm --dir ../.. run validate:release && EAS_SKIP_AUTO_FINGERPRINT=1 eas build --platform android --profile production --non-interactive",
+    "eas-build-pre-install": "node scripts/check-android-source.js --eas-production && node scripts/prepare-android-firebase.js",
+    "build:android": "pnpm run prebuild:check && EAS_SKIP_AUTO_FINGERPRINT=1 eas build --platform android --profile production --non-interactive",
     "build:android:preview": "EAS_SKIP_AUTO_FINGERPRINT=1 eas build --platform android --profile preview --non-interactive",
     "update:production": "pnpm --dir ../.. run validate:release && EAS_SKIP_AUTO_FINGERPRINT=1 eas update --channel production --message",
     "update:preview": "EAS_SKIP_AUTO_FINGERPRINT=1 eas update --channel preview --message",
@@ -31,6 +31,7 @@
     "test:appearance": "node --experimental-strip-types --test lib/appearance.test.ts components/squarePaymentSheetHtml.test.ts",
     "prebuild:check": "pnpm --dir ../.. run validate:release && node scripts/prebuild-check.js",
     "test:android-firebase": "node --test scripts/prepare-android-firebase.test.js",
+    "test:android-source": "node --test scripts/check-android-source.test.js",
     "test:build-toolchain": "node --test scripts/check-build-toolchain.test.js",
     "check-expo-config": "expo config --type introspect",
     "check-expo-deps": "CI=true expo install --check"

@@ -184,7 +184,7 @@ Play Console once. After that, the configured production submit profile publishe
 the latest AAB to the production track:
 
 ```bash
-EAS_SKIP_AUTO_FINGERPRINT=1 eas build --platform android --profile production
+pnpm --filter @workspace/the-147 run build:android
 EAS_SKIP_AUTO_FINGERPRINT=1 eas submit --platform android --profile production --latest
 ```
 

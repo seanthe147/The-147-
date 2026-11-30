@@ -2,6 +2,21 @@
 
 **Status: BUILT, NOT PUBLISHED.** The fourth approved Android attempt produced a signed production app bundle. Its package, release identity, source commit, SDK, and store distribution were verified. The Google Play submission request failed credential-field validation before starting an upload; no submission ID was returned. Native device journeys remain untested.
 
+## Source freshness gate
+
+Before a production Android cloud build, `pnpm --filter @workspace/the-147 run build:android` runs the release preflight before requesting the cloud build. It fetches current `origin/main` and checks that the selected source commit contains it. The pre-install hook repeats this check for Android production builds as a fallback.
+
+If the source is stale, update the selected release branch without rewriting its history:
+
+```bash
+git fetch origin main
+git merge --no-edit FETCH_HEAD
+git push origin HEAD
+pnpm --filter @workspace/the-147 run prebuild:check
+```
+
+The preflight stops before the cloud request when the source is stale or current `main` cannot be verified. Do not bypass it with a direct `eas build` command.
+
 ## Intended release
 
 - App: The 147, package `com.the147bradford.venue`.

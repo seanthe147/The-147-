@@ -33,6 +33,13 @@ function git(args) {
   });
 }
 
+const { checkAndroidSource } = require("./check-android-source");
+try {
+  checkAndroidSource({ repoRoot });
+} catch (error) {
+  errors.push(error.message);
+}
+
 const archiveFiles = git([
   "ls-files",
   "--cached",
