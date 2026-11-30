@@ -21,6 +21,12 @@ Receipt-printer scope includes automatic printing after confirmed payment, expli
 
 **How to apply:** Require server-confirmed payment and authoritative order totals for paid receipts. Clearly label simulated receipts; never auto-retry an uncertain print job. Physical printer acceptance requires a new native APK and a TS2 test.
 
+The owner requested an 18+ badge on alcoholic kiosk products. The badge is a warning, not proof of age or permission to complete an alcohol sale.
+
+**Why:** Alcohol products need to be distinguishable on the self-service menu. Imported catalogue descriptions are not reliable alcohol declarations: regular Baby Guinness and VK Apple products were described as 0% ABV.
+
+**How to apply:** Retain explicit staff age-restriction flags and distinguish clearly named alcohol-free products from regular alcoholic products. Do not remove warnings merely because imported descriptive text says 0% ABV; recipe-specific uncertainties need staff confirmation.
+
 The test kiosk may read the published public menu, but orders, payments, prize redemption and opening-status scenarios must remain simulated.
 
 **Why:** The owner explicitly asked to make the live menu work in the test kiosk on 2026-11-30; this is separate from the live-ordering APK.

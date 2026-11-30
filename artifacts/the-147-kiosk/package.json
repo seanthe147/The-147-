@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL:-https://$REPLIT_DEV_DOMAIN/api} REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --localhost --port ${PORT:?PORT is required}",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:trial": "node --experimental-strip-types --test lib/api-target.test.mjs lib/receipt-format.test.mjs scripts/validate-trial.test.mjs scripts/trial-plugin.test.cjs scripts/metro-isolation.test.cjs",
+    "test:trial": "node --experimental-strip-types --test lib/api-target.test.mjs lib/alcohol-badges.test.mjs lib/receipt-format.test.mjs scripts/validate-trial.test.mjs scripts/trial-plugin.test.cjs scripts/metro-isolation.test.cjs",
     "check:printer-native": "node scripts/check-printer-native.mjs",
     "trial:web": "node scripts/export-trial-web.mjs",
     "eas-build-pre-install": "node scripts/validate-trial.cjs",

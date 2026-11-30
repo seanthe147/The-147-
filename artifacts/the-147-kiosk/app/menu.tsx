@@ -28,6 +28,7 @@ import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
+import { withAlcoholBadges } from "@/lib/alcohol-badges";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -68,7 +69,7 @@ function groupByParentId(items: MenuItem[]): MenuItem[] {
     const group = map.get(id)!;
     if (group.length === 1) return group[0];
     const sorted = [...group].sort((a, b) => a.price - b.price);
-    return { ...sorted[0], price: sorted[0].price, variants: sorted };
+    return { ...sorted[0], price: sorted[0].price, variants: sorted, is18Plus: sorted.some(variant => variant.is18Plus) };
   });
 }
 
@@ -360,6 +361,7 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
   return (
     <Pressable
       testID={`product-tile-${item.id}`}
+      accessibilityLabel={item.is18Plus ? `${item.name}, 18 plus, age restricted` : item.name}
       onPress={() => !blocked && onPress(item)}
       style={({ pressed }) => [
         cardStyles.card,
@@ -392,6 +394,9 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
           <Text style={[cardStyles.price, blocked && { color: "rgba(255,255,255,0.3)" }]}>
             {priceLabel()}
           </Text>
+          {item.is18Plus && <View testID={`age-badge-${item.id}`} style={cardStyles.ageBadge}>
+            <Text style={cardStyles.ageBadgeText}>18+</Text>
+          </View>}
           {quantity > 0 && !blocked && (
             <View style={cardStyles.qtyBadge}>
               <Text style={cardStyles.qtyBadgeText}>{quantity}</Text>
@@ -470,7 +475,7 @@ export default function MenuScreen() {
   const allCategories = useMemo<MenuCategory[]>(() => {
     if (!categories) return [];
     const flat: MenuCategory[] = [];
-    for (const cat of categories) {
+    for (const cat of withAlcoholBadges(categories)) {
       if (cat.kioskHidden) continue;
       const visibleItems = (cat.items ?? []).filter((i) => !i.kioskHidden);
       flat.push({ ...cat, items: groupByParentId(visibleItems) });
@@ -976,6 +981,22 @@ const cardStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     color: Colors.brand.gold,
+  },
+  ageBadge: {
+    minWidth: 36,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.brand.red,
+    borderWidth: 1,
+    borderColor: Colors.brand.white,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 6,
+  },
+  ageBadgeText: {
+    color: Colors.brand.white,
+    fontWeight: "800",
+    fontSize: 14,
   },
   qtyBadge: {
     width: 26,
