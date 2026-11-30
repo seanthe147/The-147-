@@ -1,3 +1,13 @@
+import { trialApiBase } from "./api-target.ts";
+
+test("browser trial stays on its own origin while native keeps the configured target", () => {
+  const configured = "https://dev.example.test/kiosk-trial/api";
+  assert.equal(trialApiBase(configured, "https://expo.example.test"), "https://expo.example.test/kiosk-trial/api");
+  assert.equal(trialApiBase(configured), configured);
+  assert.throws(() => trialApiBase("https://live.example.test/api", "https://expo.example.test"));
+  assert.throws(() => trialApiBase(undefined, "https://expo.example.test"));
+  assert.throws(() => trialApiBase(configured, "http://expo.example.test"));
+});
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { validateApiBase, resolveApiRoute, assertTrialIdentity } from "./api-target.ts";

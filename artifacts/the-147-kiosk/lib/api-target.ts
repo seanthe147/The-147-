@@ -1,5 +1,14 @@
 export const TRIAL_API_PATH = "/kiosk-trial/api";
 
+export function trialApiBase(configuredBase: string | undefined, browserOrigin?: string): string {
+  // Validate the configured target even on web: never mask an unsafe build.
+  if (!configuredBase) throw new Error("EXPO_PUBLIC_API_BASE_URL is not set");
+  const configured = validateApiBase(configuredBase, "trial");
+  return browserOrigin
+    ? validateApiBase(`${new URL(browserOrigin).origin}${TRIAL_API_PATH}`, "trial")
+    : configured;
+}
+
 export function validateApiBase(base: string, mode?: string): string {
   if (mode !== undefined && mode !== "" && mode !== "live" && mode !== "trial") {
     throw new Error("Unknown kiosk mode; use live or trial");

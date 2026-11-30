@@ -1,14 +1,17 @@
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
-import { assertTrialIdentity, resolveApiRoute, validateApiBase } from "./api-target";
+import { assertTrialIdentity, resolveApiRoute, trialApiBase, validateApiBase } from "./api-target";
 
 export const IS_TRIAL = process.env.EXPO_PUBLIC_KIOSK_MODE === "trial";
 const MODE = process.env.EXPO_PUBLIC_KIOSK_MODE;
 
 export function getApiUrl(): string {
   const apiBase = IS_TRIAL
-    ? process.env.EXPO_PUBLIC_API_BASE_URL
+    ? trialApiBase(
+        process.env.EXPO_PUBLIC_API_BASE_URL,
+        Platform.OS === "web" && typeof window !== "undefined" ? window.location.origin : undefined
+      )
     : Platform.OS === "web" && typeof window !== "undefined"
       ? window.location.origin
       : process.env.EXPO_PUBLIC_API_BASE_URL;

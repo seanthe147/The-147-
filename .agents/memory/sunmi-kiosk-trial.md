@@ -20,3 +20,9 @@ Verify the actual rendered kiosk before sharing a browser link; a successful HTM
 **Why:** The customer app owns the root preview. A second Metro page can return kiosk HTML but load root-relative scripts from the customer app, producing a blank screen.
 
 **How to apply:** Prefer the isolated static trial browser export for simulation, and verify it with a screenshot. Do not infer a kiosk URL from its port or treat a browser preview as live ordering.
+
+Browser trials must use the page's origin for the isolated API, while native trials retain their explicitly configured HTTPS target.
+
+**Why:** Replit's Expo and regular development domains differ. Cross-origin calls from the Expo preview were blocked even though the trial API was healthy, so a welcome-screen screenshot alone missed the broken menu.
+
+**How to apply:** Keep the trial-only API prefix and identity checks; verify opening the menu on the actual shared origin, not just loading the welcome screen.
