@@ -25,3 +25,16 @@ run = [ "pnpm", "--filter", "@workspace/the-147", "run", "serve" ]
 [services.env]
 PORT = "19289"
 BASE_PATH = "/"
+
+
+[[services]]
+name = "kiosk"
+paths = [ "/the-147-kiosk/" ]
+localPort = 19390
+
+[services.development]
+run = "EXPO_PUBLIC_KIOSK_MODE=trial EXPO_PUBLIC_API_BASE_URL=https://$REPLIT_DEV_DOMAIN/kiosk-trial/api EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN pnpm --filter @workspace/the-147-kiosk run dev"
+
+[services.env]
+PORT = "19390"
+BASE_PATH = "/the-147-kiosk/"
