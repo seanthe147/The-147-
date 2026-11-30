@@ -16,7 +16,7 @@
 - [Square menu category selection](square-menu-categories.md) — items can belong to multiple Square category trees; prefer app-configured categories and honor hidden assignments across all trees
 - [Staff-auth e2e testing recipe](staff-e2e-testing.md) — temp staff_sessions insert, correct column/field names, encrypted-PII cleanup gotcha
 - [Private push destination ownership](private-push-destinations.md) — never treat public token registration as device attestation; bind private pushes through authenticated accounts
-- [Expo Launch Node runtime](expo-launch-node-runtime.md) — Replit iOS publishing and direct EAS builds read separate profiles; keep their Node versions aligned
+- [Expo Launch Node runtime](expo-launch-node-runtime.md) — Replit and Expo cloud builds use separate profiles; keep runtimes/images aligned and verify actual build logs
 - [App Store release versions](app-store-release-versions.md) — closed approved versions require a new release version, not just a higher build number.
 - [Android releases](android-release-workflow.md) — existing Expo build/manual Play upload process; verify remote source and used version codes before building.
 - [pnpm ignored-audit behavior](pnpm-audit-ignored.md) — plain audit exits 0 for configured exceptions, while JSON mode still exits 1 and counts ignored findings
@@ -29,6 +29,7 @@
 - [Native analytics provider](native-analytics.md) — native funnel events use EU-hosted PostHog with anonymous IDs; web remains on Replit-hosted Umami
 - [Expo native manifest verification](expo-native-manifest-verification.md) — verify config-plugin Android changes via temporary prebuild, not config-only introspection
 - [Expo iOS 27 readiness](expo-ios-27-readiness.md) — verify scene support in generated native output and follow SDK 56+ Expo Router import/child rules
+- [Expo cloud build source](expo-cloud-build-source.md) — verify the linked GitHub ref matches the audited workspace before requesting a metered build
 - [Expo native touch layout](expo-native-touch-layout.md) — root gesture-handler containers must fill the screen or native descendant hit testing can fail
 - [Banner destination compatibility](banner-destinations.md) — preserve historical destination spellings on reads; normalize new writes without recreating stored banners
 - [Bookable pool tables](booking-pool-tables.md) — offer Pool Tables 1–5 and show pool pricing as £1 per game, never per hour
@@ -39,3 +40,5 @@
 - [Expo static publish Metro startup](expo-static-publish-metro-startup.md) — cold Metro startup can exceed 60 seconds before bundling begins, even when the code is healthy
 - [Dependency compatibility](dependency-remediation-compatibility.md) — exercise codegen and asset processing; type checks miss export-shape breaks and scanners miss local backports
 - [Loyalty read freshness](loyalty-read-freshness.md) — cache reconciliation freshness, never balance; periodically recheck duplicate accounts and preserve mappings on provider failures.
+- [Expo budget confirmation](expo-budget-confirmation.md) — native and chat approval previews bind different modes; obtain a matching preview before asking for approval
+- [Google Play access](google-play-access.md) — distinguish a misconfigured connector host from OAuth failure, reviews permissions, and production release authority
