@@ -107,7 +107,8 @@ Do not run EAS CLI commands or submit the kiosk to Google Play for this trial.
    Workspace changes alone do not update the cloud build source.
 4. Request **Android / trial / internal APK / auto-submit false**. The trial
    profile pins Node, pnpm and the documented SDK 54 Java 17 Android image.
-   It uses channel `sunmi-trial`, with the existing package identity.
+   It uses channel `sunmi-trial`, with the existing package identity and the
+   supported Ubuntu 24.04 / Java 17 / NDK r27b image (Expo's SDK 54 image).
 5. The pre-install guard rejects missing or non-trial API addresses.
    The runtime rejects trial-to-live URL mismatches, checks the simulation
    marker on every response and rechecks server identity before every write.
