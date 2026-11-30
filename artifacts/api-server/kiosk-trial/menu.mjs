@@ -1,4 +1,4 @@
-// Deliberately synthetic catalog. Never load customer or Square catalog data here.
+// Synthetic fixture catalog for deterministic tests; the read-only live source is separate.
 const item = (id, name, price, extra = {}) => ({
   id, variationId: `${id}-regular`, name, price, description: "Trial item — not a real order",
   ...extra,

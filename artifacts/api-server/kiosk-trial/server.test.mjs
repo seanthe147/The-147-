@@ -3,6 +3,81 @@ import assert from "node:assert/strict";
 import { createTrialServer } from "./server.mjs";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { createLiveMenuLoader, LIVE_MENU_URL } from "./live-menu.mjs";
+
+test("live menu reads are fixed, cached and filtered; failures never fall back", async () => {
+  let calls = 0;
+  let clock = 0;
+  let failed = false;
+  const loader = createLiveMenuLoader({
+    now: () => clock,
+    fetchMenu: async (url, options) => {
+      calls++;
+      assert.equal(url, LIVE_MENU_URL);
+      assert.equal(options.method, "GET");
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.body, undefined);
+      assert.equal(options.headers.Authorization, undefined);
+      return { ok: !failed, json: async () => [
+        { id: "visible", name: "Drinks", items: [
+          { name: "Real drink", variationId: "real-drink", price: 375 },
+          { name: "Hidden", variationId: "hidden", price: 100, kioskHidden: true },
+        ] },
+        { id: "hidden-category", name: "Hidden category", kioskHidden: true, items: [] },
+      ] };
+    },
+  });
+  const [first, second] = await Promise.all([loader(), loader()]);
+  assert.equal(calls, 1);
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].items.length, 1);
+  await loader();
+  assert.equal(calls, 1);
+  clock = 60_001;
+  failed = true;
+  await assert.rejects(loader(), /unavailable/);
+  failed = false;
+  assert.equal((await loader())[0].items[0].name, "Real drink");
+  const malformed = createLiveMenuLoader({ fetchMenu: async () => ({ ok: true, json: async () => ({ error: true }) }) });
+  await assert.rejects(malformed(), /invalid/);
+});
+
+test("live catalogue checkout remains simulated, repriced and fails closed on menu errors", async t => {
+  let failed = false;
+  const server = createTrialServer({
+    menuSource: "live",
+    loadMenu: async () => {
+      if (failed) throw Error("unavailable");
+      return [{ id: "real-category", name: "Drinks", isKitchen: false, items: [
+        { id: "real-item", name: "Real drink", variationId: "real-drink", price: 375,
+          modifiers: [{ options: [{ id: "real-extra", name: "Extra", price: 25 }] }] },
+      ] }];
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.destroyTrialConnections(); server.close(); });
+  const base = `http://127.0.0.1:${server.address().port}/kiosk-trial/api`;
+  const cart = { customerName: "Test guest", tableNumber: "12", items: [
+    { variationId: "real-drink", quantity: 2, price: 1, modifiers: [{ catalogObjectId: "real-extra", price: 0 }] },
+  ] };
+  const checkout = () => fetch(`${base}/orders/kiosk-checkout`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cart),
+  });
+  const identity = await (await fetch(`${base}/healthz`)).json();
+  assert.equal(identity.menuSource, "live");
+  assert.equal(identity.livePayments, false);
+  assert.equal((await (await fetch(`${base}/menu`)).json())[0].items[0].name, "Real drink");
+  const result = await (await checkout()).json();
+  assert.equal(result.simulated, true);
+  assert.equal(result.totalPence, 800);
+  failed = true;
+  assert.equal((await fetch(`${base}/menu`)).status, 503);
+  assert.equal((await checkout()).status, 503);
+  assert.equal((await (await fetch(`${base}/healthz`)).json()).orderCount, 1);
+});
 
 test("complete isolated kiosk API scenarios without real integrations", async t => {
   const server = createTrialServer();

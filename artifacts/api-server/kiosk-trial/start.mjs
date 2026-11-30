@@ -10,6 +10,8 @@ const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", imp
     PORT: process.env.PORT,
     NODE_ENV: "development",
     KIOSK_TRIAL_ENABLED: "1",
+    // Only the public GET menu is read live; all writes stay in this simulation.
+    KIOSK_TRIAL_MENU_SOURCE: "live",
   },
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

@@ -7,6 +7,10 @@ Base path: `/kiosk-trial/api`. Every response includes
 `X-Kiosk-Trial: simulation-only`. Unknown routes return 404, never proxy.
 No database or external-provider modules are imported. Its launcher passes only
 PATH, PORT and development/trial flags, not inherited provider credentials.
+The development launcher selects a read-only live menu source: one fixed public
+`GET https://the147bradford.replit.app/api/menu`, no redirects or credentials.
+Successful reads are cached for 60 seconds and concurrent reads are coalesced.
+Failures after cache expiry return 503, never sample data or a live checkout fallback.
 
 ## Test-only endpoints
 
@@ -20,12 +24,14 @@ PATH, PORT and development/trial flags, not inherited provider credentials.
 
 ## Mirrored kiosk endpoints
 
-- `GET /menu`: synthetic category array using the kiosk's existing menu types.
+- `GET /menu`: live public category array in the launched preview, with kiosk-hidden
+  categories/items excluded. Unit tests default to the synthetic fixture catalogue.
+  Health includes `menuSource: "live" | "sample"`.
 - `GET /ordering-status`: existing `enabled`, `kitchenOpen`, `barOpen` booleans
   with explanatory test reasons.
 - `POST /orders/kiosk-checkout`: existing cart, name, table and optional phone
   request. Requires known trial variations/modifiers and positive quantities;
-  prices are calculated from the fixture catalog, not caller prices.
+  prices are calculated from the selected menu source, not caller prices.
   Returns `appOrderId`, `ticketNumber`, `terminalCheckoutPushed`,
   `terminalProvider`, plus `simulated: true` and `totalPence`.
   Terminal failure returns 503 with `terminalUnavailable: true`;

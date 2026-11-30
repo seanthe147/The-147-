@@ -5,6 +5,7 @@ import pathUtil from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
 import { menu } from "./menu.mjs";
+import { createLiveMenuLoader } from "./live-menu.mjs";
 
 export const API_PATH = "/kiosk-trial/api";
 export const scenarios = [
@@ -12,7 +13,7 @@ export const scenarios = [
   "terminal-offline", "server-error", "timeout",
 ];
 
-export function createTrialServer() {
+export function createTrialServer({ loadMenu = async () => menu, menuSource = "sample" } = {}) {
   let scenario = "normal";
   let provider = "square";
   let ticket = 9000;
@@ -31,7 +32,13 @@ export function createTrialServer() {
     kitchenReason: "Trial: kitchen is closed",
     barReason: "Trial: bar is closed",
   });
-  const state = () => ({ mode: "kiosk-trial", simulated: true, livePayments: false, scenario, provider, orderCount });
+  const state = () => ({ mode: "kiosk-trial", simulated: true, livePayments: false, menuSource, scenario, provider, orderCount });
+  async function catalog(res) {
+    try { return await loadMenu(); } catch {
+      json(res, 503, { message: "Live menu unavailable. Please try again; checkout remains simulated." });
+      return null;
+    }
+  }
   async function body(req) {
     let size = 0;
     const chunks = [];
@@ -105,7 +112,11 @@ export function createTrialServer() {
         res.on("close", () => clearTimeout(timer));
         return;
       }
-      if (req.method === "GET" && path === `${API_PATH}/menu`) return json(res, 200, menu);
+      if (req.method === "GET" && path === `${API_PATH}/menu`) {
+        const currentMenu = await catalog(res);
+        if (currentMenu) return json(res, 200, currentMenu);
+        return;
+      }
       if (req.method === "GET" && path === `${API_PATH}/ordering-status`) return json(res, 200, status());
       if (req.method === "POST" && path === `${API_PATH}/kiosk/redeem-prize-code`) {
         const value = await body(req);
@@ -121,11 +132,13 @@ export function createTrialServer() {
           return json(res, 400, { message: "Add items, a test name and a table number" });
         }
         if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
+        const currentMenu = await catalog(res);
+        if (!currentMenu) return;
         let totalPence = 0;
         let kitchenClosed = false;
         let barClosed = false;
         for (const line of value.items) {
-          const category = menu.find(c => c.items.some(i => i.variationId === line.variationId));
+          const category = currentMenu.find(c => c.items.some(i => i.variationId === line.variationId));
           const product = category?.items.find(i => i.variationId === line.variationId);
           if (!product || product.soldOut || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) {
             return json(res, 400, { message: "Invalid or unavailable trial item" });
@@ -171,7 +184,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT);
   if (!Number.isInteger(port) || port < 1) throw new Error("PORT must be supplied by the trial workflow");
   const logger = pino();
-  const server = createTrialServer();
-  server.listen(port, "0.0.0.0", () => logger.info({ port }, "Kiosk simulation listening; no live integrations"));
+  const liveMenu = process.env.KIOSK_TRIAL_MENU_SOURCE === "live";
+  const server = createTrialServer(liveMenu ? { loadMenu: createLiveMenuLoader(), menuSource: "live" } : {});
+  server.listen(port, "0.0.0.0", () => logger.info({ port, menuSource: liveMenu ? "live" : "sample" }, "Kiosk simulation listening; live ordering and payments disabled"));
   process.on("SIGTERM", () => { server.destroyTrialConnections(); server.close(); });
 }

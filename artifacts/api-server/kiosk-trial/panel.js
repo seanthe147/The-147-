@@ -4,7 +4,7 @@ async function show(response) {
   const state = await response.json();
   document.querySelector("#scenario").value = state.scenario;
   document.querySelector("#provider").value = state.provider;
-  status.textContent = `SIMULATION ONLY\nScenario: ${state.scenario}\nTerminal response: ${state.provider}\nSimulated checkouts: ${state.orderCount}\nLive payments: disabled`;
+  status.textContent = `SIMULATION ONLY\nMenu: ${state.menuSource === "live" ? "Live public menu (read only)" : "Sample menu"}\nScenario: ${state.scenario}\nTerminal response: ${state.provider}\nSimulated checkouts: ${state.orderCount}\nLive payments: disabled`;
 }
 async function apply(reset) {
   try {

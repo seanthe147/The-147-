@@ -11,9 +11,15 @@ The owner reports the trial Sunmi TS2 runs Android 9 with a 1920 × 1080 screen.
 
 An isolated checkout simulation does not prove the paired Square/Teya terminal connection.
 
-**Why:** The approved trial excludes live customer orders/payments and direct Sunmi reader/printer integration.
+**Why:** The approved trial excludes live customer orders/payments and direct Sunmi reader/printer integration. The owner subsequently requested the live menu in the test kiosk, not live checkout there.
 
 **How to apply:** Keep simulated checkout evidence separate from physical-device and provider-sandbox acceptance. Do not close the hardware trial based on browser tests or JavaScript export alone.
+
+The test kiosk may read the published public menu, but orders, payments, prize redemption and opening-status scenarios must remain simulated.
+
+**Why:** The owner explicitly asked to make the live menu work in the test kiosk on 2026-11-30; this is separate from the live-ordering APK.
+
+**How to apply:** Keep catalogue access read-only and credential-free. Do not use real payment/order routes or real prize redemption to make a catalogue preview work.
 
 Verify the actual rendered kiosk before sharing a browser link; a successful HTML response or kiosk page title is insufficient.
 

@@ -19,7 +19,7 @@ function KioskSession() {
     return () => setOnIdle(null);
   }, [setOnIdle, clearCart, router]);
   return <>
-    {IS_TRIAL && <Text style={{ backgroundColor: Colors.brand.gold, color: Colors.brand.dark, textAlign: "center", padding: 8, fontWeight: "700" }}>TEST MODE · No real orders or payments · Sample menu</Text>}
+    {IS_TRIAL && <Text style={{ backgroundColor: Colors.brand.gold, color: Colors.brand.dark, textAlign: "center", padding: 8, fontWeight: "700" }}>TEST MODE · No real orders or payments · Menu preview</Text>}
     <Stack screenOptions={{ headerShown: false, animation: "none" }} />
   </>;
 }
