@@ -19,6 +19,8 @@ import { useKiosk } from "@/contexts/KioskContext";
 import { useResponsive } from "@/hooks/useResponsive";
 import { IS_TRIAL, kioskFetch } from "@/lib/query-client";
 import Colors from "@/constants/colors";
+import { KioskReceiptPanel } from "./KioskReceiptPanel";
+import type { KioskReceipt } from "@workspace/api-client-react";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -84,8 +86,11 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     ticketNumber: number;
     appOrderId: number;
     terminalPushed: boolean;
+    receiptToken?: string;
+    testReceipt?: KioskReceipt;
   } | null>(null);
-  const [countdown, setCountdown] = useState(20);
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [countdown, setCountdown] = useState(60);
 
   const reset = useCallback(() => {
     setStep("cart");
@@ -94,7 +99,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     setPhone("");
     setSubmitting(false);
     setConfirmation(null);
-    setCountdown(20);
+    setCountdown(60);
+    setReceiptBusy(false);
   }, []);
 
   useEffect(() => {
@@ -102,8 +108,15 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   }, [visible, reset]);
 
   useEffect(() => {
-    if (step !== "confirmation") return;
-    setCountdown(20);
+    if (!visible || !receiptBusy) return;
+    resetIdle();
+    const timer = setInterval(resetIdle, 5000);
+    return () => clearInterval(timer);
+  }, [visible, receiptBusy, resetIdle]);
+
+  useEffect(() => {
+    if (step !== "confirmation" || receiptBusy) return;
+    setCountdown(60);
     const interval = setInterval(() => {
       setCountdown((n) => {
         if (n <= 1) {
@@ -116,7 +129,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       });
     }, 1000);
     return () => clearInterval(interval);
-  }, [step, clearCart, onClose, showAttract]);
+  }, [step, receiptBusy, clearCart, onClose, showAttract]);
 
   const canContinue = items.length > 0;
   const canSubmit =
@@ -171,6 +184,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         ticketNumber: Number(data.ticketNumber),
         appOrderId: Number(data.appOrderId),
         terminalPushed: !!data.terminalCheckoutPushed,
+        receiptToken: typeof data.receiptToken === "string" ? data.receiptToken : undefined,
+        testReceipt: data.receipt?.simulated === true ? data.receipt : undefined,
       });
       setStep("confirmation");
     } catch (err: any) {
@@ -439,7 +454,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const renderConfirmationStep = () => {
     if (!confirmation) return null;
     return (
-      <View style={[styles.confirmWrap, isTablet && { padding: 48 }]}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.confirmWrap, isTablet && { padding: 32 }]}>
         <View style={[styles.confirmCheck, isTablet && { width: 128, height: 128, borderRadius: 64 }]}>
           <Ionicons name="checkmark" size={isTablet ? 88 : 64} color="#fff" />
         </View>
@@ -457,8 +472,10 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
             {confirmation.ticketNumber}
           </Text>
         </View>
+        <KioskReceiptPanel orderId={confirmation.appOrderId} receiptToken={confirmation.receiptToken}
+          testReceipt={confirmation.testReceipt} onBusyChange={setReceiptBusy} />
         <Text style={[styles.confirmFooter, isTablet && { fontSize: 16 }]}>
-          Returning to start screen in {countdown}s
+          {receiptBusy ? "Please wait — checking payment or printing your receipt" : `Returning to start screen in ${countdown}s`}
         </Text>
         <Pressable
           style={({ pressed }) => [
@@ -474,7 +491,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         >
           <Text style={[styles.primaryBtnText, isTablet && { fontSize: 22 }]}>Done</Text>
         </Pressable>
-      </View>
+      </ScrollView>
     );
   };
 
@@ -561,7 +578,7 @@ const styles = StyleSheet.create({
   ghostBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1.5, borderColor: Colors.brand.blue, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 24 },
   ghostBtnTablet: { paddingVertical: 18, borderRadius: 18 },
   ghostBtnText: { fontSize: 16, fontWeight: "600", color: Colors.brand.blue },
-  confirmWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  confirmWrap: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   confirmCheck: { width: 100, height: 100, borderRadius: 50, backgroundColor: Colors.brand.blue, alignItems: "center", justifyContent: "center" },
   confirmHeading: { fontSize: 32, fontWeight: "800", color: "#FFFFFF", marginTop: 20 },
   confirmSub: { fontSize: 18, color: "rgba(255,255,255,0.55)", textAlign: "center", marginTop: 10, maxWidth: 480 },

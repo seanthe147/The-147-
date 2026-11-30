@@ -9,6 +9,43 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Read payment status and receipt using an order-scoped secret
+ */
+
+export const getKioskReceiptBodyReceiptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const GetKioskReceiptBody = zod.object({
+  "orderId": zod.int().min(1),
+  "receiptToken": zod.string().regex(getKioskReceiptBodyReceiptTokenRegExp)
+})
+
+export const getKioskReceiptResponseReceiptTotalPenceMin = 0;
+
+export const getKioskReceiptResponseReceiptLinesItemTotalPenceMin = 0;
+
+
+
+export const GetKioskReceiptResponse = zod.object({
+  "status": zod.enum(['pending', 'paid', 'cancelled']),
+  "receipt": zod.object({
+  "orderId": zod.int(),
+  "ticketNumber": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "table": zod.string(),
+  "totalPence": zod.int().min(getKioskReceiptResponseReceiptTotalPenceMin),
+  "simulated": zod.boolean(),
+  "lines": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string(),
+  "totalPence": zod.int().min(getKioskReceiptResponseReceiptLinesItemTotalPenceMin),
+  "modifiers": zod.array(zod.string())
+}))
+}).optional()
+})
+
+
+/**
  * @summary Register a Wallet pass for update hints using pass-scoped ApplePass authorization
  */
 export const registerCustomerWalletDevicePathDeviceLibraryIdentifierMin = 16;

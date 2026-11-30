@@ -5,6 +5,46 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface KioskReceiptRequest {
+  /** @minimum 1 */
+  orderId: number;
+  /** @pattern ^[a-f0-9]{64}$ */
+  receiptToken: string;
+}
+
+export type KioskReceiptLinesItem = {
+  name: string;
+  quantity: string;
+  /** @minimum 0 */
+  totalPence: number;
+  modifiers: string[];
+};
+
+export interface KioskReceipt {
+  orderId: number;
+  ticketNumber: number;
+  createdAt: string;
+  table: string;
+  /** @minimum 0 */
+  totalPence: number;
+  simulated: boolean;
+  lines: KioskReceiptLinesItem[];
+}
+
+export type KioskReceiptStatusStatus = typeof KioskReceiptStatusStatus[keyof typeof KioskReceiptStatusStatus];
+
+
+export const KioskReceiptStatusStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  cancelled: 'cancelled',
+} as const;
+
+export interface KioskReceiptStatus {
+  status: KioskReceiptStatusStatus;
+  receipt?: KioskReceipt;
+}
+
 export interface WalletDeviceRegistrationInput {
   /**
      * @minLength 32

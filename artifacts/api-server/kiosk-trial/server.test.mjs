@@ -119,6 +119,11 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
       assert.equal(order.totalPence, 1900);
       assert.equal(order.terminalProvider, provider);
       assert.equal(order.terminalCheckoutPushed, true);
+      assert.equal(order.receipt.simulated, true);
+      assert.equal(order.receipt.totalPence, 1900);
+      assert.equal(order.receipt.lines[0].totalPence, 1900);
+      assert.equal(order.receipt.lines[0].name, "Test burger");
+      assert(!JSON.stringify(order.receipt).includes(cart.customerName));
     }
   });
   await t.test("closed categories reject old cart items and paused ordering rejects everything", async () => {

@@ -53,9 +53,70 @@ Expo update channel from both the customer app and the simulation.
 The server already returns the current menu and allows ordering, but checkout
 fails closed until the selected payment terminal is enabled and paired. Menu
 items/categories marked hidden are omitted. Keep the test APK and this live APK
-separate; both use the kiosk package identity, and version code 4 lets the live
+separate; both use the kiosk package identity, and version code 5 lets the printer-enabled live
 build update the version 3 trial install when signing permits. Do not use live
 checkout for a test order or connect test card details.
+
+## Built-in Sunmi receipt printer
+
+The printer-enabled source is **1.0.1 / Android version code 5**, with runtime
+**1.0.1**. It requires a new native APK; an OTA update, Expo Go, the previous APK,
+or a browser cannot add access to the built-in printer. The app uses Sunmi's
+`com.sunmi:printerlibrary:1.0.24` service library, registered by the local
+`withSunmiPrinter` Expo config plugin. No Bluetooth pairing or printer
+credentials are required. Unsupported devices show an explicit message.
+
+### Payment and receipt safety
+
+- A terminal handoff is not payment. The kiosk waits for a private,
+  order-scoped receipt response from `/api/orders/kiosk-receipt`.
+- The checkout response supplies a random 256-bit receipt token. Reads require
+  the matching kiosk order and token and expire after two hours. Tokens remain
+  in the current customer session, never in a URL or a printed receipt.
+- Only paid lifecycle states return a receipt. Prices, modifiers and the total
+  come from the stored Square order, not the kiosk's client-provided cart.
+  Provider failure prevents a paid receipt, never fabricates one.
+- The screen checks for payment for up to three minutes, then asks for staff
+  assistance without placing another order. It offers a further status check.
+- Android automatically prints after confirmed payment. A non-sensitive
+  last-attempt reference is saved before submitting to the printer. A lost
+  callback or app restart never triggers an automatic duplicate.
+- Reprints are available on the current receipt screen and labelled **COPY**.
+  Receipt details are cleared when that customer session ends; there is no
+  unauthenticated historical-order search.
+- Paper-out, open-cover, overheating, service errors and unconfirmed/partial
+  printing do not change the payment state. Check for a receipt before reprinting.
+- The browser offers a receipt preview but cannot drive the built-in printer.
+  Trial receipts say **TEST RECEIPT / NOT A PAYMENT RECEIPT** and require an
+  explicit print action on a printer-enabled Android trial.
+- Receipt time uses Europe/London and UK date/12-hour time formats.
+  Receipts are not VAT invoices and do not invent VAT rates.
+
+### Rollout and verification
+
+1. Publish the API changes before using receipt-enabled live checkout. Older
+   APIs lack the new receipt token/endpoint; the app fails explicitly rather
+   than claiming a receipt is paid.
+2. Obtain separate approval for a new paid APK build from this source; do not
+   reuse approval for an earlier APK. Keep automatic store submission off.
+3. Install the new APK on the TS2. Android configuration checks are available
+   with `pnpm --filter @workspace/the-147-kiosk run check:printer-native`;
+   this generates native output in ignored build files and checks registration,
+   service visibility and Gradle dependency. It does not compile an APK.
+4. In the isolated trial, use invented customer details, open **View receipt**,
+   then **Print test receipt**. Confirm readable pound signs, item variants and
+   modifiers, totals, paper feed and the prominent test-only warning.
+5. Test paper-out, cover-open, a service disconnect, and a labelled reprint.
+   Restore the paper/cover before reprinting; inspect for partial output first.
+6. With owner authorisation, conduct a real terminal payment. Verify no receipt
+   is printed while pending or after cancellation; one original prints only
+   after confirmation, and a requested second print is marked COPY.
+7. Check layout on the actual TS2's logical display size. Hardware, physical
+   printing and native APK compilation remain unverified until those checks run.
+
+The renderer uses a 384-pixel-wide monochrome receipt bitmap compatible with
+58mm and 80mm mechanisms and feeds paper after printing. It does not open the
+cash drawer or assume an automatic cutter.
 
 ### Scenarios
 

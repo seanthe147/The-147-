@@ -11,9 +11,15 @@ The owner reports the trial Sunmi TS2 runs Android 9 with a 1920 × 1080 screen.
 
 An isolated checkout simulation does not prove the paired Square/Teya terminal connection.
 
-**Why:** The approved trial excludes live customer orders/payments and direct Sunmi reader/printer integration. The owner subsequently requested the live menu in the test kiosk, not live checkout there.
+**Why:** The initial trial excluded live orders/payments and hardware integrations. The owner subsequently approved live menu previews and built-in receipt-printer support, but test checkout must still never charge or create live orders.
 
 **How to apply:** Keep simulated checkout evidence separate from physical-device and provider-sandbox acceptance. Do not close the hardware trial based on browser tests or JavaScript export alone.
+
+Receipt-printer scope includes automatic printing after confirmed payment, explicit reprints and paper/service error messages. A terminal accepting a payment request is not payment confirmation.
+
+**Why:** The owner accepted this receipt-printing scope on 2026-11-30. The existing handoff screen previously appeared before payment; treating that as paid would produce false payment receipts.
+
+**How to apply:** Require server-confirmed payment and authoritative order totals for paid receipts. Clearly label simulated receipts; never auto-retry an uncertain print job. Physical printer acceptance requires a new native APK and a TS2 test.
 
 The test kiosk may read the published public menu, but orders, payments, prize redemption and opening-status scenarios must remain simulated.
 

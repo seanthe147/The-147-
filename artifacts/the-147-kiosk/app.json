@@ -2,7 +2,7 @@
   "expo": {
     "name": "The 147 Kiosk",
     "slug": "the-147-kiosk",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "landscape",
     "icon": "./assets/images/icon.png",
     "scheme": "the147kiosk",
@@ -41,7 +41,7 @@
     },
     "android": {
       "package": "com.the147bradford.kiosk",
-      "versionCode": 4,
+      "versionCode": 5,
       "permissions": [],
       "blockedPermissions": [
         "android.permission.CAMERA",
@@ -63,9 +63,10 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "./plugins/withSunmiPrinter",
       "./plugins/withKioskTrial"
     ],
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": "1.0.1",
     "updates": {
       "url": "https://u.expo.dev/b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd",
       "requestHeaders": {

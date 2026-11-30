@@ -33,7 +33,10 @@ Failures after cache expiry return 503, never sample data or a live checkout fal
   request. Requires known trial variations/modifiers and positive quantities;
   prices are calculated from the selected menu source, not caller prices.
   Returns `appOrderId`, `ticketNumber`, `terminalCheckoutPushed`,
-  `terminalProvider`, plus `simulated: true` and `totalPence`.
+  `terminalProvider`, plus `simulated: true`, `totalPence` and a `receipt` object
+  with `simulated: true`. Receipts use catalogue prices and contain no entered
+  customer names/phone numbers. The printer-enabled trial offers an explicit
+  test-print action; it never calls the real receipt/payment endpoints.
   Terminal failure returns 503 with `terminalUnavailable: true`;
   category closures return 503 with `kitchenClosed`/`barClosed`.
   Only an anonymous counter is stored in process memory, never order details.

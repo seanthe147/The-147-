@@ -11,6 +11,27 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /orders/kiosk-receipt:
+    post:
+      operationId: getKioskReceipt
+      summary: Read payment status and receipt using an order-scoped secret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskReceiptRequest"
+      responses:
+        "200":
+          description: "Pending, cancelled, or paid with an authoritative receipt"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskReceiptStatus"
+        "400": { description: Invalid request }
+        "404": { description: "Unknown, expired, or unauthorised order" }
+        "429": { description: Too many requests }
+        "503": { description: Receipt temporarily unavailable }
   /wallet/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}:
     parameters:
       - $ref: "#/components/parameters/WalletDeviceIdentifier"
@@ -457,6 +478,41 @@ components:
       required: true
       schema: { type: string, pattern: "^[a-f0-9]{64}$" }
   schemas:
+    KioskReceiptRequest:
+      type: object
+      required: [orderId, receiptToken]
+      properties:
+        orderId: { type: integer, minimum: 1 }
+        receiptToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    KioskReceipt:
+      type: object
+      required: [orderId, ticketNumber, createdAt, table, totalPence, simulated, lines]
+      properties:
+        orderId: { type: integer }
+        ticketNumber: { type: integer }
+        createdAt: { type: string, format: date-time }
+        table: { type: string }
+        totalPence: { type: integer, minimum: 0 }
+        simulated: { type: boolean }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [name, quantity, totalPence, modifiers]
+            properties:
+              name: { type: string }
+              quantity: { type: string }
+              totalPence: { type: integer, minimum: 0 }
+              modifiers:
+                type: array
+                items: { type: string }
+    KioskReceiptStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [pending, paid, cancelled] }
+        receipt:
+          $ref: "#/components/schemas/KioskReceipt"
     WalletDeviceRegistrationInput:
       type: object
       required: [pushToken]

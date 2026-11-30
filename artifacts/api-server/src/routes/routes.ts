@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "node:http";
 import { logger } from "../lib/logger";
+import { registerKioskReceiptRoute } from "../kiosk-receipts";
 import { randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -7036,6 +7037,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           kioskDealsEnabled,
         );
 
+      const receiptToken = randomBytes(32).toString("hex");
       const created = await storage.createAppOrder({
         squareOrderId,
         tableNote,
@@ -7044,6 +7046,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         totalPence: squareTotalPence,
         paymentMethod: "counter",
         ticketNumber,
+        confirmationToken: receiptToken,
       });
 
       // Optional: push the checkout to a paired Square Terminal so the
@@ -7190,7 +7193,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       }
 
       console.log(`[KIOSK] Order #${created.id} ticket #${ticketNumber} (${name}, ${tableNote}, £${(squareTotalPence / 100).toFixed(2)}) → Square ${squareOrderId} [${terminalProvider}-terminal]`);
-      res.json({ appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider });
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken });
     } catch (err: any) {
       console.error("[KIOSK] Checkout failed:", err.message);
       const status = err instanceof square.SquareError && err.statusCode >= 400 && err.statusCode < 500
@@ -7339,6 +7343,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     } catch (err: any) {
       res.status(500).json({ message: err?.message || "Could not clear pairing" });
     }
+  });
+
+  registerKioskReceiptRoute(app, {
+    getOrder: id => storage.getAppOrder(id),
+    getSquareOrder: id => square.getSquareOrder(id),
+    rateLimited: req => !checkRateLimit(`kiosk-receipt:${getClientIp(req)}`, 120, 60_000).allowed,
+    warn: () => logger.warn("Kiosk receipt temporarily unavailable"),
   });
 
   // ── Staff: which terminal vendor to push kiosk orders to ──────────────────

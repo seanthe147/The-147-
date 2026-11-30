@@ -135,6 +135,7 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         const currentMenu = await catalog(res);
         if (!currentMenu) return;
         let totalPence = 0;
+        const receiptLines = [];
         let kitchenClosed = false;
         let barClosed = false;
         for (const line of value.items) {
@@ -157,14 +158,26 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
             modifierPrice += option.price;
           }
           totalPence += (product.price + modifierPrice) * line.quantity;
+          receiptLines.push({
+            name: [product.name, product.variationName].filter(Boolean).join(" — "),
+            quantity: String(line.quantity),
+            totalPence: (product.price + modifierPrice) * line.quantity,
+            modifiers: (line.modifiers ?? []).map(selected =>
+              product.modifiers.flatMap(list => list.options).find(option => option.id === selected.catalogObjectId).name),
+          });
         }
         if (kitchenClosed || barClosed) return json(res, 503, { kitchenClosed, barClosed, message: "Trial: remove items from the closed category" });
         if (scenario === "terminal-offline") return json(res, 503, { terminalUnavailable: true, message: "Simulated terminal unavailable — no charge or real order was created" });
         orderCount++;
+        const orderId = ++ticket;
         // Only counters are kept in RAM. No names, phones or real orders are stored.
         return json(res, 200, {
-          appOrderId: ++ticket, ticketNumber: ticket, terminalCheckoutPushed: true,
+          appOrderId: orderId, ticketNumber: ticket, terminalCheckoutPushed: true,
           terminalProvider: provider, simulated: true, totalPence,
+          receipt: {
+            orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
+            table: `Table ${value.tableNumber}`, totalPence, simulated: true, lines: receiptLines,
+          },
         });
       }
       return json(res, 404, { message: "Trial route not found; live API fallback is disabled" });
