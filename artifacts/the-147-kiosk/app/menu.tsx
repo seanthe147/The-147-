@@ -359,6 +359,7 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
 
   return (
     <Pressable
+      testID={`product-tile-${item.id}`}
       onPress={() => !blocked && onPress(item)}
       style={({ pressed }) => [
         cardStyles.card,
@@ -443,6 +444,10 @@ export default function MenuScreen() {
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
   const [sizePickerItem, setSizePickerItem] = useState<MenuItem | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
+  // Keep compact, consistent tile widths, including partially filled rows.
+  const columns = Math.max(1, Math.floor((gridWidth - 20) / 232));
+  const tileWidth = Math.max(0, (gridWidth - 32 - (columns - 1) * 12) / columns);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
     queryKey: ["/api/menu"],
@@ -651,17 +656,17 @@ export default function MenuScreen() {
           </BlurView>
 
           {/* Item grid */}
-          <View style={screenStyles.grid}>
+          <View style={screenStyles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
             {selectedCategory ? (
               <FlatList
-                key={selectedCategory.id}
+                key={`${selectedCategory.id}-${columns}`}
                 data={selectedCategory.items}
                 keyExtractor={(item) => item.variants ? item.id : item.variationId}
-                numColumns={3}
-                columnWrapperStyle={{ gap: 14 }}
-                contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: insets.bottom + 20 }}
+                numColumns={columns}
+                columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
+                contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 16 }}
                 renderItem={({ item }) => (
-                  <View style={{ flex: 1 }}>
+                  <View style={{ width: tileWidth }}>
                     <ItemCard
                       item={item}
                       onPress={handleItemPress}
@@ -920,7 +925,7 @@ const sidebarStyles = StyleSheet.create({
 const cardStyles = StyleSheet.create({
   card: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 12,
     overflow: "hidden",
     backgroundColor: "rgba(255,255,255,0.06)",
     borderWidth: 1,
@@ -938,7 +943,7 @@ const cardStyles = StyleSheet.create({
   },
   image: {
     width: "100%",
-    aspectRatio: 4 / 3,
+    height: 120,
   },
   imagePlaceholder: {
     backgroundColor: "rgba(255,255,255,0.04)",
@@ -946,7 +951,7 @@ const cardStyles = StyleSheet.create({
     justifyContent: "center",
   },
   body: {
-    padding: 12,
+    padding: 10,
     flex: 1,
     justifyContent: "space-between",
     gap: 4,
