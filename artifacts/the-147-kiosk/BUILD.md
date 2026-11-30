@@ -98,9 +98,10 @@ Do not run EAS CLI commands or submit the kiosk to Google Play for this trial.
 1. Confirm `/kiosk-trial/api/healthz` on the intended development hostname returns
    `mode: kiosk-trial`, `simulated: true`, `livePayments: false`, with header
    `X-Kiosk-Trial: simulation-only`.
-2. Configure that exact HTTPS API base as `EXPO_PUBLIC_API_BASE_URL` in the kiosk
-   Expo project's **preview** environment, through its environment-variable UI
-   or approved tooling. This URL is public configuration, not a secret.
+2. Configure that exact HTTPS API base as `EXPO_PUBLIC_API_BASE_URL` in the
+   **trial** profile's `env` settings (mirrored in both configuration files).
+   This URL is public configuration, not a secret. The approved trial profile
+   points at this workspace's isolated development service; keep it running.
 3. Sync and verify an approved GitHub ref that contains this kiosk source.
    Confirm the connected project uses base directory `artifacts/the-147-kiosk`.
    Workspace changes alone do not update the cloud build source.
