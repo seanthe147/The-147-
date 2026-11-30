@@ -1,0 +1,177 @@
+// Standalone fixture server. Do not import the real API, database or payment modules.
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import pathUtil from "node:path";
+import { fileURLToPath } from "node:url";
+import pino from "pino";
+import { menu } from "./menu.mjs";
+
+export const API_PATH = "/kiosk-trial/api";
+export const scenarios = [
+  "normal", "kitchen-closed", "bar-closed", "ordering-paused",
+  "terminal-offline", "server-error", "timeout",
+];
+
+export function createTrialServer() {
+  let scenario = "normal";
+  let provider = "square";
+  let ticket = 9000;
+  let orderCount = 0;
+  let redeemed = false;
+  const sockets = new Set();
+  const json = (res, status, body) => {
+    res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(body));
+  };
+  const status = () => ({
+    enabled: scenario !== "ordering-paused",
+    kitchenOpen: scenario !== "kitchen-closed",
+    barOpen: scenario !== "bar-closed",
+    reason: "Trial: ordering is paused",
+    kitchenReason: "Trial: kitchen is closed",
+    barReason: "Trial: bar is closed",
+  });
+  const state = () => ({ mode: "kiosk-trial", simulated: true, livePayments: false, scenario, provider, orderCount });
+  async function body(req) {
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 16_384) throw new Error("Body too large");
+      chunks.push(chunk);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  }
+  const server = createServer(async (req, res) => {
+    res.setHeader("X-Kiosk-Trial", "simulation-only");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    try {
+      const url = new URL(req.url, "http://trial.invalid");
+      const path = url.pathname;
+      if (req.method === "GET" && path.startsWith("/kiosk-trial/app/")) {
+        const root = fileURLToPath(new URL("../../../generated-artifacts/kiosk-trial-web/", import.meta.url));
+        const relative = decodeURIComponent(path.slice("/kiosk-trial/app/".length));
+        let file = pathUtil.resolve(root, relative || "index.html");
+        if (!file.startsWith(root)) return json(res, 404, { message: "Trial file not found" });
+        try {
+          if (!(await stat(file)).isFile()) file = pathUtil.join(root, "index.html");
+        } catch {
+          if (pathUtil.extname(file)) return json(res, 404, { message: "Trial asset not found" });
+          file = pathUtil.join(root, "index.html");
+        }
+        const mime = {
+          ".html": "text/html; charset=utf-8", ".js": "text/javascript",
+          ".css": "text/css", ".png": "image/png", ".ttf": "font/ttf", ".woff": "font/woff",
+          ".svg": "image/svg+xml", ".ico": "image/x-icon",
+        }[pathUtil.extname(file)] || "application/octet-stream";
+        try {
+          const content = await readFile(file);
+          res.writeHead(200, { "Content-Type": mime, "Cache-Control": "no-store" });
+          return res.end(content);
+        } catch { return json(res, 503, { message: "Build the trial web preview first" }); }
+      }
+      if (req.method === "GET" && path === "/kiosk-trial/") {
+        res.writeHead(200, {
+          "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+          "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'",
+        });
+        return res.end(await readFile(new URL("./panel.html", import.meta.url)));
+      }
+      if (req.method === "GET" && path === "/kiosk-trial/panel.js") {
+        res.writeHead(200, { "Content-Type": "text/javascript" });
+        return res.end(await readFile(new URL("./panel.js", import.meta.url)));
+      }
+      if (req.method === "GET" && path === `${API_PATH}/healthz`) return json(res, 200, state());
+      if (req.method === "POST" && path === `${API_PATH}/control`) {
+        // Require same-origin requests from the panel. No CORS, credential or proxy forwarding.
+        if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
+          return json(res, 403, { message: "Cross-origin controls are not allowed" });
+        }
+        const value = await body(req);
+        if (!scenarios.includes(value.scenario) || !["square", "teya"].includes(value.provider)) {
+          return json(res, 400, { message: "Unknown trial scenario or terminal provider" });
+        }
+        scenario = value.scenario;
+        provider = value.provider;
+        if (value.reset === true) { orderCount = 0; redeemed = false; }
+        return json(res, 200, state());
+      }
+      if (!path.startsWith(`${API_PATH}/`)) return json(res, 404, { message: "Trial route not found" });
+      // Identity remains readable during failure scenarios, so a trial client never
+      // treats a failure as a reason to fall back to the real API.
+      if (scenario === "server-error") return json(res, 503, { message: "Simulated test server failure" });
+      if (scenario === "timeout") {
+        const timer = setTimeout(() => json(res, 504, { message: "Simulated network timeout" }), 30_000);
+        res.on("close", () => clearTimeout(timer));
+        return;
+      }
+      if (req.method === "GET" && path === `${API_PATH}/menu`) return json(res, 200, menu);
+      if (req.method === "GET" && path === `${API_PATH}/ordering-status`) return json(res, 200, status());
+      if (req.method === "POST" && path === `${API_PATH}/kiosk/redeem-prize-code`) {
+        const value = await body(req);
+        if (value.code !== "TRIAL147" || redeemed) return json(res, 404, { message: "Trial code not found or already redeemed" });
+        redeemed = true;
+        return json(res, 200, { prizeName: "Simulated free drink", customerName: null, simulated: true });
+      }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
+        const value = await body(req);
+        if (!Array.isArray(value.items) || value.items.length === 0 ||
+            typeof value.customerName !== "string" || value.customerName.trim().length < 2 ||
+            !/^[1-9]\d{0,2}$/.test(String(value.tableNumber))) {
+          return json(res, 400, { message: "Add items, a test name and a table number" });
+        }
+        if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
+        let totalPence = 0;
+        let kitchenClosed = false;
+        let barClosed = false;
+        for (const line of value.items) {
+          const category = menu.find(c => c.items.some(i => i.variationId === line.variationId));
+          const product = category?.items.find(i => i.variationId === line.variationId);
+          if (!product || product.soldOut || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) {
+            return json(res, 400, { message: "Invalid or unavailable trial item" });
+          }
+          if (category.isKitchen && !status().kitchenOpen) kitchenClosed = true;
+          if (!category.isKitchen && !status().barOpen) barClosed = true;
+          let modifierPrice = 0;
+          const seen = new Set();
+          if (line.modifiers !== undefined && !Array.isArray(line.modifiers)) {
+            return json(res, 400, { message: "Invalid trial modifiers" });
+          }
+          for (const selected of line.modifiers ?? []) {
+            const option = product.modifiers?.flatMap(m => m.options).find(o => o.id === selected.catalogObjectId);
+            if (!option || seen.has(option.id)) return json(res, 400, { message: "Invalid trial modifier" });
+            seen.add(option.id);
+            modifierPrice += option.price;
+          }
+          totalPence += (product.price + modifierPrice) * line.quantity;
+        }
+        if (kitchenClosed || barClosed) return json(res, 503, { kitchenClosed, barClosed, message: "Trial: remove items from the closed category" });
+        if (scenario === "terminal-offline") return json(res, 503, { terminalUnavailable: true, message: "Simulated terminal unavailable — no charge or real order was created" });
+        orderCount++;
+        // Only counters are kept in RAM. No names, phones or real orders are stored.
+        return json(res, 200, {
+          appOrderId: ++ticket, ticketNumber: ticket, terminalCheckoutPushed: true,
+          terminalProvider: provider, simulated: true, totalPence,
+        });
+      }
+      return json(res, 404, { message: "Trial route not found; live API fallback is disabled" });
+    } catch {
+      if (!res.headersSent) json(res, 400, { message: "Invalid trial request" });
+    }
+  });
+  server.on("connection", socket => { sockets.add(socket); socket.on("close", () => sockets.delete(socket)); });
+  server.destroyTrialConnections = () => { for (const socket of sockets) socket.destroy(); };
+  return server;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.env.KIOSK_TRIAL_ENABLED !== "1" || process.env.NODE_ENV === "production") {
+    throw new Error("Trial server requires an explicit development-only launch");
+  }
+  const port = Number(process.env.PORT);
+  if (!Number.isInteger(port) || port < 1) throw new Error("PORT must be supplied by the trial workflow");
+  const logger = pino();
+  const server = createTrialServer();
+  server.listen(port, "0.0.0.0", () => logger.info({ port }, "Kiosk simulation listening; no live integrations"));
+  process.on("SIGTERM", () => { server.destroyTrialConnections(); server.close(); });
+}

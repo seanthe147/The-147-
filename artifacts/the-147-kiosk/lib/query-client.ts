@@ -1,25 +1,29 @@
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { assertTrialIdentity, resolveApiRoute, validateApiBase } from "./api-target";
+
+export const IS_TRIAL = process.env.EXPO_PUBLIC_KIOSK_MODE === "trial";
+const MODE = process.env.EXPO_PUBLIC_KIOSK_MODE;
 
 export function getApiUrl(): string {
-  if (Platform.OS === "web" && typeof window !== "undefined") {
-    return window.location.origin;
-  }
-
-  const apiBase = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const apiBase = IS_TRIAL
+    ? process.env.EXPO_PUBLIC_API_BASE_URL
+    : Platform.OS === "web" && typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.EXPO_PUBLIC_API_BASE_URL;
 
   if (!apiBase) {
     throw new Error("EXPO_PUBLIC_API_BASE_URL is not set");
   }
 
-  return apiBase;
+  return validateApiBase(apiBase, MODE);
 }
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    const data = await res.json().catch(() => null);
+    throw new Error(`${res.status}: ${data?.message || res.statusText}`);
   }
 }
 
@@ -28,23 +32,39 @@ export async function apiRequest(
   route: string,
   data?: unknown
 ): Promise<Response> {
-  const baseUrl = getApiUrl();
-  const url = new URL(route, baseUrl);
-
-  const headers: Record<string, string> = {};
-  if (data) headers["Content-Type"] = "application/json";
-
-  const res = await fetch(url.toString(), {
-    method,
-    headers,
-    body: data ? JSON.stringify(data) : undefined,
-  });
-
+  const res = await kioskFetch(method, route, data);
   await throwIfResNotOk(res);
   return res;
 }
 
 const QUERY_TIMEOUT_MS = 25_000;
+
+function checkTrialHeader(res: Response) {
+  if (IS_TRIAL && res.headers.get("X-Kiosk-Trial") !== "simulation-only") {
+    throw new Error("Unexpected server response. Trial API fallback is disabled.");
+  }
+}
+
+// All kiosk writes, including checkout and prize redemption, use this path.
+// A trial write verifies server identity before sending customer-entered data.
+export async function kioskFetch(method: string, route: string, data?: unknown): Promise<Response> {
+  const base = getApiUrl();
+  const url = resolveApiRoute(base, route, MODE);
+  if (IS_TRIAL && method.toUpperCase() !== "GET") {
+    const health = await fetchWithTimeout(resolveApiRoute(base, "/api/healthz", MODE), { redirect: "error" }, 5000);
+    checkTrialHeader(health);
+    if (!health.ok) throw new Error("Trial server is not available. Request blocked.");
+    assertTrialIdentity(await health.json());
+  }
+  const res = await fetchWithTimeout(url, {
+    method,
+    redirect: "error",
+    headers: data ? { "Content-Type": "application/json" } : {},
+    body: data ? JSON.stringify(data) : undefined,
+  }, QUERY_TIMEOUT_MS);
+  checkTrialHeader(res);
+  return res;
+}
 
 async function fetchWithTimeout(
   input: string,
@@ -69,10 +89,7 @@ type UnauthorizedBehavior = "returnNull" | "throw";
 
 export function getQueryFn<T>({ on401 }: { on401: UnauthorizedBehavior }): QueryFunction<T> {
   return async ({ queryKey }) => {
-    const baseUrl = getApiUrl();
-    const url = new URL(queryKey.join("/") as string, baseUrl);
-
-    const res = await fetchWithTimeout(url.toString(), {}, QUERY_TIMEOUT_MS);
+    const res = await kioskFetch("GET", queryKey.join("/"));
 
     if (on401 === "returnNull" && res.status === 401) return null as unknown as T;
 

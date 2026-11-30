@@ -1,190 +1,164 @@
-# Building The 147 Kiosk — iOS (TestFlight) & Android (APK)
+# The 147 Kiosk — builds and Sunmi TS2 trial
 
-Bundle IDs: `com.the147bradford.kiosk` (both platforms)  
-EAS Project: `b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd`  
-Dashboard: https://expo.dev/accounts/the-147/projects/the-147-kiosk
+Package / bundle ID: `com.the147bradford.kiosk` (unchanged).
+Expo project: `b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd`.
+[Project dashboard](https://expo.dev/accounts/the-147/projects/the-147-kiosk).
 
----
+## Current trial status
 
-## What's already configured
+The owner reports a **Sunmi TS2, Android 9, 1920 × 1080**. The app requests
+landscape. Physical pixels are not React Native logical pixels: actual display
+density, supported CPU architecture, RAM, installation policy and manufacturer
+firmware still require device inspection.
 
-- EAS project registered, project ID in `app.json`
-- iOS: bundle ID, Apple Team `94LW5H4828`, Distribution Certificate in EAS
-- Android: package name, adaptive icon (dark navy + gold "147 KIOSK")
-- All three build profiles: `development`, `preview`, `production`
-- `production` pre-build check: fails fast if `EXPO_PUBLIC_API_BASE_URL` is missing
-- `autoIncrement: true` — iOS build number and Android versionCode increment automatically
+**The isolated server and browser trial work. No trial APK has been built or
+installed yet. No actual Square/Teya terminal handoff or payment has been tested.**
+No claim of Android 9 native compatibility is made from browser tests or a
+successful JavaScript export alone.
 
----
+## Safe test environment
 
-## One-time setup (do this before the first build)
+Development-only managed workflow: **artifacts/api-server: Kiosk Trial**.
+It is a separate process from the venue API, with no database access, provider
+modules, mail sending or inherited payment credentials. Only anonymous counters
+are held in RAM. Never enter real names, phone numbers or payment data.
 
-### 1. EAS CLI & login
-```bash
-npm install -g eas-cli
-eas login    # log in as the-147 Expo account
+Use the current workspace development hostname followed by:
+
+| Purpose | Path |
+| --- | --- |
+| Trial control panel | `/kiosk-trial/` |
+| Browser test kiosk | `/kiosk-trial/app/` |
+| Explicit trial API base | `/kiosk-trial/api` |
+| Trial identity / health | `/kiosk-trial/api/healthz` |
+
+This is **not** the venue's live API at `/api` and **not** a real provider
+sandbox integration. The controls simulate Square or Teya responses without
+contacting either service. They do not change the venue's terminal configuration.
+The trial service has no production build/run definition; it is not a published
+test server and requires the workspace/workflow to remain running.
+
+The selected scenario applies to every trial client on this server. Coordinate
+testing, and leave it on **Normal checkout** afterwards.
+
+### Scenarios
+
+- Normal checkout for either simulated terminal provider.
+- Kitchen closed, bar closed and all ordering paused.
+- Terminal unavailable, server failure and a network timeout.
+- Single-use prize code `TRIAL147`; reset trial counters to reuse it.
+- Synthetic menu with modifiers, Half/Pint variants and a sold-out product.
+
+For a real terminal integration test, first provision a separate approved
+provider sandbox and isolated database. Do not point this trial at the live
+server, connect a live terminal or use a small live charge as a test.
+
+## Reproduce local checks
+
+From the workspace root:
+
+```sh
+pnpm --filter @workspace/api-server run test:kiosk-trial
+pnpm --filter @workspace/the-147-kiosk run test:trial
+pnpm --filter @workspace/the-147-kiosk run typecheck
 ```
 
-### 2. Set the production API URL in EAS
+The **Start Kiosk** workflow runs the existing native development server with
+trial mode and the isolated API base. It no longer overrides an explicitly
+configured API address with the live `/api` address.
 
-The API URL is baked into the app at build time. Set it once:
+The test web export copies the kiosk into an ignored generated directory and
+sets a web-only base path in that copy; it does not modify the native identity
+or production web configuration:
 
-```bash
-cd artifacts/the-147-kiosk
-eas env:create \
-  --name EXPO_PUBLIC_API_BASE_URL \
-  --value "https://YOUR-DOMAIN/api" \
-  --environment production
+```sh
+EXPO_PUBLIC_API_BASE_URL="https://$REPLIT_DEV_DOMAIN/kiosk-trial/api" \
+  pnpm --filter @workspace/the-147-kiosk run trial:web
 ```
 
-Replace `YOUR-DOMAIN` with the deployed API domain
-(e.g. `the-147.replit.app` or `api.the147.co.uk`).
+Restart **artifacts/api-server: Kiosk Trial** if not running, then open the trial
+control panel. Generated previews and evidence live under `generated-artifacts/`
+and are excluded from Git and publishing.
 
-Or set it via the EAS dashboard under Environment Variables:
-https://expo.dev/accounts/the-147/projects/the-147-kiosk/settings/environment-variables
+Browser regression check, using the existing artifact-local Playwright install:
 
----
-
-## iOS — TestFlight
-
-### Apple credentials (one-time)
-
-EAS holds the Distribution Certificate. It needs to create the
-**App Store Provisioning Profile** for `com.the147bradford.kiosk` once:
-
-```bash
-cd artifacts/the-147-kiosk
-eas credentials --platform ios
+```sh
+cd artifacts/api-server
+node kiosk-trial/browser-check.mjs
 ```
 
-Choose:
-- "Manage build credentials" → "Distribution Certificate" → select existing (serial `7FF7BB4E8DEB3793A4B6A49C092806BC`)
-- "Provisioning Profile" → "Add a new provisioning profile" (EAS creates it automatically)
+This runner blocks unprefixed API requests and uses synthetic inputs only.
+See `TRIAL_RESULTS.md` for the current test evidence and hardware-only gaps.
 
-**Alternative — App Store Connect API key (no MFA):**
-```bash
-EXPO_ASC_KEY_ID=<key-id> \
-EXPO_ASC_ISSUER_ID=<issuer-id> \
-EXPO_ASC_KEY_PATH=/path/to/AuthKey_<key-id>.p8 \
-eas credentials --platform ios
-```
+## Prepare an internal Android APK
 
-### Create the App Store Connect record (one-time)
+Use the connected Expo build tooling after explicit approval for the paid build.
+Do not run EAS CLI commands or submit the kiosk to Google Play for this trial.
 
-1. https://appstoreconnect.apple.com → **My Apps → +** → New App
-2. Platform: **iOS** · Bundle ID: `com.the147bradford.kiosk`
-3. Name: **The 147 Kiosk** · SKU: `the147kiosk`
-4. No screenshots required for TestFlight internal testing
+1. Confirm `/kiosk-trial/api/healthz` on the intended development hostname returns
+   `mode: kiosk-trial`, `simulated: true`, `livePayments: false`, with header
+   `X-Kiosk-Trial: simulation-only`.
+2. Configure that exact HTTPS API base as `EXPO_PUBLIC_API_BASE_URL` in the kiosk
+   Expo project's **preview** environment, through its environment-variable UI
+   or approved tooling. This URL is public configuration, not a secret.
+3. Sync and verify an approved GitHub ref that contains this kiosk source.
+   Confirm the connected project uses base directory `artifacts/the-147-kiosk`.
+   Workspace changes alone do not update the cloud build source.
+4. Request **Android / trial / internal APK / auto-submit false**. The trial
+   profile pins Node, pnpm and the documented SDK 54 Java 17 Android image.
+   It uses channel `sunmi-trial`, with the existing package identity.
+5. The pre-install guard rejects missing or non-trial API addresses.
+   The runtime rejects trial-to-live URL mismatches, checks the simulation
+   marker on every response and rechecks server identity before every write.
+6. Trial native config disables OTA updates so a later cold launch cannot load
+   production JavaScript. Existing non-trial update behavior remains unchanged.
+7. After compilation, verify the actual Android image, package, version code,
+   API target and OTA-disabled manifest before providing the **APK**, not AAB.
+   A JavaScript export is not a compiled/signed APK.
 
-### Build & submit
+Profile definitions are kept in `eas.json` and mirrored in static `app.json`.
+The existing development, preview, production and iOS identity are retained.
+Production and iOS release operations are separate from this trial; use the
+existing supported publishing flow and obtain the relevant approval.
 
-```bash
-cd artifacts/the-147-kiosk
-pnpm run build:ios      # ~15–20 min cloud build
-pnpm run submit:ios     # uploads latest build to TestFlight
-```
+## Install on the TS2
 
-### Install on iPad
+1. Record Android version, build/firmware, available storage, screen density and
+   model/CPU architecture from device settings or read-only device inspection.
+2. Confirm the venue's Sunmi administrator/MDM allows sideloading. Menu labels
+   vary by firmware; do not disable managed security controls without approval.
+3. **The trial has the same package ID as the existing kiosk.** If already
+   installed, check signing compatibility first. Installing may replace it;
+   uninstalling clears its saved staff PIN. Record the approved rollback APK and
+   staff settings before replacing an in-use kiosk.
+4. Transfer the approved APK from the verified Expo build page using an approved
+   browser/download or USB route. Temporarily permit that installer if allowed.
+5. Install, launch **The 147 Kiosk**, and confirm **TEST MODE** is visible.
+   No test banner means stop: do not proceed to checkout.
+6. Confirm landscape, start menu loading, and run the checklist below.
+7. Restore the unknown-app-install permission afterwards. Configure device
+   pinning/MDM only with the venue administrator; the in-app PIN does not provide
+   Android device-owner lockdown.
 
-1. Install **TestFlight** on the iPad from the App Store
-2. Accept the invitation email or redemption code
-3. Tap **Install** → open **The 147 Kiosk**
+## Physical-device acceptance checklist
 
-### Lock iPad to kiosk (Guided Access)
+- [ ] Install and cold launch on the actual Android 9 TS2.
+- [ ] Record logical viewport/density; check landscape and 1920 × 1080 panel.
+- [ ] All menu/card controls, scrolling, modifiers, Half/Pint choices and cart
+      quantity buttons respond accurately to physical touch.
+- [ ] Keyboard does not hide name, phone, table or submit controls.
+- [ ] Test-only banner remains visible in the menu and checkout modal.
+- [ ] Simulated Square and Teya confirmations work without a real terminal prompt.
+- [ ] Terminal failure never shows a successful order confirmation.
+- [ ] Closed categories and paused ordering behave as expected.
+- [ ] Menu retry works after temporary Wi-Fi loss/recovery.
+- [ ] After 30 seconds idle, cart/details/modals clear and the attract screen returns.
+- [ ] Confirmation returns to attract automatically after 20 seconds; Done works.
+- [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and
+      Android back/exit controls work.
+- [ ] Relaunch still uses trial configuration and cannot load production OTA code.
+- [ ] Device restart/reboot, operating-system screen pinning and rollback APK checked.
 
-1. **Settings → Accessibility → Guided Access** → enable, set passcode
-2. Open **The 147 Kiosk**
-3. Triple-click side/home button → **Start**
-
-Triple-click + passcode to exit. (The in-app staff PIN is separate.)
-
----
-
-## Android — APK sideload
-
-Android builds produce a standalone APK — no Google Play account needed.
-You can sideload it directly onto any Android tablet.
-
-### Build
-
-```bash
-cd artifacts/the-147-kiosk
-pnpm run build:android    # ~10–15 min cloud build, produces an APK
-```
-
-EAS builds in the cloud — no Android toolchain needed locally.
-The APK download link appears on the EAS dashboard when the build is green.
-
-### Install on Android tablet
-
-1. On the tablet: **Settings → Security** → enable **Install unknown apps**
-   (exact path varies by Android version/manufacturer)
-2. Download the APK from the EAS build page onto the tablet
-   (or transfer via USB / Google Drive / email)
-3. Tap the APK file → **Install**
-4. Open **The 147 Kiosk**
-
-### Lock Android tablet to kiosk (Screen Pinning)
-
-Android has built-in screen pinning (no MDM required):
-
-1. **Settings → Security → Screen Pinning** → enable
-2. Open **The 147 Kiosk**
-3. Open the recent apps view → tap the app icon at the top of the card → **Pin**
-
-The tablet is locked to the app. To exit: hold Back + Recents simultaneously
-and enter your PIN/pattern.
-
-**For tighter lockdown** (no notification shade, no back button), use a
-dedicated Android Kiosk app or MDM (e.g. Scalefusion, 42Gears, Knox).
-
----
-
-## Build both platforms at once
-
-```bash
-cd artifacts/the-147-kiosk
-pnpm run build:all    # builds iOS + Android in parallel on EAS
-```
-
----
-
-## OTA updates (no rebuild needed)
-
-For JS-only changes push an update directly to running devices:
-
-```bash
-cd artifacts/the-147-kiosk
-pnpm run update:production -- "describe your change here"
-```
-
-Devices receive it on next cold start. Runtime version is `1.0.0` — native
-changes (new packages, `app.json` changes) still require a full rebuild.
-
----
-
-## Local development
-
-The **Start Kiosk** Replit workflow runs the app in Expo dev mode instantly.
-The API URL is set automatically from `$REPLIT_DEV_DOMAIN`.
-
----
-
-## EAS profiles at a glance
-
-| Profile      | iOS distribution | Android output | Auto-increment | Pre-build check |
-|--------------|-----------------|----------------|----------------|-----------------|
-| `development` | Internal (IPA) | APK            | No             | No              |
-| `preview`     | Internal (IPA) | APK            | No             | No              |
-| `production`  | App Store       | APK            | Yes            | Yes             |
-
----
-
-## Environment variables reference
-
-| Variable | Where set | Description |
-|---|---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | EAS Dashboard (production env) | HTTPS URL of the deployed API, e.g. `https://the-147.replit.app/api` |
-| `EXPO_APPLE_ID` | EAS secret | Apple ID email for iOS submissions |
-| `EXPO_APPLE_APP_SPECIFIC_PASSWORD` | EAS secret | App-specific password for the Apple ID |
-| `EXPO_TOKEN` | EAS secret | EAS authentication token |
+If no approved provider sandbox is available, leave the physical payment-terminal
+handoff **unverified**, not passed. No printer, payment-reader or Sunmi hardware
+SDK integration is included in this trial.

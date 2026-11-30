@@ -6,7 +6,7 @@
  * Top-right: cart badge → opens KioskCheckoutSheet
  * Bottom-left: back button → returns to attract screen
  */
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -125,7 +125,7 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
           <View style={modStyles.header}>
             <Text style={modStyles.itemName}>{item.name}</Text>
             {item.description ? <Text style={modStyles.itemDesc}>{item.description}</Text> : null}
-            <Pressable onPress={onClose} hitSlop={12} style={modStyles.closeBtn}>
+            <Pressable testID="modifier-close" onPress={onClose} hitSlop={12} style={modStyles.closeBtn}>
               <Ionicons name="close" size={28} color="rgba(255,255,255,0.5)" />
             </Pressable>
           </View>
@@ -435,13 +435,16 @@ export default function MenuScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { totalItems, addItem, getQuantity, clearCart } = useCart();
-  const { showAttract, resetIdle } = useKiosk();
+  const { attractVisible, showAttract, resetIdle } = useKiosk();
+  useEffect(() => {
+    if (attractVisible) router.replace("/");
+  }, [attractVisible, router]);
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
   const [modifierItem, setModifierItem] = useState<MenuItem | null>(null);
   const [sizePickerItem, setSizePickerItem] = useState<MenuItem | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
 
-  const { data: categories, isLoading, error } = useQuery<MenuCategory[]>({
+  const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
     queryKey: ["/api/menu"],
   });
 
@@ -603,6 +606,9 @@ export default function MenuScreen() {
           <Ionicons name="cloud-offline-outline" size={56} color="rgba(255,255,255,0.3)" />
           <Text style={screenStyles.errorText}>Couldn't load the menu</Text>
           <Text style={screenStyles.errorSub}>Please ask a member of staff for assistance</Text>
+          <Pressable onPress={() => { resetIdle(); void refetch(); }} style={screenStyles.cartBtn}>
+            <Text style={screenStyles.cartLabel}>Try again</Text>
+          </Pressable>
         </View>
       ) : (
         <View style={screenStyles.body}>
@@ -703,6 +709,7 @@ export default function MenuScreen() {
 
       {/* Modifier modal */}
       <ModifierModal
+        key={modifierItem?.variationId ?? "no-modifier-item"}
         item={modifierItem}
         onAdd={handleModifierAdd}
         onClose={() => setModifierItem(null)}
@@ -710,6 +717,7 @@ export default function MenuScreen() {
 
       {/* Size picker modal (grouped variants) */}
       <SizePickerModal
+        key={sizePickerItem?.id ?? "no-size-item"}
         item={sizePickerItem}
         onAdd={handleModifierAdd}
         onClose={() => setSizePickerItem(null)}

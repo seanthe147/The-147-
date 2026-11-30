@@ -48,12 +48,12 @@ args = "validate-kiosk-env"
 name = "Start Kiosk"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN pnpm --filter @workspace/the-147-kiosk run dev"
-
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "PORT=19390 EXPO_PUBLIC_KIOSK_MODE=trial EXPO_PUBLIC_API_BASE_URL=https://$REPLIT_DEV_DOMAIN/kiosk-trial/api EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN pnpm --filter @workspace/the-147-kiosk run dev"
 
 [[workflows.workflow]]
 name = "typecheck-api-server"

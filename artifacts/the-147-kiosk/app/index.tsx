@@ -207,6 +207,7 @@ export default function AttractScreen() {
               No onPress here — single taps fall through to the parent
               full-screen Pressable that calls handleStart. */}
           <Pressable
+            testID="staff-access"
             onLongPress={handleLogoLongPress}
             delayLongPress={2000}
           >

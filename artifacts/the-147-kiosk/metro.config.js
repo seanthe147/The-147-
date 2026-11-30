@@ -20,6 +20,18 @@ config.resolver = {
     path.resolve(projectRoot, "node_modules"),
     path.resolve(workspaceRoot, "node_modules"),
   ],
+  // The customer app uses a different Expo/React version. Peer dependencies in
+  // pnpm can otherwise resolve a second React instance and crash at useMemo.
+  resolveRequest(context, moduleName, platform) {
+    const singleton = ["react", "react-dom", "react-native", "react-native-web"]
+      .find(name => moduleName === name || moduleName.startsWith(`${name}/`));
+    if (singleton) {
+      const root = path.dirname(require.resolve(`${singleton}/package.json`, { paths: [projectRoot] }));
+      // Let Metro choose .android/.ios/.web files for native deep imports.
+      return context.resolveRequest(context, path.join(root, moduleName.slice(singleton.length)), platform);
+    }
+    return context.resolveRequest(context, moduleName, platform);
+  },
 };
 
 module.exports = config;

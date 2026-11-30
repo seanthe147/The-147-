@@ -7,6 +7,8 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
+    "trial:kiosk": "node kiosk-trial/start.mjs",
+    "test:kiosk-trial": "node --test kiosk-trial/server.test.mjs",
     "typecheck": "pnpm --filter @workspace/db exec tsc -p tsconfig.json && pnpm --filter @workspace/api-zod exec tsc -p tsconfig.json && tsc -p tsconfig.json --noEmit",
     "test:push": "node --experimental-strip-types --test src/push-core.test.ts",
     "test:customer-wallet": "node run-customer-wallet-test.mjs && node run-customer-wallet-db-test.mjs",

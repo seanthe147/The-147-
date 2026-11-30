@@ -41,7 +41,7 @@
     },
     "android": {
       "package": "com.the147bradford.kiosk",
-      "versionCode": 1,
+      "versionCode": 3,
       "permissions": [],
       "blockedPermissions": [
         "android.permission.CAMERA",
@@ -62,7 +62,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "./plugins/withKioskTrial"
     ],
     "runtimeVersion": "1.0.0",
     "updates": {
@@ -104,6 +105,19 @@
             },
             "android": {
               "buildType": "apk"
+            }
+          },
+          "trial": {
+            "channel": "sunmi-trial",
+            "environment": "preview",
+            "distribution": "internal",
+            "node": "22.19.0",
+            "pnpm": "10.26.1",
+            "autoIncrement": false,
+            "env": { "EXPO_PUBLIC_KIOSK_MODE": "trial" },
+            "android": {
+              "buildType": "apk",
+              "image": "ubuntu-24.04-jdk-17-ndk-r27b-sdk-54"
             }
           },
           "production": {

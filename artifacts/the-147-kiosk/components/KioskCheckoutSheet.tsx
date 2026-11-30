@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "@/contexts/CartContext";
 import { useKiosk } from "@/contexts/KioskContext";
 import { useResponsive } from "@/hooks/useResponsive";
-import { getApiUrl } from "@/lib/query-client";
+import { IS_TRIAL, kioskFetch } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 
 function formatPrice(pence: number) {
@@ -129,7 +129,6 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     if (!canSubmit || submitting) return;
     setSubmitting(true);
     try {
-      const url = new URL("/api/orders/kiosk-checkout", getApiUrl());
       const cleanPhone = phone.replace(/[^0-9+]/g, "");
       const payload = {
         items: items.map((i) => ({
@@ -144,11 +143,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         tableNumber: tableNumber.trim(),
         ...(cleanPhone.length >= 10 ? { customerPhone: cleanPhone } : {}),
       };
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await kioskFetch("POST", "/api/orders/kiosk-checkout", payload);
       const data = await res.json().catch(() => ({} as any));
       if (!res.ok) {
         if (data?.terminalUnavailable) {
@@ -203,6 +198,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         </View>
         <View style={[styles.qtyBox, isTablet && { gap: 18 }]}>
           <Pressable
+              accessibilityLabel={`Decrease ${item.name} quantity`}
+              accessibilityRole="button"
             onPress={() => updateQuantity(item.cartKey, -1)}
             style={({ pressed }) => [styles.qtyBtn, isTablet && styles.qtyBtnTablet, pressed && { opacity: 0.7 }]}
             hitSlop={6}
@@ -213,6 +210,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
             {item.quantity}
           </Text>
           <Pressable
+            accessibilityLabel={`Increase ${item.name} quantity`}
+            accessibilityRole="button"
             onPress={() => updateQuantity(item.cartKey, 1)}
             style={({ pressed }) => [styles.qtyBtn, isTablet && styles.qtyBtnTablet, pressed && { opacity: 0.7 }]}
             hitSlop={6}
@@ -445,10 +444,10 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           <Ionicons name="checkmark" size={isTablet ? 88 : 64} color="#fff" />
         </View>
         <Text style={[styles.confirmHeading, isTablet && { fontSize: 40, marginTop: 28 }]}>
-          Order received
+          {IS_TRIAL ? "Test order received" : "Order received"}
         </Text>
         <Text style={[styles.confirmSub, isTablet && { fontSize: 22, marginTop: 14, maxWidth: 640 }]}>
-          Tap, insert or swipe your card on the terminal at the counter
+          {IS_TRIAL ? "Simulated terminal handoff — no payment or real order created" : "Tap, insert or swipe your card on the terminal at the counter"}
         </Text>
         <View style={[styles.ticketBox, isTablet && styles.ticketBoxTablet]}>
           <Text style={[styles.ticketLabel, isTablet && { fontSize: 14, letterSpacing: 4 }]}>
@@ -484,6 +483,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       <Pressable style={{ flex: 1 }} onTouchStart={() => resetIdle()}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
+            {IS_TRIAL && <Text accessibilityRole="header" style={{ color: Colors.brand.gold, textAlign: "center", padding: 8, fontWeight: "700" }}>TEST MODE · Simulated payments only · Use invented details</Text>}
             <View style={{ flex: 1, width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }}>
               {step !== "confirmation" && (
                 <View style={[styles.header, isTablet && styles.headerTablet]}>

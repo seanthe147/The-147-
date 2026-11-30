@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The 147 — Kiosk trial controls</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0a1628; color: #fff; }
+  body { max-width: 760px; margin: 60px auto; padding: 24px; }
+  h1 { font-size: 32px; } p { line-height: 1.6; color: #d4deed; }
+  .label { color: #e3bb69; font-weight: 700; letter-spacing: 2px; }
+  section { border: 1px solid #3b495d; padding: 24px; border-radius: 16px; margin-top: 24px; }
+  label { display: block; margin: 16px 0 8px; }
+  select, button { font: inherit; padding: 14px; border-radius: 8px; min-height: 48px; }
+  select { width: 100%; } button { background: #e3bb69; color: #0a1628; border: 0; margin: 24px 8px 0 0; cursor: pointer; font-weight: 700; }
+  #status { white-space: pre-wrap; overflow-wrap: anywhere; color: #d4deed; }
+</style>
+<body>
+<div class="label">THE 147 · INTERNAL TEST</div>
+<h1>Kiosk trial controls</h1>
+<p><strong>Simulation only — no real orders or payments.</strong> This server has no database, customer records or payment credentials. Use invented names and phone numbers only.</p>
+<p><a style="color:#e3bb69" href="/kiosk-trial/app/" target="_blank" rel="noopener">Open the test kiosk</a></p>
+<section>
+  <label for="scenario">Test scenario</label>
+  <select id="scenario">
+    <option value="normal">Normal checkout</option>
+    <option value="kitchen-closed">Kitchen closed</option>
+    <option value="bar-closed">Bar closed</option>
+    <option value="ordering-paused">Ordering paused</option>
+    <option value="terminal-offline">Terminal unavailable</option>
+    <option value="server-error">Server failure</option>
+    <option value="timeout">Network timeout</option>
+  </select>
+  <label for="provider">Simulated terminal response</label>
+  <select id="provider"><option value="square">Square</option><option value="teya">Teya</option></select>
+  <button id="apply">Apply scenario</button><button id="reset">Reset trial counters</button>
+  <p id="status" role="status">Loading test server status…</p>
+</section>
+<p>Changes apply to all kiosks connected to this development server. Ordering status refreshes within 15 seconds. Reopen the menu after changing failure scenarios. Reset also makes the test prize code TRIAL147 usable again.</p>
+<p>These tests do not verify physical terminal pairing, device touch accuracy, real payment acceptance, printers or Sunmi device management.</p>
+<script src="/kiosk-trial/panel.js"></script>
+</body>
+</html>

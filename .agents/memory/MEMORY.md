@@ -42,3 +42,5 @@
 - [Loyalty read freshness](loyalty-read-freshness.md) — cache reconciliation freshness, never balance; periodically recheck duplicate accounts and preserve mappings on provider failures.
 - [Expo budget confirmation](expo-budget-confirmation.md) — native and chat approval previews bind different modes; obtain a matching preview before asking for approval
 - [Google Play access](google-play-access.md) — distinguish a misconfigured connector host from OAuth failure, reviews permissions, and production release authority
+- [Sunmi kiosk trial](sunmi-kiosk-trial.md) — owner reports TS2 Android 9 at 1920 × 1080; keep simulation and physical-terminal acceptance separate.
+- [Expo runtime isolation](expo-workspace-runtime-isolation.md) — kiosk and customer apps may use different SDKs; resolve each app's own React/native runtime.
