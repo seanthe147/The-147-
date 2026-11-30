@@ -14,3 +14,9 @@ An isolated checkout simulation does not prove the paired Square/Teya terminal c
 **Why:** The approved trial excludes live customer orders/payments and direct Sunmi reader/printer integration.
 
 **How to apply:** Keep simulated checkout evidence separate from physical-device and provider-sandbox acceptance. Do not close the hardware trial based on browser tests or JavaScript export alone.
+
+Verify the actual rendered kiosk before sharing a browser link; a successful HTML response or kiosk page title is insufficient.
+
+**Why:** The customer app owns the root preview. A second Metro page can return kiosk HTML but load root-relative scripts from the customer app, producing a blank screen.
+
+**How to apply:** Prefer the isolated static trial browser export for simulation, and verify it with a screenshot. Do not infer a kiosk URL from its port or treat a browser preview as live ordering.
