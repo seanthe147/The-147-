@@ -41,7 +41,7 @@
     },
     "android": {
       "package": "com.the147bradford.kiosk",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": [],
       "blockedPermissions": [
         "android.permission.CAMERA",
@@ -117,6 +117,22 @@
             "env": {
               "EXPO_PUBLIC_KIOSK_MODE": "trial",
               "EXPO_PUBLIC_API_BASE_URL": "https://13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63-00-gn7q0ov6vub6.kirk.replit.dev/kiosk-trial/api"
+            },
+            "android": {
+              "buildType": "apk",
+              "image": "ubuntu-24.04-jdk-17-ndk-r27b"
+            }
+          },
+          "sunmi-live": {
+            "channel": "sunmi-live",
+            "environment": "production",
+            "distribution": "internal",
+            "node": "22.19.0",
+            "pnpm": "10.26.1",
+            "autoIncrement": false,
+            "env": {
+              "EXPO_PUBLIC_KIOSK_MODE": "live",
+              "EXPO_PUBLIC_API_BASE_URL": "https://the147bradford.replit.app/api"
             },
             "android": {
               "buildType": "apk",

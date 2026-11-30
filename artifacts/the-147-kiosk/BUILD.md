@@ -41,6 +41,22 @@ test server and requires the workspace/workflow to remain running.
 The selected scenario applies to every trial client on this server. Coordinate
 testing, and leave it on **Normal checkout** afterwards.
 
+## Live Sunmi kiosk build
+
+The separate `sunmi-live` profile reads the currently published Square menu
+from `https://the147bradford.replit.app/api`. Its checkout uses the venue's
+live kiosk endpoint and selected Square/Teya terminal configuration; a
+successful checkout may create a real Square order and charge the paired
+terminal. It is an internal APK, not a store submission, and uses a distinct
+Expo update channel from both the customer app and the simulation.
+
+The server already returns the current menu and allows ordering, but checkout
+fails closed until the selected payment terminal is enabled and paired. Menu
+items/categories marked hidden are omitted. Keep the test APK and this live APK
+separate; both use the kiosk package identity, and version code 4 lets the live
+build update the version 3 trial install when signing permits. Do not use live
+checkout for a test order or connect test card details.
+
 ### Scenarios
 
 - Normal checkout for either simulated terminal provider.

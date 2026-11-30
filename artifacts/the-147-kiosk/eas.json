@@ -29,6 +29,22 @@
         "image": "ubuntu-24.04-jdk-17-ndk-r27b"
       }
     },
+    "sunmi-live": {
+      "channel": "sunmi-live",
+      "environment": "production",
+      "distribution": "internal",
+      "node": "22.19.0",
+      "pnpm": "10.26.1",
+      "autoIncrement": false,
+      "env": {
+        "EXPO_PUBLIC_KIOSK_MODE": "live",
+        "EXPO_PUBLIC_API_BASE_URL": "https://the147bradford.replit.app/api"
+      },
+      "android": {
+        "buildType": "apk",
+        "image": "ubuntu-24.04-jdk-17-ndk-r27b"
+      }
+    },
     "production": {
       "channel": "production",
       "autoIncrement": true,
