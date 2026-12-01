@@ -1,6 +1,6 @@
 # Sunmi TS2 trial results
 
-Date: 30 November 2026.
+Date: 1 December 2026.
 Target reported by owner: Sunmi TS2, Android 9, physical display 1920 × 1080.
 
 ## Verified in the development workspace
@@ -13,8 +13,12 @@ Target reported by owner: Sunmi TS2, Android 9, physical display 1920 × 1080.
 - Client safeguards reject a production API in trial mode, path traversal,
   absolute foreign request URLs and unexpected server identity.
 - Trial profile/config and OTA-disable plugin tests pass.
-- Prepared Android version code 3; Expo history showed an older failed attempt
-  using code 2. No replacement cloud build has been started.
+- The approved trial APK finished as app version 1.0.1 / Android version code 5 /
+  runtime 1.0.1. It includes the printer work and alcohol warnings, but predates
+  camera access and member QR scanning.
+- Current source is app version 1.0.2 / Android version code 6 / runtime 1.0.2.
+  Its Android manifest check includes CAMERA and removes RECORD_AUDIO. This check
+  is not an APK build.
 - Kiosk TypeScript check passes.
 - Browser trial kiosk exported successfully.
 - Android JavaScript/Hermes bundle exported successfully using the kiosk's own
@@ -36,6 +40,8 @@ At 1920 × 1080, using only the isolated server:
 - Kitchen closure was displayed.
 - Server failure displayed a menu error; Try again recovered.
 - At 960 × 540, staff long-press and default-PIN access opened the staff menu.
+- At 1920 × 1080, the live-menu trial verified its simulated member QR, showed
+  the 10% test discount and returned the discounted total for Bottled Water.
 - No browser crashes or requests to unprefixed live API routes were observed
   in that pass.
 
@@ -43,6 +49,8 @@ Browser evidence and machine-readable results:
 `generated-artifacts/kiosk-trial-results/`.
 The browser flow was exercised before the final native-runtime resolver
 extension; the final browser export and startup are checked separately.
+The member QR test uses a fixed trial-only code and simulated checkout. It does
+not identify a real customer or create a live order.
 
 ## Issues fixed during preparation
 
@@ -56,13 +64,16 @@ extension; the final browser export and startup are checked separately.
 
 ## Still unverified / not performed
 
-- No paid APK build, signing, installation or physical TS2 access.
+- No version-code-6 APK, installation or physical TS2 access. The code-5 trial
+  APK cannot use the camera-based QR scanner.
 - No hardware touch, keyboard, density/orientation, device policy or reboot tests.
 - No real Square/Teya sandbox pairing or terminal handoff; responses were simulated.
 - No live orders, payment attempts, emails or customer data changes.
 - PIN update persistence and incorrect-PIN flow still need device acceptance.
 - Existing live API is not a verified staging environment and was not used by
   these tests. The test service is development-only, not a published server.
+- The live member QR lookup and checkout validation are implemented in source
+  but have not been published to the production API.
 
-The Sunmi trial task remains open until the approved APK and required device
-acceptance evidence are available.
+The Sunmi trial task remains open until the scanner-enabled APK and required
+device acceptance evidence are available.

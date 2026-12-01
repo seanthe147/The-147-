@@ -20,9 +20,13 @@ const gradle = readFileSync(path.join(android, "app/build.gradle"), "utf8");
 assert(gradle.includes('implementation("com.sunmi:printerlibrary:1.0.24")'));
 const manifest = readFileSync(path.join(android, "app/src/main/AndroidManifest.xml"), "utf8");
 assert(manifest.includes('android:name="woyou.aidlservice.jiuiv5"'));
+assert(manifest.includes('android:name="android.permission.CAMERA"'), "Camera permission for member QR scanning is missing");
+assert(!manifest.split("\n").some(line =>
+  line.includes('android:name="android.permission.RECORD_AUDIO"') && !line.includes('tools:node="remove"')),
+"QR scanning must not request microphone access");
 const config = JSON.parse(readFileSync(path.join(app, "app.json"), "utf8")).expo;
 const application = readFileSync(path.join(android, `app/src/main/java/${config.android.package.replaceAll(".", "/")}/MainApplication.kt`), "utf8");
 assert(application.includes("add(uk.co.the147.sunmi.The147SunmiPackage())"));
 assert(existsSync(path.join(android, "app/src/main/java/uk/co/the147/sunmi/The147SunmiModule.kt")));
-console.info("Verified generated Android dependency, service visibility, module source and React package registration.");
+console.info("Verified printer native setup, QR-scanner camera permission and React package registration.");
 console.info("This is not an APK compilation or a physical printer test.");

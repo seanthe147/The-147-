@@ -59,9 +59,14 @@ checkout for a test order or connect test card details.
 
 ## Built-in Sunmi receipt printer
 
-The printer-enabled source is **1.0.1 / Android version code 5**, with runtime
-**1.0.1**. It requires a new native APK; an OTA update, Expo Go, the previous APK,
-or a browser cannot add access to the built-in printer. The app uses Sunmi's
+The printer-test build was queued from **1.0.1 / Android version code 5**,
+runtime **1.0.1**, before member QR scanning was added. It includes printer
+support and 18+ product badges, but not the scanner or camera permission.
+
+The current source is **1.0.2 / Android version code 6**, runtime **1.0.2**.
+It requires a separate native APK for member QR scanning; an OTA update, Expo Go,
+the previous APK, or a browser cannot add access to the built-in printer or camera.
+The app uses Sunmi's
 `com.sunmi:printerlibrary:1.0.24` service library, registered by the local
 `withSunmiPrinter` Expo config plugin. No Bluetooth pairing or printer
 credentials are required. Unsupported devices show an explicit message.
@@ -167,6 +172,15 @@ node kiosk-trial/browser-check.mjs
 This runner blocks unprefixed API requests and uses synthetic inputs only.
 See `TRIAL_RESULTS.md` for the current test evidence and hardware-only gaps.
 
+To verify the live-menu trial's simulated member QR flow, run:
+
+```sh
+cd artifacts/api-server
+node kiosk-trial/member-qr-browser-check.mjs
+```
+
+This test reads a live menu but uses only the isolated simulated checkout route.
+
 ## Prepare an internal Android APK
 
 Use the connected Expo build tooling after explicit approval for the paid build.
@@ -225,19 +239,30 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] Record logical viewport/density; check landscape and 1920 × 1080 panel.
 - [ ] All menu/card controls, scrolling, modifiers, Half/Pint choices and cart
       quantity buttons respond accurately to physical touch.
-- [ ] Keyboard does not hide name, phone, table or submit controls.
+- [ ] Camera permission appears only after Scan QR; no microphone or storage
+      permission is requested.
+- [ ] Active member QR shows a verified discount before checkout; expired,
+      invalid and non-member codes are denied.
+- [ ] Non-members can check out without scanning; no member identifier is
+      stored in kiosk local storage.
+- [ ] Trial-only member code applies a simulated discount and never looks up a
+      real customer.
 - [ ] Test-only banner remains visible in the menu and checkout modal.
 - [ ] Simulated Square and Teya confirmations work without a real terminal prompt.
 - [ ] Terminal failure never shows a successful order confirmation.
 - [ ] Closed categories and paused ordering behave as expected.
 - [ ] Menu retry works after temporary Wi-Fi loss/recovery.
 - [ ] After 30 seconds idle, cart/details/modals clear and the attract screen returns.
-- [ ] Confirmation returns to attract automatically after 20 seconds; Done works.
+- [ ] Confirmation returns to attract after its displayed countdown; Done works.
 - [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and
       Android back/exit controls work.
 - [ ] Relaunch still uses trial configuration and cannot load production OTA code.
 - [ ] Device restart/reboot, operating-system screen pinning and rollback APK checked.
 
 If no approved provider sandbox is available, leave the physical payment-terminal
-handoff **unverified**, not passed. No printer, payment-reader or Sunmi hardware
-SDK integration is included in this trial.
+handoff **unverified**, not passed. Both Sunmi printing and QR camera scanning
+require native APK installation and physical TS2 checks; browser preview and
+generated Android configuration are not hardware acceptance.
+
+The earlier paid version-code-5 printer-test APK does not include this QR scanner.
+The version-code-6 scanner build requires separate paid-build approval.

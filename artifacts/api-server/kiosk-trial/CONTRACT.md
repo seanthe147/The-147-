@@ -29,7 +29,7 @@ Failures after cache expiry return 503, never sample data or a live checkout fal
   Health includes `menuSource: "live" | "sample"`.
 - `GET /ordering-status`: existing `enabled`, `kitchenOpen`, `barOpen` booleans
   with explanatory test reasons.
-- `POST /orders/kiosk-checkout`: existing cart, name, table and optional phone
+- `POST /orders/kiosk-checkout`: existing cart, name, table and optional test member QR
   request. Requires known trial variations/modifiers and positive quantities;
   prices are calculated from the selected menu source, not caller prices.
   Returns `appOrderId`, `ticketNumber`, `terminalCheckoutPushed`,
@@ -40,9 +40,14 @@ Failures after cache expiry return 503, never sample data or a live checkout fal
   Terminal failure returns 503 with `terminalUnavailable: true`;
   category closures return 503 with `kitchenClosed`/`barClosed`.
   Only an anonymous counter is stored in process memory, never order details.
+- `POST /orders/kiosk-member-discount`: accepts only the fixed
+  `147-TRIAL-MEMBER-123456` test code and returns a simulated 10% member discount.
+  It never searches for or returns a real member.
 - `POST /kiosk/redeem-prize-code`: `{code: "TRIAL147"}` returns
   `{prizeName, customerName: null, simulated: true}` once per reset. Other
   codes or repeat use return 404.
 
 Control panel: `/kiosk-trial/`. Browser kiosk: `/kiosk-trial/app/`.
 These are development-only services; there is no production run command.
+The test checkout screen has a **Use simulated member QR · 10%** action. It
+discounts only the simulated cart; the code is not valid on the live API.

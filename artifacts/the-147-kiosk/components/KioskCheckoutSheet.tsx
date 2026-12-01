@@ -20,6 +20,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 import { IS_TRIAL, kioskFetch } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 import { KioskReceiptPanel } from "./KioskReceiptPanel";
+import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
 import type { KioskReceipt } from "@workspace/api-client-react";
 
 function formatPrice(pence: number) {
@@ -49,6 +50,7 @@ function NumPad({
           return (
             <Pressable
               key="back"
+              testID="table-backspace"
               onPress={onBackspace}
               style={({ pressed }) => [padStyles.cell, padStyles.btn, padStyles.btnGhost, pressed && { opacity: 0.7 }]}
             >
@@ -59,6 +61,7 @@ function NumPad({
         return (
           <Pressable
             key={k}
+            testID={`table-key-${k}`}
             onPress={() => onPress(k)}
             style={({ pressed }) => [padStyles.cell, padStyles.btn, pressed && { opacity: 0.7 }]}
           >
@@ -80,7 +83,11 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const [step, setStep] = useState<Step>("cart");
   const [name, setName] = useState("");
   const [tableNumber, setTableNumber] = useState("");
-  const [phone, setPhone] = useState("");
+  const [memberReference, setMemberReference] = useState("");
+  const [memberDiscountPercent, setMemberDiscountPercent] = useState<number | null>(null);
+  const [memberMessage, setMemberMessage] = useState("");
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const [checkingMember, setCheckingMember] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<{
     ticketNumber: number;
@@ -88,6 +95,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     terminalPushed: boolean;
     receiptToken?: string;
     testReceipt?: KioskReceipt;
+    memberDiscountPercent?: number;
+    memberDiscountApplied?: boolean;
   } | null>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [countdown, setCountdown] = useState(60);
@@ -96,7 +105,11 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     setStep("cart");
     setName("");
     setTableNumber("");
-    setPhone("");
+    setMemberReference("");
+    setMemberDiscountPercent(null);
+    setMemberMessage("");
+    setScannerVisible(false);
+    setCheckingMember(false);
     setSubmitting(false);
     setConfirmation(null);
     setCountdown(60);
@@ -138,11 +151,74 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     Number(tableNumber.trim()) > 0;
   const totalQty = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
 
+  const handleMemberQr = useCallback(async (reference: string) => {
+    setScannerVisible(false);
+    setCheckingMember(true);
+    setMemberMessage("");
+    try {
+      const response = await kioskFetch("POST", "/api/orders/kiosk-member-discount", { reference });
+      const result = await response.json();
+      if (!response.ok || result?.eligible !== true || !Number.isFinite(result.discountPercent)) {
+        setMemberReference("");
+        setMemberDiscountPercent(null);
+        setMemberMessage(result?.message || "We couldn’t verify a member discount. Please ask staff.");
+        return;
+      }
+      setMemberReference(reference);
+      setMemberDiscountPercent(result.discountPercent);
+      setMemberMessage(IS_TRIAL
+        ? `Test member accepted · ${result.discountPercent}% simulated discount`
+        : `${result.discountPercent}% member discount on eligible items`);
+    } catch (error: any) {
+      setMemberReference("");
+      setMemberDiscountPercent(null);
+      setMemberMessage(error?.message || "Couldn’t check the member code. Please try again.");
+    } finally {
+      setCheckingMember(false);
+    }
+  }, []);
+
+  const renderMemberDiscount = () => (
+    <View style={styles.memberCard}>
+      <View style={styles.memberCopy}>
+        <Text style={styles.memberTitle}>Member discount</Text>
+        <Text style={styles.memberDescription}>
+          Scan your member QR. The kiosk checks your active plan and applies its discount to eligible items.
+        </Text>
+        {!!memberMessage && (
+          <Text accessibilityRole="text" style={[
+            styles.memberStatus,
+            memberDiscountPercent !== null && styles.memberStatusSuccess,
+          ]}>{memberMessage}</Text>
+        )}
+      </View>
+      {checkingMember ? <ActivityIndicator color={Colors.brand.gold} /> : (
+        <View style={styles.memberActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={memberReference ? "Scan member QR again" : "Scan member QR"}
+            onPress={() => { setMemberMessage(""); setScannerVisible(true); }}
+            style={({ pressed }) => [styles.memberButton, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="qr-code-outline" size={22} color={Colors.brand.white} />
+            <Text style={styles.memberButtonText}>{memberReference ? "Scan again" : "Scan QR"}</Text>
+          </Pressable>
+          {memberReference && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => { setMemberReference(""); setMemberDiscountPercent(null); setMemberMessage("Member discount removed."); }}
+              style={styles.memberRemove}
+            ><Text style={styles.memberRemoveText}>Remove</Text></Pressable>
+          )}
+        </View>
+      )}
+    </View>
+  );
+
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return;
     setSubmitting(true);
     try {
-      const cleanPhone = phone.replace(/[^0-9+]/g, "");
       const payload = {
         items: items.map((i) => ({
           variationId: i.variationId,
@@ -154,7 +230,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         })),
         customerName: name.trim(),
         tableNumber: tableNumber.trim(),
-        ...(cleanPhone.length >= 10 ? { customerPhone: cleanPhone } : {}),
+        ...(memberReference ? { memberReference } : {}),
       };
       const res = await kioskFetch("POST", "/api/orders/kiosk-checkout", payload);
       const data = await res.json().catch(() => ({} as any));
@@ -186,6 +262,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         terminalPushed: !!data.terminalCheckoutPushed,
         receiptToken: typeof data.receiptToken === "string" ? data.receiptToken : undefined,
         testReceipt: data.receipt?.simulated === true ? data.receipt : undefined,
+        memberDiscountPercent: Number.isFinite(data.memberDiscountPercent) ? data.memberDiscountPercent : undefined,
+        memberDiscountApplied: data.memberDiscountApplied === true,
       });
       setStep("confirmation");
     } catch (err: any) {
@@ -348,18 +426,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
               returnKeyType="done"
               maxLength={40}
             />
-            <Text style={[styles.sectionTitle, { fontSize: 22, marginTop: 28 }]}>Member phone (optional)</Text>
-            <Text style={[styles.sectionSub, { fontSize: 16 }]}>Add it to earn loyalty points on this order</Text>
-            <TextInput
-              value={phone}
-              onChangeText={(t) => setPhone(t.replace(/[^0-9+\s]/g, ""))}
-              placeholder="07…"
-              placeholderTextColor="rgba(255,255,255,0.35)"
-              style={[styles.bigInput, styles.bigInputTablet]}
-              keyboardType="phone-pad"
-              returnKeyType="done"
-              maxLength={16}
-            />
+            <View style={{ marginTop: 24 }}>{renderMemberDiscount()}</View>
             <View style={[styles.callout, { marginTop: 28, padding: 18 }]}>
               <Ionicons name="card-outline" size={28} color={Colors.brand.blue} />
               <View style={{ flex: 1 }}>
@@ -423,6 +490,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           autoCapitalize="words"
           maxLength={40}
         />
+        {renderMemberDiscount()}
         <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Table number</Text>
         <TextInput
           value={tableNumber}
@@ -464,6 +532,18 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         <Text style={[styles.confirmSub, isTablet && { fontSize: 22, marginTop: 14, maxWidth: 640 }]}>
           {IS_TRIAL ? "Simulated terminal handoff — no payment or real order created" : "Tap, insert or swipe your card on the terminal at the counter"}
         </Text>
+        {confirmation.memberDiscountPercent !== undefined && (
+          <Text accessibilityRole="text" style={[styles.memberStatus, styles.memberStatusSuccess, { marginTop: 16, textAlign: "center" }]}>
+            {IS_TRIAL
+              ? `${confirmation.memberDiscountPercent}% member discount simulated`
+              : `${confirmation.memberDiscountPercent}% member discount applied to eligible items`}
+          </Text>
+        )}
+        {memberReference && !confirmation.memberDiscountApplied && (
+          <Text accessibilityRole="text" style={[styles.memberStatus, { marginTop: 12, textAlign: "center" }]}>
+            No items in this order qualified for the member discount.
+          </Text>
+        )}
         <View style={[styles.ticketBox, isTablet && styles.ticketBoxTablet]}>
           <Text style={[styles.ticketLabel, isTablet && { fontSize: 14, letterSpacing: 4 }]}>
             YOUR ORDER NUMBER
@@ -526,6 +606,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
                 {step === "confirmation" && renderConfirmationStep()}
               </View>
             </View>
+            <KioskMemberQrScanner visible={scannerVisible} onScan={handleMemberQr}
+              onClose={() => setScannerVisible(false)} />
           </View>
         </KeyboardAvoidingView>
       </Pressable>
@@ -564,6 +646,17 @@ const styles = StyleSheet.create({
   summaryTotalValue: { fontSize: 24, fontWeight: "800", color: Colors.brand.blue },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: "#FFFFFF", marginBottom: 4 },
   sectionSub: { fontSize: 14, color: "rgba(255,255,255,0.5)", marginBottom: 12 },
+  memberCard: { backgroundColor: "rgba(212,168,67,0.1)", borderWidth: 1, borderColor: "rgba(212,168,67,0.42)", borderRadius: 16, padding: 16, gap: 12 },
+  memberCopy: { gap: 4 },
+  memberTitle: { color: Colors.brand.gold, fontWeight: "800", fontSize: 18 },
+  memberDescription: { color: "rgba(255,255,255,0.72)", fontSize: 14, lineHeight: 20 },
+  memberStatus: { color: "#ffd4d4", fontSize: 14, fontWeight: "700", marginTop: 4 },
+  memberStatusSuccess: { color: "#baf5c2" },
+  memberActions: { flexDirection: "row", gap: 12, alignItems: "center" },
+  memberButton: { alignSelf: "flex-start", minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: Colors.brand.blue, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12 },
+  memberButtonText: { color: Colors.brand.white, fontSize: 16, fontWeight: "800" },
+  memberRemove: { padding: 12 },
+  memberRemoveText: { color: "rgba(255,255,255,0.65)", fontSize: 15, fontWeight: "700" },
   bigInput: { backgroundColor: "rgba(255,255,255,0.07)", borderWidth: 1.5, borderColor: "rgba(255,255,255,0.14)", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14, fontSize: 18, color: "#FFFFFF" },
   bigInputTablet: { fontSize: 22, paddingVertical: 18, paddingHorizontal: 20 },
   callout: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "rgba(0,71,171,0.18)", borderRadius: 14, padding: 14, borderWidth: 1, borderColor: "rgba(0,71,171,0.35)" },

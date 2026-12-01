@@ -2,6 +2,8 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "node:http";
 import { logger } from "../lib/logger";
 import { registerKioskReceiptRoute } from "../kiosk-receipts";
+import { registerKioskMemberDiscountRoute, resolveKioskMemberDiscount, validKioskMemberQr } from "../kiosk-member-discount";
+import { parseTillPilot } from "../customer-till-code-core";
 import { randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -6873,13 +6875,15 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       res.setHeader("Retry-After", String(rl.retryAfter));
       return res.status(429).json({ message: "Too many orders, please slow down." });
     }
-    const { items, customerName, tableNumber, customerPhone } = req.body ?? {};
+    const { items, customerName, tableNumber, memberReference } = req.body ?? {};
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
     const name = typeof customerName === "string" ? customerName.trim() : "";
     const table = typeof tableNumber === "string" ? tableNumber.trim() : "";
-    const phoneRaw = typeof customerPhone === "string" ? customerPhone.trim() : "";
+    if (memberReference !== undefined && !validKioskMemberQr(memberReference)) {
+      return res.status(400).json({ message: "Scan a valid member QR code." });
+    }
     if (name.length < 2) {
       return res.status(400).json({ message: "Name is required" });
     }
@@ -6999,9 +7003,15 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // engine matches the customer and awards points when payment is taken
       // at the till. Member discounts still flow through the normal logged-in
       // app checkout (the kiosk is a guest device with no app session).
-      const customer: { name: string; phone?: string } = { name };
-      if (phoneRaw) customer.phone = phoneRaw;
-
+      const customer: { name: string } = { name };
+      const memberDiscount = memberReference
+        ? await resolveKioskMemberDiscount(memberReference, kioskMemberDiscountDependencies)
+        : null;
+      if (memberReference && !memberDiscount) {
+        return res.status(409).json({
+          message: "We couldn’t confirm that member discount. Please scan again or ask staff for help.",
+        });
+      }
       const ticketNumber = await storage.allocateKioskTicketNumber();
       const tableNote = `Table ${table}`;
 
@@ -7015,14 +7025,14 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // portal (e.g. to keep the kiosk full-price during a busy event
       // without disabling the deal in Square itself).
       const kioskDealsEnabled = (await storage.getSetting("square_deals_kiosk_enabled")) !== "false";
-      const { orderId: squareOrderId, totalPence: squareTotalPence } =
+      const { orderId: squareOrderId, totalPence: squareTotalPence, orderDiscounts: appliedSquareDiscounts } =
         await square.createSquareOrderForCheckout(
           squareItems,
           tableNote,
           customer,
-          undefined,
-          undefined,
-          false,
+          memberDiscount?.discountPercent,
+          memberDiscount?.discountLabel,
+          memberDiscount?.excludeWithDeals,
           undefined,
           ticketNumber,
           true, // asOpenTicket — kept for API stability. Both branches now
@@ -7035,6 +7045,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                 // outside-app orders, so that's where staff find unpaid
                 // kiosk tickets to take counter payment on.
           kioskDealsEnabled,
+          memberDiscount?.squareCustomerId,
         );
 
       const receiptToken = randomBytes(32).toString("hex");
@@ -7044,6 +7055,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         customerName: name,
         itemsJson: JSON.stringify(sanitisedItems),
         totalPence: squareTotalPence,
+        discountPercent: memberDiscount?.discountPercent,
+        discountLabel: memberDiscount?.discountLabel,
         paymentMethod: "counter",
         ticketNumber,
         confirmationToken: receiptToken,
@@ -7194,7 +7207,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
       console.log(`[KIOSK] Order #${created.id} ticket #${ticketNumber} (${name}, ${tableNote}, £${(squareTotalPence / 100).toFixed(2)}) → Square ${squareOrderId} [${terminalProvider}-terminal]`);
       res.setHeader("Cache-Control", "no-store");
-      res.json({ appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken });
+      const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
+      res.json({
+        appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken,
+        memberDiscountApplied,
+        ...(memberDiscountApplied ? { memberDiscountPercent: memberDiscount?.discountPercent } : {}),
+      });
     } catch (err: any) {
       console.error("[KIOSK] Checkout failed:", err.message);
       const status = err instanceof square.SquareError && err.statusCode >= 400 && err.statusCode < 500
@@ -10013,6 +10031,32 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       console.warn("[MEMBERSHIP] Square sync failed (non-fatal):", err.message);
     }
   }
+
+  const kioskMemberDiscountDependencies = {
+    findTillReference: async (reference: string) => {
+      const pilot = parseTillPilot(process.env.CUSTOMER_TILL_PILOT);
+      if (pilot?.reference === reference) {
+        return { customerId: pilot.customerId, squareCustomerId: pilot.squareCustomerId };
+      }
+      return storage.getCustomerTillReference(reference);
+    },
+    getCustomer: (customerId: number) => storage.getCustomerById(customerId),
+    getMembership: (customerId: number) => storage.getMembershipSubscriptionByCustomer(customerId),
+    verifySquareReference: async (reference: string, squareCustomerId: string) => {
+      const matches = await square.searchSquareCustomerReference(reference);
+      return matches.length === 1 && matches[0]?.id === squareCustomerId;
+    },
+    syncMembership: syncSquareMembershipForCustomer,
+  };
+
+  const resolveKioskMember = (reference: unknown) =>
+    resolveKioskMemberDiscount(reference, kioskMemberDiscountDependencies);
+
+  registerKioskMemberDiscountRoute(app, {
+    resolve: resolveKioskMember,
+    rateLimited: req => !checkRateLimit(`kiosk-member:${getClientIp(req)}`, 12, 60_000).allowed,
+    warn: () => logger.warn("Kiosk member QR could not be verified"),
+  });
 
   // ── One-shot backfill: VIP plan was un-mapped in production until task #92.
   // Now that the startup migration sets the VIP Square customer-group ID,

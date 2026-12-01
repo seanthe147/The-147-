@@ -126,6 +126,25 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
       assert(!JSON.stringify(order.receipt).includes(cart.customerName));
     }
   });
+  await t.test("member QR discount is simulated and never accepts arbitrary references", async () => {
+    const lookup = await request("/orders/kiosk-member-discount", { reference: "147-TRIAL-MEMBER-123456" });
+    assert.equal(lookup.status, 200);
+    assert.deepEqual(await lookup.json(), { eligible: true, discountPercent: 10, simulated: true });
+    const denied = await request("/orders/kiosk-member-discount", { reference: "147-someone-elses-code" });
+    assert.equal(denied.status, 404);
+    const order = await (await request("/orders/kiosk-checkout", {
+      ...cart, memberReference: "147-TRIAL-MEMBER-123456",
+    })).json();
+    assert.equal(order.simulated, true);
+    assert.equal(order.livePayments, undefined);
+    assert.equal(order.memberDiscountPercent, 10);
+    assert.equal(order.memberDiscountApplied, true);
+    assert.equal(order.totalPence, 1710);
+    assert.equal(order.receipt.totalPence, 1710);
+    assert.equal((await request("/orders/kiosk-checkout", {
+      ...cart, memberReference: "147-unverified-code",
+    })).status, 409);
+  });
   await t.test("closed categories reject old cart items and paused ordering rejects everything", async () => {
     await set("kitchen-closed");
     let res = await request("/orders/kiosk-checkout", cart);

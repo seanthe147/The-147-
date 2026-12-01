@@ -8,6 +8,7 @@ import { menu } from "./menu.mjs";
 import { createLiveMenuLoader } from "./live-menu.mjs";
 
 export const API_PATH = "/kiosk-trial/api";
+export const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
 export const scenarios = [
   "normal", "kitchen-closed", "bar-closed", "ordering-paused",
   "terminal-offline", "server-error", "timeout",
@@ -124,6 +125,13 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         redeemed = true;
         return json(res, 200, { prizeName: "Simulated free drink", customerName: null, simulated: true });
       }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-member-discount`) {
+        const value = await body(req);
+        if (value.reference !== TRIAL_MEMBER_REFERENCE) {
+          return json(res, 404, { message: "We couldn’t verify a member discount. Please ask staff for help." });
+        }
+        return json(res, 200, { eligible: true, discountPercent: 10, simulated: true });
+      }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
         const value = await body(req);
         if (!Array.isArray(value.items) || value.items.length === 0 ||
@@ -132,6 +140,11 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
           return json(res, 400, { message: "Add items, a test name and a table number" });
         }
         if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
+        const memberReference = value.memberReference;
+        if (memberReference !== undefined && memberReference !== TRIAL_MEMBER_REFERENCE) {
+          return json(res, 409, { message: "We couldn’t confirm that test member. Scan the simulated test code again." });
+        }
+        const memberDiscountPercent = memberReference === TRIAL_MEMBER_REFERENCE ? 10 : 0;
         const currentMenu = await catalog(res);
         if (!currentMenu) return;
         let totalPence = 0;
@@ -157,11 +170,15 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
             seen.add(option.id);
             modifierPrice += option.price;
           }
-          totalPence += (product.price + modifierPrice) * line.quantity;
+          const grossLineTotal = (product.price + modifierPrice) * line.quantity;
+          const netLineTotal = memberDiscountPercent
+            ? grossLineTotal - Math.round(grossLineTotal * memberDiscountPercent / 100)
+            : grossLineTotal;
+          totalPence += netLineTotal;
           receiptLines.push({
             name: [product.name, product.variationName].filter(Boolean).join(" — "),
             quantity: String(line.quantity),
-            totalPence: (product.price + modifierPrice) * line.quantity,
+            totalPence: netLineTotal,
             modifiers: (line.modifiers ?? []).map(selected =>
               product.modifiers.flatMap(list => list.options).find(option => option.id === selected.catalogObjectId).name),
           });
@@ -174,6 +191,8 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         return json(res, 200, {
           appOrderId: orderId, ticketNumber: ticket, terminalCheckoutPushed: true,
           terminalProvider: provider, simulated: true, totalPence,
+          ...(memberDiscountPercent ? { memberDiscountPercent } : {}),
+          memberDiscountApplied: memberDiscountPercent > 0,
           receipt: {
             orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
             table: `Table ${value.tableNumber}`, totalPence, simulated: true, lines: receiptLines,

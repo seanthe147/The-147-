@@ -2024,6 +2024,7 @@ async function buildSquareOrderBody(
   // discounts that come from Square's Discounts catalog. Defaults to
   // true to preserve existing behaviour for callers that don't pass it.
   applyDeals: boolean | undefined = true,
+  attachedSquareCustomerId?: string,
 ): Promise<{
   order: any;
   prePopulated: Record<string, any> | undefined;
@@ -2294,6 +2295,7 @@ async function buildSquareOrderBody(
   const order: any = {
     location_id: locationId,
     line_items: lineItems,
+    ...(attachedSquareCustomerId ? { customer_id: attachedSquareCustomerId } : {}),
     // `ticket_name` is the field Square POS uses to surface orders in the
     // "Open Tickets" list on the till. Without it, the order exists in
     // Square but staff can't find it. Cap at 30 chars (Square limit).
@@ -2441,10 +2443,11 @@ export async function createSquareOrderForCheckout(
   orderNumber?: number,
   asOpenTicket?: boolean,
   applyDeals: boolean = true,
+  attachedSquareCustomerId?: string,
 ): Promise<{ orderId: string; totalPence: number; pricedItems: PricedLineItem[]; orderVersion: number; orderDiscounts: any[] }> {
   const idempotencyKey = `order-create-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   const { order, pricedItems } = await buildSquareOrderBody(
-    items, tableNote, customer, discountPercent, discountLabel, excludeWithDeals, orderNote, orderNumber, asOpenTicket, applyDeals,
+    items, tableNote, customer, discountPercent, discountLabel, excludeWithDeals, orderNote, orderNumber, asOpenTicket, applyDeals, attachedSquareCustomerId,
   );
   // Capture the discounts we sent (member discount, deals) so they can be
   // included alongside the loyalty discount when we update the order later.

@@ -4,7 +4,7 @@ import { applyBluePinkMembershipPlans } from "./additional-membership-plans";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { eq, lt, lte, sql, and, gt, isNull, isNotNull, gte, desc, inArray, ne, ilike, or } from "drizzle-orm";
-import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases } from "@workspace/db/schema";
+import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases, customerTillReferences } from "@workspace/db/schema";
 import {
   type User,
   type InsertUser,
@@ -867,6 +867,7 @@ export interface IStorage {
   setLastBirthdayBonusYear(id: number, year: number): Promise<void>;
   setLastBirthdayPushYear(id: number, year: number): Promise<void>;
   getCustomerBySquareLoyaltyAccountId(accountId: string): Promise<Customer | undefined>;
+  getCustomerTillReference(reference: string): Promise<{ customerId: number; squareCustomerId: string } | null>;
   getCustomersInBirthdayWindow(year: number, monthDay: string): Promise<Customer[]>;
   getCustomersInBirthdayWindowForEmail(year: number, monthDay: string): Promise<Customer[]>;
   setLastBirthdayEmailYear(id: number, year: number): Promise<void>;
@@ -2206,6 +2207,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(customers.squareLoyaltyAccountId, accountId))
       .limit(1);
     return row ? decryptCustomer(row) : undefined;
+  }
+
+  async getCustomerTillReference(reference: string): Promise<{ customerId: number; squareCustomerId: string } | null> {
+    const [link] = await db.select({
+      customerId: customerTillReferences.customerId,
+      squareCustomerId: customerTillReferences.squareCustomerId,
+    }).from(customerTillReferences)
+      .where(eq(customerTillReferences.reference, reference))
+      .limit(1);
+    return link ?? null;
   }
 
   // Find every customer whose birthday MM-DD matches the supplied string and

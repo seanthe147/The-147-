@@ -78,3 +78,14 @@ which clears cached eligibility state.
 
 **How to apply:** Keep the customer QR queries stale immediately and opt them into native app-focus
 refetch; don't make logout/login the recovery path for normal eligibility changes.
+
+Kiosk member discounts use the customer's existing till QR to identify the linked account, then
+recheck current verification and active plan benefits on the server. The QR itself is not proof of
+membership, and a static QR can be copied.
+
+**Why:** The venue chose scanning a member QR instead of matching an unverified phone number at the
+kiosk. Discount eligibility still needs to follow the account's current membership.
+
+**How to apply:** Never accept a discount percentage or customer identity from kiosk input. Revalidate
+the exact QR-to-Square mapping and current eligible plan at lookup and checkout; tell kiosk users that
+the QR identifies their account but can be copied.
