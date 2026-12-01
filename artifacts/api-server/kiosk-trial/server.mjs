@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import pino from "pino";
 import { menu } from "./menu.mjs";
 import { createLiveMenuLoader } from "./live-menu.mjs";
+import { createOpeningHoursLoader } from "./opening-hours.mjs";
 
 export const API_PATH = "/kiosk-trial/api";
 export const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
@@ -240,7 +241,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!Number.isInteger(port) || port < 1) throw new Error("PORT must be supplied by the trial workflow");
   const logger = pino();
   const liveMenu = process.env.KIOSK_TRIAL_MENU_SOURCE === "live";
-  const server = createTrialServer(liveMenu ? { loadMenu: createLiveMenuLoader(), menuSource: "live" } : {});
+  const server = createTrialServer({
+    ...(liveMenu ? { loadMenu: createLiveMenuLoader(), menuSource: "live" } : {}),
+    ...(process.env.KIOSK_TRIAL_HOURS_URL
+      ? { loadOpeningHours: createOpeningHoursLoader(process.env.KIOSK_TRIAL_HOURS_URL) }
+      : {}),
+  });
   server.listen(port, "0.0.0.0", () => logger.info({ port, menuSource: liveMenu ? "live" : "sample" }, "Kiosk simulation listening; live ordering and payments disabled"));
   process.on("SIGTERM", () => { server.destroyTrialConnections(); server.close(); });
 }

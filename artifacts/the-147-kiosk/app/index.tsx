@@ -19,13 +19,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { GetVenueOpeningHours200 } from "@workspace/api-client-react";
+import { useGetVenueOpeningHours, type GetVenueOpeningHours200 } from "@workspace/api-client-react";
 import Colors from "@/constants/colors";
 import { useKiosk } from "@/contexts/KioskContext";
 import { useCart } from "@/contexts/CartContext";
 import { useKioskPin } from "@/hooks/useKioskPin";
+import { getQueryFn } from "@/lib/query-client";
 import {
   KioskPinOverlay,
   KioskExitActions,
@@ -197,7 +197,7 @@ function OpeningHoursOverlay({
         )}
         <View style={hoursStyles.rows}>
           {days?.map((item) => (
-            <View key={item.day} style={[hoursStyles.row, item.day === today && hoursStyles.todayRow]}>
+            <View key={item.day} testID={`opening-hours-${item.day}`} style={[hoursStyles.row, item.day === today && hoursStyles.todayRow]}>
               <Text style={[hoursStyles.day, item.day === today && hoursStyles.todayText]}>
                 {item.day}{item.day === today ? " · Today" : ""}
               </Text>
@@ -220,11 +220,16 @@ export default function AttractScreen() {
   const { timeStr, dateStr } = useClockDisplay();
   const { checkPin, loading: pinLoading } = useKioskPin();
   const { data: openingHours, isLoading: openingHoursLoading, isError: openingHoursError } =
-    useQuery<GetVenueOpeningHours200>({
-      queryKey: ["/api/opening-hours"],
-      staleTime: 15_000,
-      refetchInterval: 60_000,
-      refetchOnWindowFocus: true,
+    useGetVenueOpeningHours({
+      query: {
+        queryKey: ["/api/opening-hours"],
+        // Keep trial URL isolation, identity checks and timeouts for this
+        // generated query, just as for every other kiosk read.
+        queryFn: getQueryFn<GetVenueOpeningHours200>({ on401: "throw" }),
+        staleTime: 15_000,
+        refetchInterval: 60_000,
+        refetchOnWindowFocus: true,
+      },
     });
 
   const [pinVisible, setPinVisible] = useState(false);

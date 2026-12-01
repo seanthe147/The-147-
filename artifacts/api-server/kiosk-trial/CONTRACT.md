@@ -6,11 +6,14 @@ production API and is not a Square or Teya sandbox integration.
 Base path: `/kiosk-trial/api`. Every response includes
 `X-Kiosk-Trial: simulation-only`. Unknown routes return 404, never proxy.
 No database or external-provider modules are imported. Its launcher passes only
-PATH, PORT and development/trial flags, not inherited provider credentials.
+PATH, PORT, public opening-hours URL and development/trial flags, not inherited provider credentials.
 The development launcher selects a read-only live menu source: one fixed public
 `GET https://the147bradford.replit.app/api/menu`, no redirects or credentials.
 Successful reads are cached for 60 seconds and concurrent reads are coalesced.
 Failures after cache expiry return 503, never sample data or a live checkout fallback.
+Opening hours use a separate credential-free GET to the workspace API's public
+schedule. This does not connect trial checkout or simulated ordering status to
+live writes or real payment providers.
 
 ## Test-only endpoints
 
@@ -28,8 +31,9 @@ Failures after cache expiry return 503, never sample data or a live checkout fal
   categories/items excluded. Unit tests default to the synthetic fixture catalogue.
   Health includes `menuSource: "live" | "sample"`.
 - `GET /opening-hours`: the seven-day schedule displayed by the kiosk. The
-  isolated browser trial uses the documented default schedule; live app builds
-  read the manager-edited schedule from the public API.
+  launched trial reads only the workspace's public `/api/opening-hours` route
+  without credentials, so manager edits appear in the app and kiosk preview.
+  Failure returns 503 without a default fallback; unit tests use fixture hours.
 - `GET /ordering-status`: existing `enabled`, `kitchenOpen`, `barOpen` booleans
   with explanatory test reasons.
 - `POST /orders/kiosk-checkout`: existing cart, name, table and optional test member QR

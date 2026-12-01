@@ -4,6 +4,32 @@ import { createTrialServer } from "./server.mjs";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createLiveMenuLoader, LIVE_MENU_URL } from "./live-menu.mjs";
+import { createOpeningHoursLoader } from "./opening-hours.mjs";
+
+test("shared hours read only the configured public endpoint and reject invalid schedules", async () => {
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    .map(day => ({ day, hours: "Closed" }));
+  const load = createOpeningHoursLoader("https://workspace.example/api/opening-hours", {
+    fetchHours: async (url, options) => {
+      assert.equal(url, "https://workspace.example/api/opening-hours");
+      assert.equal(options.method, "GET");
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.headers.Authorization, undefined);
+      return { ok: true, json: async () => ({ days, privateField: "not returned" }) };
+    },
+  });
+  assert.deepEqual(await load(), { days });
+  const invalid = createOpeningHoursLoader("https://workspace.example/api/opening-hours", {
+    fetchHours: async () => ({ ok: true, json: async () => ({ days: days.slice(0, 1) }) }),
+  });
+  await assert.rejects(invalid(), /invalid/);
+  const unavailable = createOpeningHoursLoader("https://workspace.example/api/opening-hours", {
+    fetchHours: async () => ({ ok: false }),
+  });
+  await assert.rejects(unavailable(), /unavailable/);
+  assert.throws(() => createOpeningHoursLoader("https://workspace.example/api/staff/opening-hours"), /public/);
+});
 
 test("live menu reads are fixed, cached and filtered; failures never fall back", async () => {
   let calls = 0;

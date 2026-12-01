@@ -457,6 +457,10 @@ export default function MenuScreen() {
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
     queryKey: ["/api/menu"],
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 
   const { data: orderingStatus } = useQuery<OrderingStatus>({

@@ -49,9 +49,10 @@ are shared with the customer app and kiosk. Both apps refresh the public schedul
 at least once per minute; the customer home/about screens and the kiosk welcome
 screen read from `/api/opening-hours`.
 
-The isolated browser trial deliberately serves its own default schedule and does
-not read manager settings from the live API. The live kiosk and customer app use
-the same manager-edited API schedule; test checkout remains isolated.
+The isolated browser trial reads the workspace API's public opening-hours route,
+without credentials. The live kiosk and customer app read their configured
+API's manager-edited schedule; test checkout remains isolated. Displayed venue
+hours are informational: kitchen/bar ordering schedules remain separate.
 
 ## Live Sunmi kiosk build
 

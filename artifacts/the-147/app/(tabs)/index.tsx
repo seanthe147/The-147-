@@ -568,15 +568,12 @@ export default function HomeScreen() {
             onPress={() => router.push("/about")}
             style={({ pressed }) => [styles.hoursChip, { opacity: pressed ? 0.8 : 1 }]}
           >
-            {todayHours && !todayHours.isClosed && <View style={styles.liveDot} />}
-            {todayHours?.isClosed && <View style={styles.closedDot} />}
+            <Ionicons name="time-outline" size={13} color={Colors.brand.gold} />
             <Text style={styles.hoursChipText}>
               {todayHours
                 ? todayHours.isClosed
                   ? "Closed today"
-                  : todayHours.closeTime
-                    ? `Open until ${todayHours.closeTime}`
-                    : "Opening hours"
+                  : "Opening hours"
                 : "Opening hours"}
             </Text>
           </Pressable>
@@ -777,8 +774,7 @@ function getOpeningHoursToday(days: Array<{ day: string; hours: string }>) {
   if (!entry) return null;
   const hours = entry.hours.trim();
   const isClosed = /^closed\b/i.test(hours);
-  const closeTime = hours.split(/\s*[-–—]\s*|\s+to\s+/i)[1]?.trim() ?? null;
-  return { day: today, hours, closeTime, isClosed };
+  return { day: today, hours, isClosed };
 }
 
 const createStyles = (palette: ReturnType<typeof useColors>) => {
@@ -852,18 +848,6 @@ const createStyles = (palette: ReturnType<typeof useColors>) => {
     fontSize: 12,
     color: "#FFFFFF",
     letterSpacing: 0.3,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#4ADE80",
-  },
-  closedDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.brand.gold,
   },
   hoursChipText: {
     fontFamily: "Montserrat_500Medium",

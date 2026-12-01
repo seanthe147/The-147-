@@ -1499,7 +1499,8 @@
               </div>
               <div style="display:flex;align-items:center;gap:10px">
                 <span id="kioskOpeningHoursStatus" role="status" style="font-size:12px;color:var(--text-2)">Loading opening hours…</span>
-                <button class="btn btn-primary btn-sm" id="saveKioskOpeningHoursBtn" onclick="saveKioskOpeningHours()">Save hours</button>
+                <button class="btn btn-secondary btn-sm" onclick="loadKioskOpeningHours()">Reload hours</button>
+                <button class="btn btn-primary btn-sm" id="saveKioskOpeningHoursBtn" disabled onclick="saveKioskOpeningHours()">Save hours</button>
               </div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px">
@@ -7886,6 +7887,8 @@
 
   async function loadKioskOpeningHours(){
     const status=el('kioskOpeningHoursStatus');
+    const button=el('saveKioskOpeningHoursBtn');
+    if(button)button.disabled=true;
     if(status)status.textContent='Loading opening hours…';
     try{
       const r=await api('/api/staff/opening-hours');
@@ -7894,11 +7897,13 @@
       el('kioskHoursMonThu').value=hours.mondayThursday;
       el('kioskHoursFriSat').value=hours.fridaySaturday;
       el('kioskHoursSunday').value=hours.sunday;
+      if(button)button.disabled=false;
       if(status)status.textContent='Shared with the customer app and kiosk.';
     }catch(e){
       if(status)status.textContent='Could not load shared hours. Check manager access and retry.';
     }
   }
+  window.loadKioskOpeningHours=loadKioskOpeningHours;
 
   async function saveKioskOpeningHours(){
     const button=el('saveKioskOpeningHoursBtn');

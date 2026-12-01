@@ -766,6 +766,13 @@ export async function saveOverride(slug: string, key: string, value: string): Pr
   const block = page.blocks.find((b) => b.key === key);
   if (!block) throw new Error("Unknown block");
   const raw = String(value ?? "");
+  if (slug === SITE_SLUG) {
+    const hoursField = (Object.keys(OPENING_HOURS_FIELDS) as Array<keyof OpeningHoursSettings>)
+      .find((field) => OPENING_HOURS_FIELDS[field].key === key);
+    if (hoursField) {
+      validateOpeningHoursInput({ mondayThursday: "", fridaySaturday: "", sunday: "", [hoursField]: raw });
+    }
+  }
   // Belt-and-braces validation: reject unsafe URL schemes BEFORE persisting,
   // so a tampered request body can't sneak a javascript:/vbscript: payload
   // into the DB even if the render-time guard is later changed.

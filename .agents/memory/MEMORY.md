@@ -44,4 +44,5 @@
 - [Expo budget confirmation](expo-budget-confirmation.md) — native and chat approval previews bind different modes; obtain a matching preview before asking for approval
 - [Google Play access](google-play-access.md) — distinguish a misconfigured connector host from OAuth failure, reviews permissions, and production release authority
 - [Sunmi kiosk trial](sunmi-kiosk-trial.md) — owner reports TS2 Android 9 at 1920 × 1080; keep simulation and physical-terminal acceptance separate.
+- [Shared opening hours](shared-opening-hours.md) — managers edit one schedule for the customer app and kiosk; venue hours remain distinct from kitchen/bar ordering schedules.
 - [Expo runtime isolation](expo-workspace-runtime-isolation.md) — kiosk and customer apps may use different SDKs; resolve each app's own React/native runtime.

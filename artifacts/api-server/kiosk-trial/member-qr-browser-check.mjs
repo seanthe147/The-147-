@@ -44,8 +44,17 @@ try {
   await page.goto(`${origin}/kiosk-trial/app/`);
   await activate(page.getByTestId("opening-hours-open"));
   await page.getByText("Opening Hours", { exact: true }).waitFor();
-  await page.getByText("Friday", { exact: true }).waitFor();
-  await page.getByText("10:00am - 1:00am", { exact: true }).waitFor();
+  const hoursResponse = await page.request.get(`${origin}/kiosk-trial/api/opening-hours`);
+  assert.equal(hoursResponse.status(), 200);
+  const sharedHoursResponse = await page.request.get(`${origin}/api/opening-hours`);
+  assert.equal(sharedHoursResponse.status(), 200);
+  const hours = await hoursResponse.json();
+  assert.deepEqual(hours, await sharedHoursResponse.json());
+  for (const day of hours.days) {
+    const row = page.getByTestId(`opening-hours-${day.day}`);
+    await row.waitFor();
+    assert((await row.innerText()).includes(day.hours));
+  }
   await page.screenshot({ path: path.join(output, "opening-hours.png") });
   await activate(page.getByTestId("opening-hours-close"));
   await page.getByText("Tap to Start Your Order", { exact: true }).click({ force: true });
@@ -89,7 +98,9 @@ try {
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
   await page.getByText("View Order", { exact: true }).waitFor();
   await activate(page.getByText("View Order", { exact: true }).last());
-  await page.waitForTimeout(31_000);
+  await page.waitForTimeout(21_000);
+  assert.equal(await page.getByText("Would you like to continue?", { exact: true }).count(), 0);
+  await page.waitForTimeout(10_000);
   await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
   await activate(page.getByTestId("idle-continue"));
   await page.getByText("Your order", { exact: true }).waitFor();
