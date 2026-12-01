@@ -17,12 +17,16 @@ import React, {
 } from "react";
 
 const IDLE_TIMEOUT_MS = 30_000;
+const IDLE_WARNING_MS = 10_000;
 
 interface KioskContextValue {
   attractVisible: boolean;
+  idlePromptVisible: boolean;
+  idleSecondsRemaining: number;
   dismissAttract: () => void;
   showAttract: () => void;
   resetIdle: () => void;
+  endIdleSession: () => void;
   setOnIdle: (fn: (() => void) | null) => void;
 }
 
@@ -30,26 +34,45 @@ const KioskContext = createContext<KioskContextValue | null>(null);
 
 export function KioskProvider({ children }: { children: ReactNode }) {
   const [attractVisible, setAttractVisible] = useState(true);
+  const [idlePromptVisible, setIdlePromptVisible] = useState(false);
+  const [idleSecondsRemaining, setIdleSecondsRemaining] = useState(IDLE_WARNING_MS / 1000);
   const onIdleRef = useRef<(() => void) | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const clearIdleTimer = useCallback(() => {
-    if (idleTimerRef.current) {
-      clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = null;
-    }
+    if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
+    if (warningTimerRef.current) clearTimeout(warningTimerRef.current);
+    if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+    idleTimerRef.current = null;
+    warningTimerRef.current = null;
+    countdownTimerRef.current = null;
   }, []);
+
+  const endIdleSession = useCallback(() => {
+    clearIdleTimer();
+    setIdlePromptVisible(false);
+    try {
+      onIdleRef.current?.();
+    } catch {}
+    setAttractVisible(true);
+  }, [clearIdleTimer]);
 
   const armIdleTimer = useCallback(() => {
     clearIdleTimer();
+    setIdlePromptVisible(false);
+    setIdleSecondsRemaining(IDLE_WARNING_MS / 1000);
     if (attractVisible) return;
     idleTimerRef.current = setTimeout(() => {
-      try {
-        onIdleRef.current?.();
-      } catch {}
-      setAttractVisible(true);
-    }, IDLE_TIMEOUT_MS);
-  }, [attractVisible, clearIdleTimer]);
+      setIdlePromptVisible(true);
+      setIdleSecondsRemaining(IDLE_WARNING_MS / 1000);
+      countdownTimerRef.current = setInterval(() => {
+        setIdleSecondsRemaining((seconds) => Math.max(0, seconds - 1));
+      }, 1_000);
+      warningTimerRef.current = setTimeout(endIdleSession, IDLE_WARNING_MS);
+    }, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
+  }, [attractVisible, clearIdleTimer, endIdleSession]);
 
   useEffect(() => {
     armIdleTimer();
@@ -66,6 +89,7 @@ export function KioskProvider({ children }: { children: ReactNode }) {
 
   const showAttract = useCallback(() => {
     setAttractVisible(true);
+    setIdlePromptVisible(false);
     clearIdleTimer();
   }, [clearIdleTimer]);
 
@@ -76,12 +100,15 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   const value = useMemo<KioskContextValue>(
     () => ({
       attractVisible,
+      idlePromptVisible,
+      idleSecondsRemaining,
       dismissAttract,
       showAttract,
       resetIdle,
+      endIdleSession,
       setOnIdle,
     }),
-    [attractVisible, dismissAttract, showAttract, resetIdle, setOnIdle]
+    [attractVisible, idlePromptVisible, idleSecondsRemaining, dismissAttract, showAttract, resetIdle, endIdleSession, setOnIdle]
   );
 
   return <KioskContext.Provider value={value}>{children}</KioskContext.Provider>;

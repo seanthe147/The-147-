@@ -26,6 +26,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCart } from "@/contexts/CartContext";
 import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
+import { KioskIdlePrompt } from "@/components/KioskIdlePrompt";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
@@ -441,7 +442,7 @@ export default function MenuScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { totalItems, addItem, getQuantity, clearCart } = useCart();
-  const { attractVisible, showAttract, resetIdle } = useKiosk();
+  const { attractVisible, showAttract, resetIdle, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
   useEffect(() => {
     if (attractVisible) router.replace("/");
   }, [attractVisible, router]);
@@ -539,7 +540,7 @@ export default function MenuScreen() {
     router.replace("/");
   }, [clearCart, showAttract, router]);
 
-  const handleTouch = useCallback(() => resetIdle(), [resetIdle]);
+  const handleTouch = useCallback(() => { if (!idlePromptVisible) resetIdle(); }, [idlePromptVisible, resetIdle]);
 
   // Build the closed banner for the selected category (if any).
   const closedBanner = useMemo((): ClosedBannerProps | null => {
@@ -738,6 +739,14 @@ export default function MenuScreen() {
         visible={checkoutVisible}
         onClose={() => setCheckoutVisible(false)}
       />
+      {!checkoutVisible && (
+        <KioskIdlePrompt
+          visible={idlePromptVisible}
+          secondsRemaining={idleSecondsRemaining}
+          onContinue={resetIdle}
+          onStartOver={endIdleSession}
+        />
+      )}
     </Pressable>
   );
 }

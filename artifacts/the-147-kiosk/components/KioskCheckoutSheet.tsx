@@ -21,6 +21,7 @@ import { IS_TRIAL, kioskFetch } from "@/lib/query-client";
 import Colors from "@/constants/colors";
 import { KioskReceiptPanel } from "./KioskReceiptPanel";
 import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
+import { KioskIdlePrompt } from "./KioskIdlePrompt";
 import type { KioskReceipt } from "@workspace/api-client-react";
 
 function formatPrice(pence: number) {
@@ -79,7 +80,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const contentMaxWidth = isTablet ? Math.min(width - 48, isLandscape ? 1100 : 760) : Math.min(width, 640);
   const useTwoColumn = isTablet && (isLandscape || width >= 900);
   const { items, updateQuantity, totalPrice, clearCart } = useCart();
-  const { resetIdle, showAttract } = useKiosk();
+  const { resetIdle, showAttract, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
   const [step, setStep] = useState<Step>("cart");
   const [name, setName] = useState("");
   const [tableNumber, setTableNumber] = useState("");
@@ -161,7 +162,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       if (!response.ok || result?.eligible !== true || !Number.isFinite(result.discountPercent)) {
         setMemberReference("");
         setMemberDiscountPercent(null);
-        setMemberMessage(result?.message || "We couldn’t verify a member discount. Please ask staff.");
+        setMemberMessage(result?.message || "We couldn’t verify the member QR. Please ask staff.");
         return;
       }
       setMemberReference(reference);
@@ -181,7 +182,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const renderMemberDiscount = () => (
     <View style={styles.memberCard}>
       <View style={styles.memberCopy}>
-        <Text style={styles.memberTitle}>Member discount</Text>
+        <Text style={styles.memberTitle}>Member log in</Text>
         <Text style={styles.memberDescription}>
           Scan your member QR. The kiosk checks your active plan and applies its discount to eligible items.
         </Text>
@@ -206,7 +207,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           {memberReference && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => { setMemberReference(""); setMemberDiscountPercent(null); setMemberMessage("Member discount removed."); }}
+              onPress={() => { setMemberReference(""); setMemberDiscountPercent(null); setMemberMessage("Member QR removed."); }}
               style={styles.memberRemove}
             ><Text style={styles.memberRemoveText}>Remove</Text></Pressable>
           )}
@@ -577,7 +578,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
-      <Pressable style={{ flex: 1 }} onTouchStart={() => resetIdle()}>
+      <Pressable style={{ flex: 1 }} onTouchStart={() => { if (!idlePromptVisible) resetIdle(); }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
             {IS_TRIAL && <Text accessibilityRole="header" style={{ color: Colors.brand.gold, textAlign: "center", padding: 8, fontWeight: "700" }}>TEST MODE · Simulated payments only · Use invented details</Text>}
@@ -608,6 +609,12 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
             </View>
             <KioskMemberQrScanner visible={scannerVisible} onScan={handleMemberQr}
               onClose={() => setScannerVisible(false)} />
+            <KioskIdlePrompt
+              visible={idlePromptVisible}
+              secondsRemaining={idleSecondsRemaining}
+              onContinue={resetIdle}
+              onStartOver={endIdleSession}
+            />
           </View>
         </KeyboardAvoidingView>
       </Pressable>

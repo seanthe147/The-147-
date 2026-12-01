@@ -42,6 +42,8 @@ At 1920 × 1080, using only the isolated server:
 - At 960 × 540, staff long-press and default-PIN access opened the staff menu.
 - At 1920 × 1080, the live-menu trial verified its simulated member QR, showed
   the 10% test discount and returned the discounted total for Bottled Water.
+- The idle prompt appeared before reset; Continue kept the order, Start over
+  cleared it immediately, and ignoring the prompt returned to attract at timeout.
 - No browser crashes or requests to unprefixed live API routes were observed
   in that pass.
 

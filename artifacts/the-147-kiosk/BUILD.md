@@ -252,7 +252,10 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] Terminal failure never shows a successful order confirmation.
 - [ ] Closed categories and paused ordering behave as expected.
 - [ ] Menu retry works after temporary Wi-Fi loss/recovery.
-- [ ] After 30 seconds idle, cart/details/modals clear and the attract screen returns.
+- [ ] After 20 seconds idle, the kiosk asks “Would you like to continue?”
+- [ ] Continue keeps the current session and restarts the idle timer.
+- [ ] Start over clears the cart immediately; no response returns to attract at
+      the 30-second idle limit.
 - [ ] Confirmation returns to attract after its displayed countdown; Done works.
 - [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and
       Android back/exit controls work.
