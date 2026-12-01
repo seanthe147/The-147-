@@ -14,7 +14,23 @@ export const scenarios = [
   "terminal-offline", "server-error", "timeout",
 ];
 
-export function createTrialServer({ loadMenu = async () => menu, menuSource = "sample" } = {}) {
+const trialOpeningHours = {
+  days: [
+    { day: "Monday", hours: "10:00am - 12:00am" },
+    { day: "Tuesday", hours: "10:00am - 12:00am" },
+    { day: "Wednesday", hours: "10:00am - 12:00am" },
+    { day: "Thursday", hours: "10:00am - 12:00am" },
+    { day: "Friday", hours: "10:00am - 1:00am" },
+    { day: "Saturday", hours: "10:00am - 1:00am" },
+    { day: "Sunday", hours: "10:00am - 12:00am" },
+  ],
+};
+
+export function createTrialServer({
+  loadMenu = async () => menu,
+  menuSource = "sample",
+  loadOpeningHours = async () => trialOpeningHours,
+} = {}) {
   let scenario = "normal";
   let provider = "square";
   let ticket = 9000;
@@ -117,6 +133,13 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         const currentMenu = await catalog(res);
         if (currentMenu) return json(res, 200, currentMenu);
         return;
+      }
+      if (req.method === "GET" && path === `${API_PATH}/opening-hours`) {
+        try {
+          return json(res, 200, await loadOpeningHours());
+        } catch {
+          return json(res, 503, { message: "Opening hours are unavailable in this trial." });
+        }
       }
       if (req.method === "GET" && path === `${API_PATH}/ordering-status`) return json(res, 200, status());
       if (req.method === "POST" && path === `${API_PATH}/kiosk/redeem-prize-code`) {

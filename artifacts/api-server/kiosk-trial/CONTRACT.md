@@ -27,6 +27,9 @@ Failures after cache expiry return 503, never sample data or a live checkout fal
 - `GET /menu`: live public category array in the launched preview, with kiosk-hidden
   categories/items excluded. Unit tests default to the synthetic fixture catalogue.
   Health includes `menuSource: "live" | "sample"`.
+- `GET /opening-hours`: the seven-day schedule displayed by the kiosk. The
+  isolated browser trial uses the documented default schedule; live app builds
+  read the manager-edited schedule from the public API.
 - `GET /ordering-status`: existing `enabled`, `kitchenOpen`, `barOpen` booleans
   with explanatory test reasons.
 - `POST /orders/kiosk-checkout`: existing cart, name, table and optional test member QR

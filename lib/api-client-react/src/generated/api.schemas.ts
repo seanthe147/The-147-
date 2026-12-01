@@ -5,6 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface OpeningHoursSettings {
+  /** @maxLength 80 */
+  mondayThursday: string;
+  /** @maxLength 80 */
+  fridaySaturday: string;
+  /** @maxLength 80 */
+  sunday: string;
+}
+
 export interface KioskReceiptRequest {
   /** @minimum 1 */
   orderId: number;
@@ -359,6 +368,29 @@ export interface MembershipActionResult {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetVenueOpeningHours200DaysItemDay = typeof GetVenueOpeningHours200DaysItemDay[keyof typeof GetVenueOpeningHours200DaysItemDay];
+
+
+export const GetVenueOpeningHours200DaysItemDay = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export type GetVenueOpeningHours200DaysItem = {
+  day: GetVenueOpeningHours200DaysItemDay;
+  /** @maxLength 80 */
+  hours: string;
+};
+
+export type GetVenueOpeningHours200 = {
+  days: GetVenueOpeningHours200DaysItem[];
+};
 
 export type GetUpdatedCustomerWalletPassesParams = {
 /**

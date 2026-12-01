@@ -37,6 +37,13 @@
 // logo, theme colours, nav menu, announcement bar etc.).
 
 import { storage } from "./storage";
+import {
+  expandOpeningHours,
+  OPENING_HOURS_FIELDS,
+  validateOpeningHoursInput,
+  type OpeningHoursSettings,
+  type OpeningHoursDay,
+} from "./opening-hours";
 
 export type WebFieldType =
   | "text"
@@ -153,9 +160,9 @@ export const WEB_PAGES: WebPageDef[] = [
       { key: "address_line2", label: "Address · line 2", type: "text", hint: "e.g. Bradford, BD1 1AA" },
       { key: "address_region", label: "Address · region", type: "text", hint: "Shown on the contact page only — e.g. West Yorkshire" },
       { key: "hours_today", label: "Today's opening hours (info-bar)", type: "text", hint: "Shown on the home page info-bar — e.g. 12pm – 12am" },
-      { key: "hours_mon_thu", label: "Hours · Monday – Thursday", type: "text" },
-      { key: "hours_fri_sat", label: "Hours · Friday – Saturday", type: "text" },
-      { key: "hours_sun", label: "Hours · Sunday", type: "text" },
+      { key: "hours_mon_thu", label: "Hours · Monday – Thursday", type: "text", hint: "Shared with the customer app and kiosk." },
+      { key: "hours_fri_sat", label: "Hours · Friday – Saturday", type: "text", hint: "Shared with the customer app and kiosk." },
+      { key: "hours_sun", label: "Hours · Sunday", type: "text", hint: "Shared with the customer app and kiosk." },
       { key: "footer_tagline", label: "Footer tagline", type: "textarea", hint: "Short blurb in the footer under the brand mark." },
     ],
   },
@@ -263,6 +270,32 @@ export const WEB_PAGES: WebPageDef[] = [
 const SITE_SLUG = "site";
 
 const settingKey = (slug: string, key: string) => `web:${slug}:${key}`;
+
+export async function getOpeningHoursSettings(): Promise<OpeningHoursSettings> {
+  const values = await Promise.all(
+    Object.values(OPENING_HOURS_FIELDS).map(({ key }) => storage.getSetting(settingKey(SITE_SLUG, key))),
+  );
+  const [mondayThursday, fridaySaturday, sunday] = values;
+  return {
+    mondayThursday: mondayThursday || OPENING_HOURS_FIELDS.mondayThursday.defaultValue,
+    fridaySaturday: fridaySaturday || OPENING_HOURS_FIELDS.fridaySaturday.defaultValue,
+    sunday: sunday || OPENING_HOURS_FIELDS.sunday.defaultValue,
+  };
+}
+
+export async function getPublicOpeningHours(): Promise<{ days: OpeningHoursDay[] }> {
+  return { days: expandOpeningHours(await getOpeningHoursSettings()) };
+}
+
+export async function saveOpeningHoursSettings(input: unknown): Promise<OpeningHoursSettings> {
+  const settings = validateOpeningHoursInput(input);
+  const updates = (Object.keys(OPENING_HOURS_FIELDS) as Array<keyof OpeningHoursSettings>).map((field) => [
+    settingKey(SITE_SLUG, OPENING_HOURS_FIELDS[field].key),
+    settings[field],
+  ] as const);
+  await storage.setSettings(Object.fromEntries(updates));
+  return getOpeningHoursSettings();
+}
 
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

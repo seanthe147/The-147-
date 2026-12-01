@@ -16,7 +16,7 @@ import React, {
   ReactNode,
 } from "react";
 
-const IDLE_TIMEOUT_MS = 30_000;
+const IDLE_TIMEOUT_MS = 40_000;
 const IDLE_WARNING_MS = 10_000;
 
 interface KioskContextValue {

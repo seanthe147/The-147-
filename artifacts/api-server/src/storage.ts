@@ -1817,6 +1817,18 @@ export class DatabaseStorage implements IStorage {
     this._settingsCache.delete(key);
   }
 
+  async setSettings(values: Record<string, string>): Promise<void> {
+    const entries = Object.entries(values);
+    if (!entries.length) return;
+    await db.transaction(async (tx) => {
+      for (const [key, value] of entries) {
+        await tx.insert(siteSettings).values({ key, value, updatedAt: new Date() })
+          .onConflictDoUpdate({ target: siteSettings.key, set: { value, updatedAt: new Date() } });
+      }
+    });
+    for (const [key] of entries) this._settingsCache.delete(key);
+  }
+
   async getAllSettings(): Promise<Record<string, string>> {
     const rows = await db.select().from(siteSettings);
     const result: Record<string, string> = {};

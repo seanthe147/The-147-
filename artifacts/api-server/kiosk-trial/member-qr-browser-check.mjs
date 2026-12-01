@@ -42,6 +42,12 @@ try {
   assert(water, "A live menu item is needed for this isolated simulated checkout");
 
   await page.goto(`${origin}/kiosk-trial/app/`);
+  await activate(page.getByTestId("opening-hours-open"));
+  await page.getByText("Opening Hours", { exact: true }).waitFor();
+  await page.getByText("Friday", { exact: true }).waitFor();
+  await page.getByText("10:00am - 1:00am", { exact: true }).waitFor();
+  await page.screenshot({ path: path.join(output, "opening-hours.png") });
+  await activate(page.getByTestId("opening-hours-close"));
   await page.getByText("Tap to Start Your Order", { exact: true }).click({ force: true });
   await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
   await page.getByText("Soft Drinks", { exact: true }).first().click({ force: true });
@@ -83,11 +89,11 @@ try {
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
   await page.getByText("View Order", { exact: true }).waitFor();
   await activate(page.getByText("View Order", { exact: true }).last());
-  await page.waitForTimeout(21_000);
+  await page.waitForTimeout(31_000);
   await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
   await activate(page.getByTestId("idle-continue"));
   await page.getByText("Your order", { exact: true }).waitFor();
-  await page.waitForTimeout(21_000);
+  await page.waitForTimeout(31_000);
   await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
   await page.waitForTimeout(11_000);
   await page.getByText("Tap to Start Your Order", { exact: true }).waitFor({ timeout: 5000 });
@@ -96,7 +102,7 @@ try {
   await activate(page.getByText("Soft Drinks", { exact: true }).first());
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
   await activate(page.getByText("View Order", { exact: true }).last());
-  await page.waitForTimeout(21_000);
+  await page.waitForTimeout(31_000);
   await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
   await activate(page.getByTestId("idle-start-over"));
   await page.getByText("Tap to Start Your Order", { exact: true }).waitFor({ timeout: 5000 });
@@ -107,11 +113,11 @@ try {
     simulated: true,
     memberDiscountPercent: order.memberDiscountPercent,
     totalPence: order.totalPence,
-    idlePrompt: "Continue kept the cart; no response timed out; Start over cleared the cart",
+    idlePrompt: "30-second warning; Continue kept the cart; no response timed out at 40 seconds; Start over cleared the cart",
     errors,
     unsafeRequests,
   }, null, 2));
-  console.log(`Passed: trial QR applied 10% to ${water.name}; Continue, Start over and no-response timeout passed; no live checkout or unprefixed API request.`);
+  console.log(`Passed: opening hours loaded; trial QR applied 10% to ${water.name}; Continue, Start over and the 40-second timeout passed; no live checkout or unprefixed API request.`);
 } catch (error) {
   await page.screenshot({ path: path.join(output, "member-qr-browser-failure.png") }).catch(() => {});
   console.error(`${error.stack}\nBrowser errors: ${JSON.stringify(errors)}\nUnsafe requests: ${JSON.stringify(unsafeRequests)}`);

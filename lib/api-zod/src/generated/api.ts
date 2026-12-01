@@ -9,6 +9,71 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Read the public weekly opening-hours schedule
+ */
+export const getVenueOpeningHoursResponseDaysItemHoursMax = 80;
+
+
+
+export const GetVenueOpeningHoursResponse = zod.object({
+  "days": zod.array(zod.object({
+  "day": zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']),
+  "hours": zod.string().max(getVenueOpeningHoursResponseDaysItemHoursMax)
+}))
+})
+
+
+/**
+ * @summary Read manager-editable weekly opening-hours groups
+ */
+export const getStaffOpeningHoursResponseMondayThursdayMax = 80;
+
+export const getStaffOpeningHoursResponseFridaySaturdayMax = 80;
+
+export const getStaffOpeningHoursResponseSundayMax = 80;
+
+
+
+export const GetStaffOpeningHoursResponse = zod.object({
+  "mondayThursday": zod.string().max(getStaffOpeningHoursResponseMondayThursdayMax),
+  "fridaySaturday": zod.string().max(getStaffOpeningHoursResponseFridaySaturdayMax),
+  "sunday": zod.string().max(getStaffOpeningHoursResponseSundayMax)
+})
+
+
+/**
+ * @summary Update the shared weekly opening-hours groups
+ */
+export const updateStaffOpeningHoursBodyMondayThursdayMax = 80;
+
+export const updateStaffOpeningHoursBodyFridaySaturdayMax = 80;
+
+export const updateStaffOpeningHoursBodySundayMax = 80;
+
+
+
+export const UpdateStaffOpeningHoursBody = zod.object({
+  "mondayThursday": zod.string().max(updateStaffOpeningHoursBodyMondayThursdayMax),
+  "fridaySaturday": zod.string().max(updateStaffOpeningHoursBodyFridaySaturdayMax),
+  "sunday": zod.string().max(updateStaffOpeningHoursBodySundayMax)
+})
+
+export const updateStaffOpeningHoursResponseMondayThursdayMax = 80;
+
+export const updateStaffOpeningHoursResponseFridaySaturdayMax = 80;
+
+export const updateStaffOpeningHoursResponseSundayMax = 80;
+
+
+
+export const UpdateStaffOpeningHoursResponse = zod.object({
+  "mondayThursday": zod.string().max(updateStaffOpeningHoursResponseMondayThursdayMax),
+  "fridaySaturday": zod.string().max(updateStaffOpeningHoursResponseFridaySaturdayMax),
+  "sunday": zod.string().max(updateStaffOpeningHoursResponseSundayMax)
+})
+
+
+/**
  * @summary Read payment status and receipt using an order-scoped secret
  */
 

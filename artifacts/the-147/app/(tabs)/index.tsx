@@ -19,6 +19,7 @@ import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
+import { useGetVenueOpeningHours } from "@workspace/api-client-react";
 import { getApiUrl } from "@/lib/query-client";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useCustomerGreeting } from "@/hooks/useCustomerGreeting";
@@ -28,7 +29,6 @@ import { getBannerFrame, getBannerPageOffset } from "@/lib/responsive-banner-lay
 import Colors from "@/constants/colors";
 import { useColors } from "@/hooks/useColors";
 const baseColors = Colors;
-import { OPENING_HOURS } from "@/lib/data";
 import type { Event, BannerImage, Offer } from "@workspace/db/schema";
 import { normalizeBannerLinkType, resolveBannerDestination } from "@workspace/db/schema";
 import { openBannerDestination } from "@/lib/banner-navigation";
@@ -514,8 +514,18 @@ export default function HomeScreen() {
     queryKey: ["/api/settings"],
   });
 
+  const {
+    data: openingHoursData,
+    isLoading: openingHoursLoading,
+    isError: openingHoursError,
+  } = useGetVenueOpeningHours({
+    query: { refetchInterval: 60_000, staleTime: 15_000, refetchOnWindowFocus: true },
+  });
   const bannerImageUrl = settings?.banner_image;
-  const todayHours = useMemo(() => getOpeningHoursToday(), []);
+  const todayHours = useMemo(
+    () => getOpeningHoursToday(openingHoursData?.days ?? []),
+    [openingHoursData],
+  );
 
   const goToBook = useCallback(() => {
     trackEvent("home_navigation_tapped", { destination: "booking" });
@@ -558,8 +568,17 @@ export default function HomeScreen() {
             onPress={() => router.push("/about")}
             style={({ pressed }) => [styles.hoursChip, { opacity: pressed ? 0.8 : 1 }]}
           >
-            <View style={styles.liveDot} />
-            <Text style={styles.hoursChipText}>Open until {todayHours.closeTime}</Text>
+            {todayHours && !todayHours.isClosed && <View style={styles.liveDot} />}
+            {todayHours?.isClosed && <View style={styles.closedDot} />}
+            <Text style={styles.hoursChipText}>
+              {todayHours
+                ? todayHours.isClosed
+                  ? "Closed today"
+                  : todayHours.closeTime
+                    ? `Open until ${todayHours.closeTime}`
+                    : "Opening hours"
+                : "Opening hours"}
+            </Text>
           </Pressable>
           <Pressable
             onPress={() => router.push("/account")}
@@ -719,7 +738,15 @@ export default function HomeScreen() {
               </View>
               <View>
                 <Text style={styles.hoursCardTitle}>Opening Hours</Text>
-                <Text style={styles.hoursCardSub}>{todayHours.day}: {todayHours.hours}</Text>
+                <Text style={styles.hoursCardSub}>
+                  {todayHours
+                    ? `${todayHours.day}: ${todayHours.hours}`
+                    : openingHoursError
+                      ? "Opening hours temporarily unavailable."
+                      : openingHoursLoading
+                        ? "Loading opening hours…"
+                        : "Opening hours unavailable."}
+                </Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
@@ -741,13 +768,17 @@ export default function HomeScreen() {
   );
 }
 
-function getOpeningHoursToday(): { day: string; hours: string; closeTime: string } {
-  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const today = days[new Date().getDay()];
-  const entry = OPENING_HOURS.find((h) => h.day === today);
-  const hours = entry?.hours ?? "Closed";
-  const closeTime = hours.includes("-") ? hours.split("-")[1].trim() : "late";
-  return { day: today, hours, closeTime };
+function getOpeningHoursToday(days: Array<{ day: string; hours: string }>) {
+  const today = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    timeZone: "Europe/London",
+  }).format(new Date());
+  const entry = days.find((item) => item.day === today);
+  if (!entry) return null;
+  const hours = entry.hours.trim();
+  const isClosed = /^closed\b/i.test(hours);
+  const closeTime = hours.split(/\s*[-–—]\s*|\s+to\s+/i)[1]?.trim() ?? null;
+  return { day: today, hours, closeTime, isClosed };
 }
 
 const createStyles = (palette: ReturnType<typeof useColors>) => {
@@ -827,6 +858,12 @@ const createStyles = (palette: ReturnType<typeof useColors>) => {
     height: 6,
     borderRadius: 3,
     backgroundColor: "#4ADE80",
+  },
+  closedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.brand.gold,
   },
   hoursChipText: {
     fontFamily: "Montserrat_500Medium",

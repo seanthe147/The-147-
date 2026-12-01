@@ -11,6 +11,63 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /opening-hours:
+    get:
+      operationId: getVenueOpeningHours
+      summary: Read the public weekly opening-hours schedule
+      responses:
+        "200":
+          description: The current shared weekly schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days]
+                properties:
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [day, hours]
+                      properties:
+                        day:
+                          type: string
+                          enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+                        hours:
+                          type: string
+                          maxLength: 80
+        "503": { description: Opening hours are temporarily unavailable }
+  /staff/opening-hours:
+    get:
+      operationId: getStaffOpeningHours
+      summary: Read manager-editable weekly opening-hours groups
+      responses:
+        "200":
+          description: The shared weekly schedule editor values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningHoursSettings"
+        "403": { description: Manager access required }
+        "503": { description: Opening hours are temporarily unavailable }
+    put:
+      operationId: updateStaffOpeningHours
+      summary: Update the shared weekly opening-hours groups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningHoursSettings"
+      responses:
+        "200":
+          description: Updated shared schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningHoursSettings"
+        "400": { description: Invalid opening-hours values }
+        "403": { description: Manager access required }
   /orders/kiosk-receipt:
     post:
       operationId: getKioskReceipt
@@ -478,6 +535,14 @@ components:
       required: true
       schema: { type: string, pattern: "^[a-f0-9]{64}$" }
   schemas:
+    OpeningHoursSettings:
+      type: object
+      additionalProperties: false
+      required: [mondayThursday, fridaySaturday, sunday]
+      properties:
+        mondayThursday: { type: string, maxLength: 80 }
+        fridaySaturday: { type: string, maxLength: 80 }
+        sunday: { type: string, maxLength: 80 }
     KioskReceiptRequest:
       type: object
       required: [orderId, receiptToken]

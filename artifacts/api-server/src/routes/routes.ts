@@ -2649,6 +2649,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Lets the owner edit hero text on each /test-site page from the staff portal.
   // Overrides are stored in site_settings (key = "web:<page>:<block>") and
   // substituted into the HTML at render time. Defaults remain in the templates.
+  app.get("/api/opening-hours", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const { getPublicOpeningHours } = await import("../web-content.js");
+      res.json(await getPublicOpeningHours());
+    } catch (err) {
+      console.error("Failed to load public opening hours:", err);
+      res.status(503).json({ message: "Opening hours are temporarily unavailable." });
+    }
+  });
+
+  // Managers can edit the three shared schedule groups without granting
+  // access to the owner-only website content editor.
+  app.get("/api/staff/opening-hours", staffAuth, managerAuth, async (_req, res) => {
+    try {
+      const { getOpeningHoursSettings } = await import("../web-content.js");
+      res.json(await getOpeningHoursSettings());
+    } catch (err) {
+      console.error("Failed to load staff opening hours:", err);
+      res.status(503).json({ message: "Opening hours are temporarily unavailable." });
+    }
+  });
+
+  app.put("/api/staff/opening-hours", staffAuth, managerAuth, async (req, res) => {
+    try {
+      const { saveOpeningHoursSettings } = await import("../web-content.js");
+      res.json(await saveOpeningHoursSettings(req.body));
+    } catch (err: any) {
+      const message = err?.message || "Failed to save opening hours";
+      const invalid = message === "Opening hours must be an object" ||
+        message === "Enter opening hours as plain text, up to 80 characters";
+      console.error("Failed to save staff opening hours:", err);
+      res.status(invalid ? 400 : 500).json({
+        message: invalid ? message : "Opening hours could not be saved. Please try again.",
+      });
+    }
+  });
+
   app.get("/api/staff/web-content", staffAuth, ownerAuth, async (_req, res) => {
     try {
       const { getEditorPayload } = await import("../web-content.js");

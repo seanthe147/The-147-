@@ -16,8 +16,8 @@ import { router } from "expo-router";
 import { useResponsive } from "@/hooks/useResponsive";
 import Colors from "@/constants/colors";
 import { useColors } from "@/hooks/useColors";
+import { useGetVenueOpeningHours } from "@workspace/api-client-react";
 const baseColors = Colors;
-import { OPENING_HOURS } from "@/lib/data";
 import { getApiUrl } from "@/lib/query-client";
 import { showStaffRoutes } from "@/lib/app-variant";
 
@@ -69,8 +69,12 @@ export default function AboutScreen() {
   const { isTablet } = useResponsive();
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
-  const today = new Date().getDay();
-  const dayIndex = today === 0 ? 6 : today - 1;
+  const { data: openingHours, isLoading: openingHoursLoading, isError: openingHoursError } =
+    useGetVenueOpeningHours({ query: { refetchInterval: 60_000, staleTime: 15_000, refetchOnWindowFocus: true } });
+  const today = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    timeZone: "Europe/London",
+  }).format(new Date());
 
   return (
     <ScrollView
@@ -126,21 +130,27 @@ export default function AboutScreen() {
 
         <InfoSection styles={styles} icon="time" title="Opening Hours">
           <View style={styles.hoursContainer}>
-            {OPENING_HOURS.map((item, index) => (
+            {openingHoursLoading && (
+              <Text style={styles.hoursTime}>Loading opening hours…</Text>
+            )}
+            {openingHoursError && (
+              <Text style={styles.hoursTime}>Opening hours are temporarily unavailable. Please try again later.</Text>
+            )}
+            {openingHours?.days.map((item) => (
               <View
                 key={item.day}
                 style={[
                   styles.hoursRow,
-                  index === dayIndex && styles.hoursRowToday,
+                  item.day === today && styles.hoursRowToday,
                 ]}
               >
-                <Text style={[styles.hoursDay, index === dayIndex && styles.hoursTodayText]}>
+                <Text style={[styles.hoursDay, item.day === today && styles.hoursTodayText]}>
                   {item.day}
                 </Text>
-                <Text style={[styles.hoursTime, index === dayIndex && styles.hoursTodayText]}>
+                <Text style={[styles.hoursTime, item.day === today && styles.hoursTodayText]}>
                   {item.hours}
                 </Text>
-                {index === dayIndex && (
+                {item.day === today && (
                   <View style={styles.todayBadge}>
                     <Text style={styles.todayBadgeText}>Today</Text>
                   </View>

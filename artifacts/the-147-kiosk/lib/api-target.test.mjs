@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { validateApiBase, resolveApiRoute, assertTrialIdentity } from "./api-target.ts";
 
 test("trial requests retain their isolated prefix for every kiosk API", () => {
-  for (const route of ["/api/menu", "/api/ordering-status", "/api/orders/kiosk-checkout", "/api/kiosk/redeem-prize-code"]) {
+  for (const route of ["/api/menu", "/api/opening-hours", "/api/ordering-status", "/api/orders/kiosk-checkout", "/api/kiosk/redeem-prize-code"]) {
     assert.equal(resolveApiRoute("https://example.test/kiosk-trial/api/", route, "trial"), `https://example.test/kiosk-trial${route}`);
   }
 });

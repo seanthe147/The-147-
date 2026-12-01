@@ -1491,6 +1491,30 @@
             </div>
           </div>
 
+          <div style="border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:18px 20px;margin-bottom:20px">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap">
+              <div>
+                <h3 style="font-size:16px;font-weight:800;margin:0 0 4px;color:var(--text)">Shared opening hours</h3>
+                <p style="font-size:12px;color:var(--text-2);margin:0;max-width:620px">Changes appear in the customer app and kiosk. These are the same weekly hours used by the website editor.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px">
+                <span id="kioskOpeningHoursStatus" role="status" style="font-size:12px;color:var(--text-2)">Loading opening hours…</span>
+                <button class="btn btn-primary btn-sm" id="saveKioskOpeningHoursBtn" onclick="saveKioskOpeningHours()">Save hours</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px">
+              <label style="font-size:12px;font-weight:700;color:var(--text-2)">Monday – Thursday
+                <input id="kioskHoursMonThu" type="text" maxlength="80" autocomplete="off" placeholder="10:00am - 12:00am" style="display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text);font:inherit;font-weight:500">
+              </label>
+              <label style="font-size:12px;font-weight:700;color:var(--text-2)">Friday – Saturday
+                <input id="kioskHoursFriSat" type="text" maxlength="80" autocomplete="off" placeholder="10:00am - 1:00am" style="display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text);font:inherit;font-weight:500">
+              </label>
+              <label style="font-size:12px;font-weight:700;color:var(--text-2)">Sunday
+                <input id="kioskHoursSunday" type="text" maxlength="80" autocomplete="off" placeholder="10:00am - 12:00am" style="display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);color:var(--text);font:inherit;font-weight:500">
+              </label>
+            </div>
+          </div>
+
           <!-- Category + item list -->
           <div id="kioskPageCatList" style="padding:0 0 32px">
             <div class="menu-loading">Loading…</div>
@@ -7841,6 +7865,7 @@
 
   async function loadKioskPage(force){
     const list=el('kioskPageCatList');
+    loadKioskOpeningHours();
     if(!force&&kioskPageData){renderKioskPageMenu(kioskPageData);return;}
     if(list)list.innerHTML='<div class="menu-loading">Loading…</div>';
     try{
@@ -7858,6 +7883,49 @@
     }
   }
   window.loadKioskPage=loadKioskPage;
+
+  async function loadKioskOpeningHours(){
+    const status=el('kioskOpeningHoursStatus');
+    if(status)status.textContent='Loading opening hours…';
+    try{
+      const r=await api('/api/staff/opening-hours');
+      if(!r.ok)throw new Error('Could not load opening hours');
+      const hours=await r.json();
+      el('kioskHoursMonThu').value=hours.mondayThursday;
+      el('kioskHoursFriSat').value=hours.fridaySaturday;
+      el('kioskHoursSunday').value=hours.sunday;
+      if(status)status.textContent='Shared with the customer app and kiosk.';
+    }catch(e){
+      if(status)status.textContent='Could not load shared hours. Check manager access and retry.';
+    }
+  }
+
+  async function saveKioskOpeningHours(){
+    const button=el('saveKioskOpeningHoursBtn');
+    const status=el('kioskOpeningHoursStatus');
+    if(button)button.disabled=true;
+    if(status)status.textContent='Saving…';
+    try{
+      const r=await api('/api/staff/opening-hours',{method:'PUT',body:JSON.stringify({
+        mondayThursday:el('kioskHoursMonThu').value,
+        fridaySaturday:el('kioskHoursFriSat').value,
+        sunday:el('kioskHoursSunday').value,
+      })});
+      const result=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(result.message||'Could not save opening hours');
+      el('kioskHoursMonThu').value=result.mondayThursday;
+      el('kioskHoursFriSat').value=result.fridaySaturday;
+      el('kioskHoursSunday').value=result.sunday;
+      if(status)status.textContent='Saved. The customer app and kiosk will refresh the schedule.';
+      toast('Shared opening hours saved');
+    }catch(e){
+      if(status)status.textContent=e.message||'Could not save opening hours';
+      toast(e.message||'Could not save opening hours','error');
+    }finally{
+      if(button)button.disabled=false;
+    }
+  }
+  window.saveKioskOpeningHours=saveKioskOpeningHours;
 
   function renderKioskPageMenu(cats){
     const list=el('kioskPageCatList');

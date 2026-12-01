@@ -44,6 +44,28 @@ test("live menu reads are fixed, cached and filtered; failures never fall back",
   await assert.rejects(malformed(), /invalid/);
 });
 
+test("trial opening-hours route is isolated, marked and fails closed", async (t) => {
+  const days = [{ day: "Monday", hours: "Closed" }];
+  const server = createTrialServer({ loadOpeningHours: async () => ({ days }) });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/kiosk-trial/api`;
+
+  const response = await fetch(`${base}/opening-hours`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-Kiosk-Trial"), "simulation-only");
+  assert.deepEqual(await response.json(), { days });
+
+  const failing = createTrialServer({ loadOpeningHours: async () => { throw new Error("unavailable"); } });
+  failing.listen(0, "127.0.0.1");
+  await once(failing, "listening");
+  t.after(() => new Promise(resolve => failing.close(resolve)));
+  const failedResponse = await fetch(`http://127.0.0.1:${failing.address().port}/kiosk-trial/api/opening-hours`);
+  assert.equal(failedResponse.status, 503);
+  assert.equal((await failedResponse.json()).message, "Opening hours are unavailable in this trial.");
+});
+
 test("live catalogue checkout remains simulated, repriced and fails closed on menu errors", async t => {
   let failed = false;
   const server = createTrialServer({

@@ -126,16 +126,6 @@ export const TIME_SLOTS = [
 
 export const PARTY_SIZES = [1, 2, 3, 4, 5, 6, 7, 8];
 
-export const OPENING_HOURS = [
-  { day: "Monday", hours: "10:00am - 12:00am" },
-  { day: "Tuesday", hours: "10:00am - 12:00am" },
-  { day: "Wednesday", hours: "10:00am - 12:00am" },
-  { day: "Thursday", hours: "10:00am - 12:00am" },
-  { day: "Friday", hours: "10:00am - 1:00am" },
-  { day: "Saturday", hours: "10:00am - 1:00am" },
-  { day: "Sunday", hours: "10:00am - 12:00am" },
-];
-
 export function formatDate(dateStr: string): string {
   const date = new Date(dateStr + "T00:00:00");
   return date.toLocaleDateString("en-GB", {

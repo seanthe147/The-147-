@@ -16,9 +16,12 @@ import {
   Pressable,
   Animated,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { GetVenueOpeningHours200 } from "@workspace/api-client-react";
 import Colors from "@/constants/colors";
 import { useKiosk } from "@/contexts/KioskContext";
 import { useCart } from "@/contexts/CartContext";
@@ -143,6 +146,72 @@ function PulsingButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+function OpeningHoursOverlay({
+  visible,
+  days,
+  loading,
+  error,
+  onClose,
+}: {
+  visible: boolean;
+  days?: GetVenueOpeningHours200["days"];
+  loading: boolean;
+  error: boolean;
+  onClose: () => void;
+}) {
+  if (!visible) return null;
+  const today = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    timeZone: "Europe/London",
+  }).format(new Date());
+
+  return (
+    <View style={hoursStyles.overlay}>
+      <Pressable
+        accessibilityLabel="Close opening hours"
+        onPress={onClose}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={hoursStyles.card}>
+        <View style={hoursStyles.header}>
+          <View>
+            <Text style={hoursStyles.title}>Opening Hours</Text>
+            <Text style={hoursStyles.subtitle}>The 147 Bradford</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close opening hours"
+            testID="opening-hours-close"
+            onPress={onClose}
+            style={hoursStyles.closeButton}
+          >
+            <Ionicons name="close" size={28} color="#FFFFFF" />
+          </Pressable>
+        </View>
+        {loading && !days && <Text style={hoursStyles.notice}>Loading opening hours…</Text>}
+        {error && !days && (
+          <Text style={hoursStyles.notice}>Opening hours are unavailable. Please ask a member of staff.</Text>
+        )}
+        {error && days && (
+          <Text style={hoursStyles.notice}>Showing the last available schedule. Please check with staff for changes.</Text>
+        )}
+        <View style={hoursStyles.rows}>
+          {days?.map((item) => (
+            <View key={item.day} style={[hoursStyles.row, item.day === today && hoursStyles.todayRow]}>
+              <Text style={[hoursStyles.day, item.day === today && hoursStyles.todayText]}>
+                {item.day}{item.day === today ? " · Today" : ""}
+              </Text>
+              <Text style={[hoursStyles.hours, item.day === today && hoursStyles.todayText]}>
+                {item.hours}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function AttractScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -150,9 +219,17 @@ export default function AttractScreen() {
   const { clearCart } = useCart();
   const { timeStr, dateStr } = useClockDisplay();
   const { checkPin, loading: pinLoading } = useKioskPin();
+  const { data: openingHours, isLoading: openingHoursLoading, isError: openingHoursError } =
+    useQuery<GetVenueOpeningHours200>({
+      queryKey: ["/api/opening-hours"],
+      staleTime: 15_000,
+      refetchInterval: 60_000,
+      refetchOnWindowFocus: true,
+    });
 
   const [pinVisible, setPinVisible] = useState(false);
   const [actionsVisible, setActionsVisible] = useState(false);
+  const [openingHoursVisible, setOpeningHoursVisible] = useState(false);
 
   useEffect(() => {
     if (!attractVisible) {
@@ -161,10 +238,10 @@ export default function AttractScreen() {
   }, [attractVisible, router]);
 
   const handleStart = useCallback(() => {
-    if (pinVisible || actionsVisible) return;
+    if (pinVisible || actionsVisible || openingHoursVisible) return;
     clearCart();
     dismissAttract();
-  }, [pinVisible, actionsVisible, clearCart, dismissAttract]);
+  }, [pinVisible, actionsVisible, openingHoursVisible, clearCart, dismissAttract]);
 
   const handleLogoLongPress = useCallback(() => {
     if (pinLoading) return;
@@ -221,11 +298,31 @@ export default function AttractScreen() {
           <Text style={attractStyles.tagline}>SNOOKER · BAR · RESTAURANT</Text>
           <View style={attractStyles.divider} />
           <PulsingButton onPress={handleStart} />
+          <Pressable
+            accessibilityRole="button"
+            testID="opening-hours-open"
+            onPress={(event) => {
+              event.stopPropagation();
+              setOpeningHoursVisible(true);
+            }}
+            style={attractStyles.openingHoursButton}
+          >
+            <Ionicons name="time-outline" size={20} color={Colors.brand.gold} />
+            <Text style={attractStyles.openingHoursText}>Opening hours</Text>
+          </Pressable>
         </View>
 
         {/* Bottom: promotional banner carousel */}
         <BannerCarousel />
       </Pressable>
+
+      <OpeningHoursOverlay
+        visible={openingHoursVisible}
+        days={openingHours?.days}
+        loading={openingHoursLoading}
+        error={openingHoursError}
+        onClose={() => setOpeningHoursVisible(false)}
+      />
 
       <KioskPinOverlay
         visible={pinVisible}
@@ -333,6 +430,20 @@ const attractStyles = StyleSheet.create({
     color: Colors.brand.dark,
     letterSpacing: 0.5,
   },
+  openingHoursButton: {
+    marginTop: 2,
+    minHeight: 42,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  openingHoursText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: Colors.brand.gold,
+  },
 });
 
 const bannerStyles = StyleSheet.create({
@@ -379,5 +490,83 @@ const bannerStyles = StyleSheet.create({
     fontSize: 15,
     color: "rgba(255,255,255,0.65)",
     marginTop: 2,
+  },
+});
+
+const hoursStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    elevation: 1000,
+    backgroundColor: "rgba(4, 11, 22, 0.88)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  card: {
+    width: "92%",
+    maxWidth: 720,
+    maxHeight: "88%",
+    padding: 24,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.brand.gold,
+    backgroundColor: Colors.brand.navy,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 18,
+  },
+  title: {
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "800",
+  },
+  subtitle: {
+    color: "rgba(255,255,255,0.62)",
+    fontSize: 15,
+    marginTop: 3,
+  },
+  closeButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notice: {
+    color: "rgba(255,255,255,0.7)",
+    fontSize: 14,
+    marginBottom: 14,
+    lineHeight: 20,
+  },
+  rows: {
+    gap: 6,
+  },
+  row: {
+    minHeight: 42,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.045)",
+  },
+  todayRow: {
+    backgroundColor: "rgba(217,169,60,0.15)",
+  },
+  day: {
+    color: "rgba(255,255,255,0.82)",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  hours: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  todayText: {
+    color: Colors.brand.gold,
   },
 });

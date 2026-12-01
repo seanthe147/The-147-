@@ -41,6 +41,18 @@ test server and requires the workspace/workflow to remain running.
 The selected scenario applies to every trial client on this server. Coordinate
 testing, and leave it on **Normal checkout** afterwards.
 
+## Shared opening hours
+
+Managers can update the shared weekly schedule in **Staff portal → Kiosk Control**.
+The three grouped fields are also the existing Site-wide website hours, so edits
+are shared with the customer app and kiosk. Both apps refresh the public schedule
+at least once per minute; the customer home/about screens and the kiosk welcome
+screen read from `/api/opening-hours`.
+
+The isolated browser trial deliberately serves its own default schedule and does
+not read manager settings from the live API. The live kiosk and customer app use
+the same manager-edited API schedule; test checkout remains isolated.
+
 ## Live Sunmi kiosk build
 
 The separate `sunmi-live` profile reads the currently published Square menu
@@ -252,10 +264,12 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] Terminal failure never shows a successful order confirmation.
 - [ ] Closed categories and paused ordering behave as expected.
 - [ ] Menu retry works after temporary Wi-Fi loss/recovery.
-- [ ] After 20 seconds idle, the kiosk asks “Would you like to continue?”
+- [ ] After 30 seconds idle, the kiosk asks “Would you like to continue?”
 - [ ] Continue keeps the current session and restarts the idle timer.
 - [ ] Start over clears the cart immediately; no response returns to attract at
-      the 30-second idle limit.
+      the 40-second idle limit.
+- [ ] Opening hours display the current shared weekly schedule.
+- [ ] A manager's saved schedule appears in both the customer app and kiosk.
 - [ ] Confirmation returns to attract after its displayed countdown; Done works.
 - [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and
       Android back/exit controls work.
