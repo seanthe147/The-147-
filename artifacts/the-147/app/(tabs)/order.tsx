@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomTabBarHeightContext } from "expo-router/js-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getGetCustomerTillCodeQueryKey, useEnrollCustomerInLoyalty } from "@workspace/api-client-react";
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import * as Haptics from "expo-haptics";
@@ -63,6 +64,7 @@ import { useResponsive } from "@/hooks/useResponsive";
 import { resolveBannerDestination, type BannerImage } from "@workspace/db/schema";
 import { openBannerDestination } from "@/lib/banner-navigation";
 import {
+  flattenMenuItems,
   groupMenuItems,
   menuGroupMatchesDietaryFilters,
   menuGroupMatchesQuery,
@@ -458,7 +460,7 @@ function ModifierModal({
       item.modifiers.forEach((ml) => { init[ml.id] = []; });
       setSelections(init);
     }
-  }, [visible, item]);
+  }, [visible, item?.variationId, item?.modifiers]);
 
   if (!item) return null;
 
@@ -474,6 +476,7 @@ function ModifierModal({
   };
 
   const handleConfirm = () => {
+    if (item.soldOut) return;
     onConfirm(collectSelectedModifiers(item, selections));
   };
 
@@ -540,10 +543,14 @@ function ModifierModal({
         <View style={[modStyles.footer, { paddingBottom: insets.bottom + 16 }]}>
           <Pressable
             onPress={handleConfirm}
-            style={({ pressed }) => [modStyles.addBtn, { opacity: pressed ? 0.8 : 1 }]}
+            disabled={!!item.soldOut}
+            accessibilityState={{ disabled: !!item.soldOut }}
+            style={({ pressed }) => [modStyles.addBtn, { opacity: item.soldOut ? 0.45 : pressed ? 0.8 : 1 }]}
             testID="modifier-confirm-btn"
           >
-            <Text style={modStyles.addBtnText}>Add to Order · {formatPrice(lineTotal)}</Text>
+            <Text style={modStyles.addBtnText}>
+              {item.soldOut ? "Currently unavailable" : `Add to Order · ${formatPrice(lineTotal)}`}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -1010,6 +1017,9 @@ function CartSheet({
   const [guestMode, setGuestMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [joinRewardsAtCheckout, setJoinRewardsAtCheckout] = useState(false);
+  const [joinedRewardsForCheckout, setJoinedRewardsForCheckout] = useState(false);
+  const [loyaltyEnrollmentError, setLoyaltyEnrollmentError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [paymentSheetVisible, setPaymentSheetVisible] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<{ appOrderId: number; amountPence: number; confirmationToken?: string } | null>(null);
@@ -1101,6 +1111,10 @@ function CartSheet({
 
   // Issued loyalty rewards — only fetched when customer is signed in
   const { data: loyaltyData } = useQuery<{
+    active?: boolean;
+    linked?: boolean;
+    canEnroll?: boolean;
+    hasPhone?: boolean;
     rewards?: Array<{ id: string; reward_tier_id: string; status: string }>;
     program?: { reward_tiers?: Array<{ id: string; name: string; definition?: { discount_type?: string; percentage_discount?: string; fixed_discount_money?: { amount: number; currency: string } } }> };
   }>({
@@ -1118,6 +1132,31 @@ function CartSheet({
     },
   });
   const issuedRewards = (loyaltyData?.rewards ?? []).filter((r) => r.status === "ISSUED");
+  const loyaltyJoinAvailable =
+    !!customer &&
+    loyaltyData?.active === true &&
+    loyaltyData.canEnroll === true &&
+    !joinedRewardsForCheckout;
+  const loyaltyEnrollment = useEnrollCustomerInLoyalty();
+  const prepareRewardsEnrollment = useCallback(async () => {
+    if (!joinRewardsAtCheckout || !customer) return true;
+    setLoyaltyEnrollmentError(null);
+    try {
+      await loyaltyEnrollment.mutateAsync();
+      setJoinedRewardsForCheckout(true);
+      setJoinRewardsAtCheckout(false);
+      void queryClient.invalidateQueries({ queryKey: ["/api/loyalty/me", customer.id] });
+      // Rewards enrollment is also a QR entitlement. Refresh any mounted
+      // account card rather than making the customer sign out and back in.
+      void queryClient.invalidateQueries({ queryKey: [...getGetCustomerTillCodeQueryKey(), customer.id] });
+      return true;
+    } catch {
+      setLoyaltyEnrollmentError(
+        "We couldn’t join Rewards. Try again, or turn this off to place your order without joining."
+      );
+      return false;
+    }
+  }, [customer, joinRewardsAtCheckout, loyaltyEnrollment, queryClient]);
 
   useEffect(() => {
     if (!visible) {
@@ -1128,6 +1167,9 @@ function CartSheet({
       setPendingOrder(null);
       setCancelledNotice(null);
       setSelectedRewardId(null);
+      setJoinRewardsAtCheckout(false);
+      setJoinedRewardsForCheckout(false);
+      setLoyaltyEnrollmentError(null);
     } else {
       // Apply deep-link state when the sheet opens (e.g. after returning
       // from /account during the member-discount sign-in flow).
@@ -1333,6 +1375,7 @@ function CartSheet({
   const fallbackToHostedCheckout = async () => {
     setLoading(true);
     try {
+      if (!(await prepareRewardsEnrollment())) return;
       const apiBase = getApiUrl();
       const url = new URL("/api/orders/checkout", apiBase);
       // Include the signed-in customer's session token so the server can
@@ -1391,6 +1434,7 @@ function CartSheet({
     setPayError(null);
     trackEvent("order_checkout_started", { method: "saved_card" });
     try {
+      if (!(await prepareRewardsEnrollment())) return;
       const apiBase = getApiUrl();
       const token = await getCustomerToken();
       if (!token) throw new Error("Not signed in");
@@ -1494,13 +1538,20 @@ function CartSheet({
     // instead of creating a duplicate. This prevents orphaned pending orders
     // that would otherwise sit in the DB until the 30-min expiry job clears them.
     if (pendingOrder) {
-      setPaySheetKey(k => k + 1); // remount the SDK cleanly
-      setPaymentSheetVisible(true);
+      setLoading(true);
+      try {
+        if (!(await prepareRewardsEnrollment())) return;
+        setPaySheetKey(k => k + 1); // remount the SDK cleanly
+        setPaymentSheetVisible(true);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
     setLoading(true);
     setPayError(null);
     try {
+      if (!(await prepareRewardsEnrollment())) return;
       const apiBase = getApiUrl();
       const url = new URL("/api/orders/create", apiBase);
       // Include the signed-in customer's session token so the server can
@@ -2164,6 +2215,51 @@ function CartSheet({
                 )}
               </View>
 
+              {loyaltyJoinAvailable ? (
+                <View style={styles.loyaltyJoinCard} testID="rewards-enrollment-offer">
+                  <View style={styles.loyaltyJoinHeader}>
+                    <Ionicons name="star-outline" size={18} color={Colors.light.gold} />
+                    <Text style={styles.loyaltyJoinTitle}>Join The 147 Rewards</Text>
+                  </View>
+                  <Text style={styles.loyaltyJoinBody}>
+                    No paid membership is needed. Use the phone number on your account to join Square Rewards and earn points on eligible app orders.
+                  </Text>
+                  <Text style={styles.loyaltyJoinNote}>
+                    Your Rewards account is created before payment and remains if you later cancel this order.
+                  </Text>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityLabel="Join The 147 Rewards before placing this order"
+                    accessibilityState={{
+                      checked: joinRewardsAtCheckout,
+                      disabled: loading || paying || loyaltyEnrollment.isPending,
+                    }}
+                    disabled={loading || paying || loyaltyEnrollment.isPending}
+                    onPress={() => {
+                      setJoinRewardsAtCheckout((current) => !current);
+                      setLoyaltyEnrollmentError(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.loyaltyJoinToggle,
+                      { opacity: pressed || loyaltyEnrollment.isPending ? 0.72 : 1 },
+                    ]}
+                    testID="rewards-enrollment-opt-in"
+                  >
+                    <Ionicons
+                      name={joinRewardsAtCheckout ? "checkbox" : "square-outline"}
+                      size={22}
+                      color={joinRewardsAtCheckout ? Colors.brand.blue : Colors.light.textSecondary}
+                    />
+                    <Text style={styles.loyaltyJoinToggleText}>Join before placing this order</Text>
+                  </Pressable>
+                  {loyaltyEnrollmentError ? (
+                    <Text accessibilityRole="alert" style={styles.loyaltyJoinError}>
+                      {loyaltyEnrollmentError}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
               {/* Order notes */}
               <View style={[styles.coSection, { marginTop: 12 }]}>
                 <View style={styles.coNotesHeader}>
@@ -2510,7 +2606,18 @@ export default function OrderScreen() {
     refetchInterval: orderFocused ? 15 * 1000 : false,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
+    refetchOnReconnect: "always",
   });
+
+  // Keep open size/modifier selectors on the same stock snapshot as the menu,
+  // rather than retaining the object captured when the customer tapped a card.
+  const currentMenuItems = useMemo(() => flattenMenuItems(categories ?? []), [categories]);
+  const currentVariationGroup = useMemo(() => variationGroup
+    ? groupMenuItems(currentMenuItems.filter(item => item.id === variationGroup.id))[0] ?? null
+    : null, [currentMenuItems, variationGroup]);
+  const currentModifierItem = useMemo(() => modifierItem
+    ? currentMenuItems.find(item => item.variationId === modifierItem.variationId) ?? null
+    : null, [currentMenuItems, modifierItem]);
 
   useEffect(() => {
     if (!categories) return;
@@ -2620,12 +2727,14 @@ export default function OrderScreen() {
   }, [searchQuery, categories]);
 
   const addVariationToOrder = useCallback((item: MenuItem) => {
-    if (item.modifiers?.length) {
-      setModifierItem(item);
+    const current = currentMenuItems.find(candidate => candidate.variationId === item.variationId);
+    if (!current || current.soldOut) return;
+    if (current.modifiers?.length) {
+      setModifierItem(current);
       return;
     }
-    addItem(buildOrderCartPayload(item));
-  }, [addItem]);
+    addItem(buildOrderCartPayload(current));
+  }, [addItem, currentMenuItems]);
 
   const handleSelectProduct = useCallback((group: MenuProductGroup) => {
     if (group.variations.length > 1) {
@@ -2645,10 +2754,10 @@ export default function OrderScreen() {
   }, [addVariationToOrder]);
 
   const handleModifierConfirm = useCallback((modifiers: SelectedModifier[]) => {
-    if (!modifierItem) return;
-    addItem(buildOrderCartPayload(modifierItem, modifiers));
+    if (!currentModifierItem || currentModifierItem.soldOut) return;
+    addItem(buildOrderCartPayload(currentModifierItem, modifiers));
     setModifierItem(null);
-  }, [modifierItem, addItem]);
+  }, [currentModifierItem, addItem]);
 
   // Recover a confirmation screen for a paid order we created on this device
   // but never showed (e.g. app was backgrounded mid-payment, or the webhook
@@ -3038,14 +3147,14 @@ export default function OrderScreen() {
           />
         )}
         <ModifierModal
-          item={modifierItem}
-          visible={!!modifierItem}
+          item={currentModifierItem}
+          visible={!!currentModifierItem}
           onClose={() => setModifierItem(null)}
           onConfirm={handleModifierConfirm}
         />
         <VariationModal
-          group={variationGroup}
-          visible={!!variationGroup}
+          group={currentVariationGroup}
+          visible={!!currentVariationGroup}
           onClose={() => setVariationGroup(null)}
           onSelect={handleVariationSelect}
         />
@@ -3200,14 +3309,14 @@ export default function OrderScreen() {
         />
       )}
       <ModifierModal
-        item={modifierItem}
-        visible={!!modifierItem}
+        item={currentModifierItem}
+        visible={!!currentModifierItem}
         onClose={() => setModifierItem(null)}
         onConfirm={handleModifierConfirm}
       />
       <VariationModal
-        group={variationGroup}
-        visible={!!variationGroup}
+        group={currentVariationGroup}
+        visible={!!currentVariationGroup}
         onClose={() => setVariationGroup(null)}
         onSelect={handleVariationSelect}
       />
@@ -4081,6 +4190,59 @@ const createStyles = (palette: ReturnType<typeof useColors>) => {
     color: Colors.light.textSecondary,
     marginBottom: 14,
     lineHeight: 19,
+  },
+  loyaltyJoinCard: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.surface,
+  },
+  loyaltyJoinHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+  },
+  loyaltyJoinTitle: {
+    fontFamily: "Montserrat_700Bold",
+    fontSize: 15,
+    color: Colors.light.text,
+  },
+  loyaltyJoinBody: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 13,
+    lineHeight: 19,
+    color: Colors.light.textSecondary,
+  },
+  loyaltyJoinNote: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 11,
+    lineHeight: 16,
+    color: Colors.light.textSecondary,
+    marginTop: 6,
+  },
+  loyaltyJoinToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 44,
+    marginTop: 8,
+  },
+  loyaltyJoinToggleText: {
+    flex: 1,
+    fontFamily: "Montserrat_600SemiBold",
+    fontSize: 13,
+    color: Colors.light.text,
+  },
+  loyaltyJoinError: {
+    fontFamily: "Montserrat_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    color: Colors.light.accent,
+    marginTop: 2,
   },
   coCustomerCard: {
     flexDirection: "row",

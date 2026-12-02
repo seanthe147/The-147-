@@ -5,6 +5,34 @@ description: Venue hardware confirmed for customer identification planning.
 
 The user confirmed that the venue uses Square Handheld and Square Register.
 
+The Register uses Square Restaurant POS with a cash drawer and printer, as
+reported by the user. On 30 November 2026 the user confirmed there is no external
+scanner yet. Its generation and POS version have not been established.
+
+The user clarified they have not tested the Honeywell Xenon 1900g. Square's UK
+accessory list appears to mark Xenon 1900 USB as Register-compatible, but a
+Square Community thread reports Xenon 1900 issues with Square POS/Stand and
+second-hand Windows-only advice from Honeywell. The reports do not establish
+compatibility with Register or customer QR lookup.
+
+The strongest researched demo candidate is Zebra DS9308 USB kit
+DS9308-SR4U2100AZE: a Square seller reported that exact kit working with Register,
+and Zebra documents 2D/QR and phone-display scanning. This is anecdotal, item
+scanning only, and not venue/customer-lookup verification; Square's UK list
+currently checked does not include the model, and another user reported an
+unsupported accessory notification for an unspecified DS9308.
+
+**Why:** General accessory compatibility does not establish that a scanner can
+connect to the specific host and route phone-screen customer reference QR scans
+into Restaurant POS customer search; reports may also concern a different Square
+device or interface. Still, exact-model Register reports plus manufacturer
+phone-screen QR capability make a loan/demo candidate more useful than a generic
+accessory-list match alone.
+
+**How to apply:** Ask Square to confirm the exact candidate and Restaurant
+customer-search workflow; obtain operator approval for a loan/demo or returnable
+trial, then complete a no-payment customer-lookup pilot before purchase or rollout.
+
 **Why:** Customer QR identification needs to work on the actual tills, not just generic iPad POS.
 
 **How to apply:** Verify customer-search scanning on both device types before promising compatibility. Handheld QR-reading capability alone does not prove customer-reference lookup support in the configured POS mode.

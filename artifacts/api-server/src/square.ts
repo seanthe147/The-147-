@@ -1675,6 +1675,9 @@ export interface MenuCategory {
 const menuCache = new Map<string, { data: MenuCategory[]; expiry: number }>();
 const menuPending = new Map<string, Promise<MenuCategory[]>>();
 let menuGeneration = 0;
+// Shorter than the Order tab's 15-second poll so successive polls do not
+// repeatedly receive an old stock snapshot when a Square webhook is delayed.
+export const MENU_CACHE_TTL_MS = 10_000;
 // Shared across cache keys so simultaneous menus cannot multiply provider load.
 const catalogLimit = createLimiter(3);
 
@@ -1689,13 +1692,19 @@ export function isActiveMenuCatalogObject(object: any): boolean {
 export function isVariationSoldOutAtLocation(
   variation: any,
   locationId: string,
+  now = Date.now(),
 ): boolean {
   const locationOverrides =
     variation?.item_variation_data?.location_overrides ?? [];
 
   return locationOverrides.some(
-    (override: any) =>
-      override?.location_id === locationId && override?.sold_out === true,
+    (override: any) => {
+      if (override?.location_id !== locationId || override?.sold_out !== true) return false;
+      // Square can retain sold_out=true alongside its scheduled reset time.
+      // Missing/malformed reset times must not accidentally make an item orderable.
+      const until = Date.parse(override.sold_out_valid_until ?? "");
+      return !Number.isFinite(until) || until > now;
+    },
   );
 }
 
@@ -1728,7 +1737,7 @@ export async function getMenuFromSquare(
   const generation = menuGeneration;
   const pending = refreshMenu(preferredCategoryIds).then(result => {
     if (generation === menuGeneration) {
-      menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60_000 });
+      menuCache.set(cacheKey, { data: result, expiry: Date.now() + MENU_CACHE_TTL_MS });
     }
     return result;
   }).finally(() => {

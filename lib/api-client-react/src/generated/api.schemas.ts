@@ -83,6 +83,20 @@ export interface CustomerTillCode {
   verificationRequired?: boolean;
 }
 
+export type CustomerLoyaltyEnrollmentAccount = {
+  id: string;
+  balance: number;
+  lifetime_points: number;
+  /** @nullable */
+  enrolled_at?: string | null;
+  /** @nullable */
+  phone?: string | null;
+};
+
+export interface CustomerLoyaltyEnrollment {
+  account: CustomerLoyaltyEnrollmentAccount;
+}
+
 export interface CustomerAppleWalletPassLink {
   path: string;
   expiresAt: string;

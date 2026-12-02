@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,6 +28,11 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
   const query = useGetCustomerTillCode({
     query: { queryKey: key, staleTime: 0, gcTime: 0, retry: false, refetchOnWindowFocus: true },
   });
+  // Navigation focus is separate from returning the whole app to foreground.
+  // Rewards enrollment or membership changes may happen on another screen.
+  useFocusEffect(useCallback(() => {
+    void query.refetch({ cancelRefetch: false });
+  }, [query.refetch]));
   const provision = useProvisionCustomerTillCode({
     mutation: { onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } },
   });
@@ -108,7 +114,6 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
   };
 
   const verificationRequired = query.data?.verificationRequired === true;
-  if (query.data?.eligible === false && !verificationRequired) return null;
   const error = query.isError || provision.isError;
   const failure = (provision.error || query.error) as { data?: { error?: string } } | null;
   const failureMessage = failure?.data?.error || "We couldn’t confirm your till code. Try again shortly, or ask staff to check your Square account link.";
@@ -128,9 +133,18 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
     : null;
   return (
     <View testID="customer-till-card" style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text style={[styles.heading, { color: colors.text }]}>Scan at the till</Text>
+      <Text style={[styles.heading, { color: colors.text }]}>
+        {query.data?.eligible === false && !verificationRequired ? "Customer QR access" : "Scan at the till"}
+      </Text>
+      {query.data?.eligible === false && !verificationRequired ? (
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          A personal till QR is available when you have an active membership or are enrolled in The 147 Rewards. You can choose to join Rewards when placing an app order.
+        </Text>
+      ) : null}
       <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Show this personal code when staff add you to a sale.
+        {query.data?.eligible === false && !verificationRequired
+          ? "When QR setup is enabled, Square checks your current membership and Rewards eligibility separately."
+          : "Show this personal code when staff add you to a sale."}
       </Text>
       {verificationRequired ? (
         <Text testID="till-verification-required" style={[styles.body, { color: colors.textSecondary }]}>
@@ -159,7 +173,7 @@ export function CustomerTillCode({ customerId, customerName }: { customerId: num
             <Text testID="customer-till-name" style={[styles.reference, { color: colors.text }]}>{customerName.trim()}</Text>
           ) : null}
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Staff: open Add customer, then scan. This identifies your account only. Current discounts still depend on your membership.
+            Staff: open Add customer, then scan. This identifies your account only. Rewards points require an enrolled Rewards account; discounts require an active membership.
           </Text>
           <Text style={[styles.note, { color: colors.textSecondary }]}>Keep your code private. It is not proof of age or payment.</Text>
           {Platform.OS === "ios" ? (

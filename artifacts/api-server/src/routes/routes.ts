@@ -4471,6 +4471,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       return res.sendStatus(200);
     }
 
+    if (eventType === "inventory.count.updated") {
+      // Tracked stock can change without a catalog-version event. The next
+      // menu read must recheck Square's location-specific sold-out state.
+      square.invalidateMenuCache();
+      return res.sendStatus(200);
+    }
+
     // ── subscription.updated / subscription.activated ───────────────────────
     // NOTE: We intentionally do NOT promote local status to "active" here.
     // Activation is handled exclusively by the invoice.payment_made event once

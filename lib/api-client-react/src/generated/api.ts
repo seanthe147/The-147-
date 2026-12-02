@@ -27,6 +27,7 @@ import type {
 import type {
   CustomerAppleWalletPassLink,
   CustomerGoogleWalletPassLink,
+  CustomerLoyaltyEnrollment,
   CustomerTillCode,
   DownloadCustomerAppleWalletPassParams,
   GetMembershipDirectoryPageParams,
@@ -1115,6 +1116,80 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getProvisionCustomerTillCodeMutationOptions(options), queryClient);
+    }
+
+export const getEnrollCustomerInLoyaltyUrl = () => {
+
+
+
+
+  return `/api/loyalty/me/enroll`
+}
+
+/**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const enrollCustomerInLoyalty = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerLoyaltyEnrollment> => {
+
+  return customFetch<CustomerLoyaltyEnrollment>(getEnrollCustomerInLoyaltyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEnrollCustomerInLoyaltyMutationKey = () => ['enrollCustomerInLoyalty'] as const;
+
+export const getEnrollCustomerInLoyaltyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext> => {
+
+const mutationKey = getEnrollCustomerInLoyaltyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, void> = () => {
+
+
+          return  enrollCustomerInLoyalty(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollCustomerInLoyaltyMutationResult = NonNullable<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>>
+
+    export type EnrollCustomerInLoyaltyMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const useEnrollCustomerInLoyalty = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof enrollCustomerInLoyalty>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEnrollCustomerInLoyaltyMutationOptions(options));
     }
 
 export const getCreateCustomerAppleWalletPassLinkUrl = () => {

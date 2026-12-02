@@ -192,6 +192,20 @@ paths:
         "403": { description: Verified account and enabled rollout required }
         "409": { description: Customer link or reference needs staff review }
         "503": { description: Square temporarily unavailable }
+  /loyalty/me/enroll:
+    post:
+      operationId: enrollCustomerInLoyalty
+      summary: Join the active Square Loyalty programme for the signed-in customer
+      responses:
+        "200":
+          description: Existing or newly created loyalty account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerLoyaltyEnrollment" }
+        "400": { description: A valid phone number or active loyalty programme is required }
+        "401": { description: Sign in required }
+        "404": { description: Customer account not found }
+        "503": { description: Square Loyalty is not configured }
   /customers/me/apple-wallet-pass-link:
     post:
       operationId: createCustomerAppleWalletPassLink
@@ -606,6 +620,19 @@ components:
         eligible: { type: boolean }
         reference: { type: ["string", "null"] }
         verificationRequired: { type: boolean }
+    CustomerLoyaltyEnrollment:
+      type: object
+      required: [account]
+      properties:
+        account:
+          type: object
+          required: [id, balance, lifetime_points]
+          properties:
+            id: { type: string }
+            balance: { type: integer }
+            lifetime_points: { type: integer }
+            enrolled_at: { type: ["string", "null"], format: date-time }
+            phone: { type: ["string", "null"] }
     CustomerAppleWalletPassLink:
       type: object
       required: [path, expiresAt]

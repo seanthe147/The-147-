@@ -8,6 +8,8 @@
 
 export * from './customerAppleWalletPassLink';
 export * from './customerGoogleWalletPassLink';
+export * from './customerLoyaltyEnrollment';
+export * from './customerLoyaltyEnrollmentAccount';
 export * from './customerTillCode';
 export * from './downloadCustomerAppleWalletPassParams';
 export * from './getMembershipDirectoryPageParams';

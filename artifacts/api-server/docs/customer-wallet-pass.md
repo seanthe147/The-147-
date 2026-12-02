@@ -6,13 +6,16 @@ The app account includes the existing customer QR card and an iOS-only **Save cu
 The action opens the server-generated `.pkpass` in the system browser for review and installation.
 It does not claim to know whether the customer tapped Add in Wallet.
 
-Current restricted access covers the existing customer QR pilot plus verified customer accounts whose actual
-Square profile belongs to an active mapped VIP, Staff or Platinum plan group (`vip`, `staff`,
-`staff_internal` or `platinum`). Staff-portal roles alone do not grant access. The separate `all`
-mode covers every verified signed-in customer, including non-members; that wider mode remains off.
+Customer QR access now requires a verified app account and one of: an active app membership,
+membership in an active Square group mapped to a membership plan, or enrollment in the active
+Square Loyalty programme. Staff-portal roles and QR-only test-account entries alone do not grant
+access. Both `vip_staff` and `all` honor this eligibility rule; `all` no longer means every verified
+account.
 The pilot customer confirmed Square Handheld and iPhone Square POS customer assignment.
-Square Register testing requires additional hardware and was deferred by the user; that is not a
-claim of Register compatibility. The user authorized Wallet implementation without waiting for that test.
+Square Register testing was previously deferred by the user. Its model, POS mode and any external
+scanner requirement remain unverified; no specific additional hardware is established as required.
+Use the [Register pilot and evidence checklist](customer-till-pilot.md#square-register-rollout--unverified--blocked-on-venue-hardware)
+before claiming compatibility or buying a scanner. The user authorized Wallet implementation without waiting for that test.
 
 On 24 November 2026, the user's securely configured signing identity passed validation against
 the pass identifier and Apple G4 chain. A pass generated with a synthetic, non-customer reference
@@ -96,9 +99,9 @@ without maintaining compatibility for the installed passes that still call it.
 With this configured, new/re-saved passes contain Apple's `webServiceURL` and a random,
 pass-scoped `authenticationToken`. Token, serial and QR remain stable across downloads and updates.
 The token is not an app session and cannot access other customer data or another pass.
-Initial issuance still checks the rollout cohort. Later authenticated update requests deliberately
-do not require continuing VIP/Staff/Platinum eligibility, so an old pass can receive a downgrade, expiry
-or an account-unavailable label instead of remaining stale.
+Initial issuance checks the current membership-or-Loyalty eligibility rule. Later authenticated
+update requests deliberately retain the existing pass-update behavior; this eligibility change does
+not immediately revoke previously installed passes.
 
 The declared database schema adds `customer_wallet_passes`, `customer_wallet_devices`, and
 `customer_wallet_registrations`. Use the normal development schema push and Replit Publish schema
@@ -151,7 +154,7 @@ PostgreSQL registration/concurrency. Apple accepted the configured signing ident
 connection and rejected a synthetic all-zero destination as expected; no real device was notified.
 This does not replace the real-iPhone background-delivery check.
 
-## VIP, Staff and Platinum rollout
+## Membership and Rewards eligibility
 
 Republish the backend to make this phase available to compatible installed apps that already have
 the Rewards QR shortcut and Account QR controls. This phase introduces no native dependency or
@@ -161,9 +164,12 @@ Replit's Publish database-diff step must add it to production before the new set
 The application does not create this table on startup.
 
 1. The customer signs in to their customer account with a verified email.
-2. The server reads their linked Square profile, or finds exactly one matching Square profile by
-   verified email when no link exists. It does not create Square customers or infer identity from names.
-3. Only actual membership of an active, mapped VIP, Staff or Platinum Square group grants eligibility.
+2. Access is allowed for an active app membership, membership in an active Square group mapped to
+   any active membership plan, or an account enrolled in the active Square Loyalty programme.
+   A QR-only tester entry does not bypass these requirements.
+3. For mapped Square-group members, the server verifies the linked Square profile or finds exactly
+   one profile matching the verified email. For an active app member or Loyalty-enrolled customer
+   outside a mapped group, the existing verified-email QR setup path is used.
 4. Rewards exposes the existing compact **Show my QR code** shortcut. Account shows **Set up my till code**
    until the customer explicitly requests setup.
 5. Setup reserves an opaque random reference durably before a version-checked Square update. Unique
@@ -172,20 +178,25 @@ The application does not create this table on startup.
    references are left untouched with a staff-review error. A timeout is recovered by reading, never
    by silently generating a replacement reference.
 6. Account displays the customer's name below the QR. On iPhone, **Save customer pass** creates the
-    same QR in Wallet; VIP/Staff/Platinum group names supply the membership snapshot when no active local
-   subscription exists.
+   same QR in Wallet. Membership labels and Square Loyalty balances remain display information, not
+   proof of till benefits.
 
 Your pilot reference is preserved. No group, discount, subscription or payment is changed by setup.
-Removing a customer from the eligible groups blocks subsequent app QR reads, setup and Wallet
-downloads; a previously installed static Wallet pass cannot be remotely removed. Square's live
-discount rules still decide benefits.
+Removing a customer from a mapped group blocks access only if they do not also have an active app
+membership or active-programme Loyalty account. QR reads, setup and new Wallet downloads are checked
+server-side. A previously installed Wallet pass or copied QR reference is not revoked by this change.
+Square's live discount rules still decide benefits.
 
-The default mode in this release is `vip_staff`. Set the server-only non-secret
-`CUSTOMER_TILL_ROLLOUT=pilot` and republish to pause cohort access while preserving the pilot.
-The new `all` mode below requires explicit activation; other unknown values fail closed to pilot-only access.
+The default mode in this release is `vip_staff`. `CUSTOMER_TILL_ROLLOUT=all` does not bypass the
+membership-or-Loyalty rule. Use `pilot` to restrict access to the configured pilot (which must still
+qualify), or `off` to stop all app QR reads, setup and new Wallet downloads. Unknown values fail closed.
 No bulk customer provisioning or production activation is performed by development tests.
 
 ## General customer rollout
+
+For the coordinated member/Rewards QR and KDS stock release, use
+[the release and live-check handoff](customer-qr-stock-release.md). Register scanner
+verification remains a separate hardware pilot.
 
 ### Operator controls
 
@@ -193,9 +204,10 @@ No bulk customer provisioning or production activation is performed by developme
 
 | Value | New app QR reads/setup and Wallet downloads |
 | --- | --- |
-| absent or `vip_staff` | Existing pilot, mapped VIP/Staff/Platinum groups and approved testers only |
-| `pilot` or unknown non-empty value | Original configured pilot only |
-| `all` | All signed-in customers with verified email, including non-members |
+| absent or `vip_staff` | Verified active members (including mapped Square membership groups) or customers enrolled in the active Square Loyalty programme |
+| `pilot` | Original configured pilot only, and only if the customer meets the membership or Loyalty rule |
+| unknown non-empty value | No access |
+| `all` | All verified members or active-programme Loyalty customers; no unqualified accounts |
 | `off` | Disable all app QR access, setup and new Wallet downloads, including the pilot |
 
 No configuration is changed automatically. Keep `CUSTOMER_TILL_PILOT` intact: the original
@@ -203,6 +215,45 @@ pilot engine and configured payload remain unchanged, as do previously saved pas
 Disabling issuance cannot erase installed Wallet passes. Existing automatic-update support is
 unchanged and separate from this rollout; this work does not enable or certify background delivery.
 Membership text is display information saved into the signed pass, not an entitlement.
+
+QR eligibility requires a verified app account and at least one of: an active app membership,
+membership in an active Square group mapped to a membership plan, or an account in the active
+Square Loyalty programme. An account login, a QR itself, or a QR-only test-account entry does
+not grant eligibility. Membership still governs discounts; Square Loyalty enrollment governs
+Rewards points.
+
+On 1–2 December 2026, the user first approved a broader all-verified-account rollout, then
+replaced that scope: QR access should be limited to Loyalty-enrolled customers and members.
+This later eligibility rule supersedes the earlier all-account approval. It is implemented in
+the app/API code but remains **not activated in production**: the required device checks,
+backend/schema release and compatible app version are still pending. This does not verify Square
+Register scanning, which remains a separate hardware pilot.
+
+This eligibility gate stops QR display/setup and new Wallet-pass downloads for accounts that
+do not qualify. It does not rotate Square customer references or immediately remove existing
+Apple/Google Wallet passes or printed QR images; those codes may still scan until separately
+revoked. No existing customer references or passes are changed by this eligibility update.
+
+Readiness check on 1 December 2026: customer QR, Wallet and membership-billing automated tests
+passed. A read-only query found the expected QR and Wallet tables in the Replit production
+database, but database matching reported the app's `DATABASE_URL` as not connected; therefore
+those tables are not confirmed as the published API's database. On 2 December 2026, the
+production-scoped rollout variable still showed `vip_staff`; the deployment is active with a
+successful build, but its effective runtime variable and database target were not confirmed.
+No live setting or customer data was changed.
+No production setting or data was changed. Resolve the actual API database/release target and
+complete the device checks before activation.
+
+### Rewards enrollment from app checkout
+
+Loyalty enrollment is distinct from paid membership, but an account in the active Square Loyalty
+programme is one route to QR eligibility. A signed-in customer sees the checkout offer only when
+Square Loyalty is active, the customer has a usable phone number and no existing loyalty account
+was found. The choice is off by default; the customer must select **Join before placing this order**.
+The app creates or reuses the Square Loyalty account before payment so the normal completed-order
+accrual can use the programme's rules. If payment is later cancelled, the loyalty enrollment remains.
+Signing up, signing in or setting up a QR alone does not enroll a customer or award points. Guests
+and customers without a usable phone number are not enrolled through this checkout offer.
 
 ### Identity and durable recovery
 
@@ -244,7 +295,7 @@ Membership text is display information saved into the signed pass, not an entitl
 
 ### Release checklist and order
 
-1. Keep general access disabled (`vip_staff`, or `pilot` for a smaller cohort). Review the additive
+1. Keep all-verified-account access disabled (`vip_staff`, or `pilot` for a smaller cohort). Review the additive
    schema for `customer_square_identities` and `customer_till_operations`, as well as the existing
    `customer_till_references` table. The shared identity table is also needed by verification
    enrollment and membership/signup flows even while general QR access remains disabled.
@@ -262,12 +313,12 @@ Membership text is display information saved into the signed pass, not an entitl
    This change adds no native package and performs no app submission, build or mobile publishing.
 4. Complete and record the physical checks below against the intended installed app version.
    Use approved accounts and no payment. Do not bulk-create customers or change their groups.
-5. Only with explicit operator approval set `CUSTOMER_TILL_ROLLOUT=all` on the live backend.
-   Record the approval and activation time in the release record. Check a verified non-member,
-   an existing member and the pilot, including setup retry and correct customer attachment.
-6. Pause expansion by restoring `vip_staff`/`pilot`; use `off` to stop all app access and issuance.
-   Keep all reservations and pilot configuration so re-enabling never changes a customer's QR.
-   Saved passes remain identification and Square's current rules still control benefits.
+5. Release only with explicit operator approval. Check an active member, a Loyalty-enrolled
+   non-member, an unqualified verified account (must be denied) and the pilot, including setup
+   retry and correct customer attachment. Do not activate access for every verified account.
+6. Use `pilot` to limit new app access to the configured qualifying pilot; use `off` to stop all
+   app QR reads, setup and new Wallet downloads. Keep reservations and the pilot configuration.
+   Previously issued passes/references are not revoked by either setting.
 
 ### Physical-device evidence
 
@@ -275,11 +326,11 @@ Membership text is display information saved into the signed pass, not an entitl
 | --- | --- |
 | Original pilot: in-app scan on Square Handheld and iPhone POS | User-confirmed previously |
 | Original pilot: real iPhone Wallet installation and Wallet-to-Handheld scan | User-confirmed previously |
-| New general-rollout non-member: setup, restart, two-device reuse, correct name/customer on Handheld | **Not performed in development; required release check** |
+| Loyalty-enrolled non-member: setup, restart, two-device reuse, correct name/customer on Handheld | **Not performed in development; required release check** |
 | Intended app build: sign out, switch accounts, no former customer's QR or delayed Wallet handoff | **Not performed on physical hardware; required release check** |
-| New general-rollout iPhone pass: name, non-member snapshot, same QR as app, re-add same pass | **Not performed on physical hardware; required release check** |
+| New Loyalty-enrolled non-member iPhone pass: name, same QR as app, re-add same pass | **Not performed on physical hardware; required release check** |
 | Existing pilot pass preserved after backend/app update | **Required release regression check** |
-| Square Register | **Not verified; separate deferred hardware test, no compatibility claim** |
+| Square Register | **Not verified; user reports Zebra DS9308 ordered, exact SKU/arrival and no-payment customer-lookup pilot still pending** |
 | Background Wallet membership delivery | Separate existing follow-up; not verified by static scan tests |
 
 Fill in app version/build, phone OS, till device, date, account category, expected/actual result
@@ -293,31 +344,30 @@ and tester for each new check before activation. These pending checks are not re
   OpenSSL verifies the generated detached CMS signature.
 - `pnpm --filter @workspace/the-147 run test:customer-wallet-link`: rejects external or malformed links.
 - The original customer QR safety tests remain applicable.
-- `pnpm --filter @workspace/api-server run test:customer-qr`: covers the original pilot and VIP/Staff/Platinum
-  eligibility, identity conflicts, existing references, group removal, concurrent setup and timeouts.
+- `pnpm --filter @workspace/api-server run test:customer-qr`: covers member-group eligibility,
+  member-or-Rewards policy decisions, identity conflicts, existing references, group removal,
+  concurrent setup and timeouts.
   It also starts a disposable PostgreSQL instance on a private Unix socket to verify reservation
   uniqueness and ownership using SQL exported from the actual declared Drizzle schema, without
   touching app data or Square.
 
-### Publishing this phase
+### Test-account policy
 
-Individually approved QR-only testers may be configured in production using
-`CUSTOMER_TILL_TEST_ACCOUNTS`, a JSON array of `{customerId, squareCustomerId}` pairs.
-Both identities are pinned and the verified email must still match Square on every request.
-This does not change customer groups, create paid memberships or grant discounts. Test-only access
-does not label a customer as VIP/Staff/Platinum on the pass. An empty or absent list grants no test exceptions.
-Removing an entry blocks future access unless the customer independently qualifies through Square.
-Keep the original pilot configuration intact when adding testers. Setup remains customer-initiated,
-and uses the same durable reservations, conflict checks and versioned Square update as group access.
+QR-only test-account entries no longer bypass eligibility. Staff conducting a pilot must use an
+account with an active membership or active-programme Square Loyalty enrollment. Do not change a
+Square group or create a paid membership solely to make a test account qualify. Keep the original
+pilot configuration intact; the pilot account itself must meet the same rule.
 
-- Verify the production VIP, Staff and Platinum plans are active and mapped to their Square customer groups.
+- Verify active membership plans and their mapped Square customer groups, and verify that an
+  enrolled non-member's Square Loyalty account matches the customer profile being scanned.
 - Publish the current backend source and accept the additive database change for
   `customer_till_references`. Do not overwrite production data with development data.
 - No Expo dependency upgrade is required merely to enable server-side cohort eligibility in an
   installed app that already supports the current QR endpoints and controls.
-- Recheck that the table exists in production and verify VIP, Staff and Platinum accounts can complete
-  setup and scan correctly at the till. No production customer setup or Square reference write is
-  performed by development tests.
+- Recheck that the table exists in production and verify active members and Loyalty-enrolled
+  customers can complete setup and scan correctly at the till, while an unqualified verified
+  account is denied. No production customer setup or Square reference write is performed by
+  development tests.
 - Real Apple signing and installation require the user's credentials; synthetic certificate tests
   do not establish that an iPhone will accept a live pass.
 - After secure setup, verify install on a real iPhone, re-add behavior and scanning the Wallet QR

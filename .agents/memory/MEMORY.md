@@ -1,5 +1,5 @@
 - [Square till hardware](square-till-hardware.md) — venue uses Square Handheld and Square Register; verify customer lookup on both.
-- [Customer QR rollout](customer-qr-rollout.md) — approved next cohort is Square VIP/Staff customer groups, not staff-portal roles; public access stays separate.
+- [Customer QR rollout](customer-qr-rollout.md) — verified QR access requires active membership or enrolled Square Loyalty; broad verified-account access is not allowed.
 - [Apple Wallet updates](apple-wallet-updates.md) — installed passes must receive membership changes after leaving the issuance cohort; old static passes need one replacement.
 - [UK display formats](uk-display-formats.md) — UK dates and 12-hour am/pm times; venue timestamps use Europe/London.
 - [Customer search privacy](customer-search-privacy.md) — retain encrypted search; no derived search index without new approval.
@@ -13,7 +13,7 @@
 - [Prize code redemption](prize-code-redemption.md) — two code systems with subtle bugs; normalisation and alphabet must match between generation and lookup
 - [Square deals visibility](square-deals-visibility.md) — Square discounts have no active flag; pricing-rule date window is the on/off switch; 60s cache
 - [Square member discount exclusions](square-member-discount-exclusions.md) — app exclusions and POS pricing-rule exclusions are separate; catalog item recreation can stale parent IDs
-- [Square menu category selection](square-menu-categories.md) — items can belong to multiple Square category trees; prefer app-configured categories and honor hidden assignments across all trees
+- [Square menu synchronization](square-menu-categories.md) — venue changes stock in KDS; follow location sold-out flags, not counts alone; honor all category assignments.
 - [Staff-auth e2e testing recipe](staff-e2e-testing.md) — temp staff_sessions insert, correct column/field names, encrypted-PII cleanup gotcha
 - [Private push destination ownership](private-push-destinations.md) — never treat public token registration as device attestation; bind private pushes through authenticated accounts
 - [Expo Launch Node runtime](expo-launch-node-runtime.md) — Replit and Expo cloud builds use separate profiles; keep runtimes/images aligned and verify actual build logs
@@ -41,6 +41,7 @@
 - [Expo static publish Metro startup](expo-static-publish-metro-startup.md) — cold Metro startup can exceed 60 seconds before bundling begins, even when the code is healthy
 - [Dependency compatibility](dependency-remediation-compatibility.md) — exercise codegen and asset processing; type checks miss export-shape breaks and scanners miss local backports
 - [Loyalty read freshness](loyalty-read-freshness.md) — cache reconciliation freshness, never balance; periodically recheck duplicate accounts and preserve mappings on provider failures.
+- [Loyalty enrollment consent](loyalty-enrollment-consent.md) — Rewards enrollment stays an explicit opt-in, separate from QR access and paid membership.
 - [Expo budget confirmation](expo-budget-confirmation.md) — native and chat approval previews bind different modes; obtain a matching preview before asking for approval
 - [Google Play access](google-play-access.md) — distinguish a misconfigured connector host from OAuth failure, reviews permissions, and production release authority
 - [Sunmi kiosk trial](sunmi-kiosk-trial.md) — owner reports TS2 Android 9 at 1920 × 1080; keep simulation and physical-terminal acceptance separate.

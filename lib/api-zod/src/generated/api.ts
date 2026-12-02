@@ -221,6 +221,20 @@ export const ProvisionCustomerTillCodeResponse = zod.object({
 })
 
 
+/**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const EnrollCustomerInLoyaltyResponse = zod.object({
+  "account": zod.object({
+  "id": zod.string(),
+  "balance": zod.int(),
+  "lifetime_points": zod.int(),
+  "enrolled_at": zod.coerce.date().nullish(),
+  "phone": zod.string().nullish()
+})
+})
+
+
 export const CreateCustomerAppleWalletPassLinkResponse = zod.object({
   "path": zod.string(),
   "expiresAt": zod.coerce.date()

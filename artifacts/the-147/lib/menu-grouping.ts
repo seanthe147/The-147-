@@ -1,4 +1,12 @@
-import type { MenuItem } from "@/types/menu";
+import type { MenuCategory, MenuItem } from "@/types/menu";
+
+/** Include nested menu sections when resolving a selector against fresh stock. */
+export function flattenMenuItems(categories: MenuCategory[]): MenuItem[] {
+  return categories.flatMap(category => [
+    ...category.items,
+    ...flattenMenuItems(category.subcategories ?? []),
+  ]);
+}
 
 export interface MenuProductGroup {
   id: string;
