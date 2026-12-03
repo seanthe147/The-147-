@@ -37,17 +37,19 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
         padding: 2rem 1.25rem;
       }
       .card {
+        overflow-wrap: anywhere;
+        min-width: 0;
         background: #111d35;
         border: 1px solid #1e2f50;
         border-radius: 1.25rem;
-        max-width: 480px;
+        max-width: 960px;
         width: 100%;
         padding: 2.5rem 2rem;
-        text-align: center;
+        text-align: left;
       }
       .logo {
         width: 72px;
@@ -105,17 +107,27 @@
         margin-top: 0.5rem;
       }
       .home-link:hover { color: #7eb3ff; text-decoration: underline; }
+      a { color: #91beff; overflow-wrap: anywhere; }
+      nav { line-height: 2; margin-bottom: 1.5rem; }
+      section, article { border-top: 1px solid #1e2f50; padding: 1rem 0; }
+      li { margin: .75rem 0; line-height: 1.6; }
+      address { font-style: normal; line-height: 1.7; margin-bottom: 1rem; }
+      dt { font-weight: 700; }
+      dd { margin: 0 0 .75rem; }
+      main p { margin-bottom: 1rem; }
     </style>
   </head>
   <body>
-    <div class="card">
+    <main class="card">
+      NAVIGATION_PLACEHOLDER
       <div class="logo">147</div>
       <h1>BODY_HEADLINE_PLACEHOLDER</h1>
       <p>BODY_DESCRIPTION_PLACEHOLDER</p>
+      CONTENT_HTML_PLACEHOLDER
       <div class="badge-row">
         <a
           class="badge"
-          href="https://apps.apple.com/gb/app/the-147/id6737497199"
+          href="https://apps.apple.com/gb/app/the-147/id6760673771"
           rel="noopener noreferrer"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
@@ -131,6 +143,6 @@
         </a>
       </div>
       <a class="home-link" href="BASE_URL_PLACEHOLDER/">← Back to The 147 Bradford</a>
-    </div>
+    </main>
   </body>
 </html>

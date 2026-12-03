@@ -30,6 +30,7 @@ import { queueWalletMembershipRefresh } from "../wallet/update-store";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
 import { membershipPlanChanges, membershipPlanCreation, membershipMemberChanges, protectedMembership, changesProtectedBilling, validMemberPeriod } from "../membership-admin-policy";
 import { prepareMembershipSaleRates } from "../membership-plan-admin";
+import { publicMembershipPlans, renderPublicMembershipPlans, membershipPlanJson } from "../public-membership";
 import { addCalendarMonths, billingPeriodEnd, minimumTermMonths, snookerRateDiscountPercent, squareCadenceForPlan, validDate, variationForFrequency } from "../membership-billing-policy";
 import * as teya from "../teya";
 import { buildReorderPayload, type ReorderMenuItem, type ReorderRawItem } from "../reorder-matching";
@@ -12043,19 +12044,24 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     res.setHeader("Pragma", "no-cache");
     res.setHeader("Expires", "0");
   };
-  const serveMembershipPage = (req: Request, res: Response) => {
+  const serveMembershipPage = async (req: Request, res: Response) => {
     const pagePath = path.join(__dirname, "../src/templates", "membership-page.html");
     membershipPageHeaders(res);
     try {
       const proto = (req.headers["x-forwarded-proto"] as string | undefined) || "https";
       const host = (req.headers["x-forwarded-host"] as string | undefined) || (req.headers["host"] as string | undefined) || "";
       const siteOrigin = `${proto}://${host}`;
+      const plans = publicMembershipPlans(await storage.getMembershipPlans(true));
       const html = fs.readFileSync(pagePath, "utf-8")
-        .replace(/\{\{CANONICAL_URL\}\}/g, `${siteOrigin}/membership`)
-        .replace(/\{\{SITE_ORIGIN\}\}/g, siteOrigin);
+        .replace(/\{\{PUBLIC_PLANS_HTML\}\}/g, () => renderPublicMembershipPlans(plans))
+        .replace(/\{\{PUBLIC_PLANS_JSON\}\}/g, () => membershipPlanJson(plans))
+        .replace(/\{\{CANONICAL_URL\}\}/g, () => escHtml(`${siteOrigin}/membership`))
+        .replace(/\{\{SITE_ORIGIN\}\}/g, () => escHtml(siteOrigin));
       res.send(html);
     } catch {
-      res.status(500).send("Page unavailable");
+      res.setHeader("X-Robots-Tag", "noindex");
+      res.setHeader("Retry-After", "60");
+      res.status(503).send("Membership details are temporarily unavailable. Please try again shortly.");
     }
   };
   app.get("/membership", serveMembershipPage);
@@ -12151,25 +12157,17 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
   // ── Membership — public plan listing ────────────────────────────────────────
   app.get("/api/membership/plans", async (_req, res) => {
-    const { getPlanBenefits, getPlanBenefitTexts } = await import("@workspace/db");
     const plans = await storage.getMembershipPlans(true);
     // Internal-only plans (Staff, VIP, comped tiers) stay active so the
     // discount logic still recognises them, but must not appear on the
     // customer-facing signup screen.
-    const visible = plans.filter((p: any) => !p.hideFromSignup);
     // Attach the canonical benefits list so HTML templates (marketing page,
     // staff dashboard) render the same wording as the customer app without
     // each duplicating the formatting rules. `benefits` is the simple text
     // list used by the staff dashboard chips; `benefitsDetailed` carries
     // both key+text so the marketing page can map icons by stable key
     // instead of brittle text matching.
-    const enriched = visible.map((p: any) => ({
-      ...p,
-      minimumTermMonths: minimumTermMonths(p),
-      monthlyIntervalDays: p.tier === "blue" || p.tier === "pink" ? 30 : null,
-      benefits: getPlanBenefitTexts(p),
-      benefitsDetailed: getPlanBenefits(p),
-    }));
+    const enriched = publicMembershipPlans(plans);
     res.set("Cache-Control", "no-store");
     res.json(enriched);
   });

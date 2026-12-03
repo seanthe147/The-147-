@@ -3,7 +3,7 @@
  *
  * Serves the output of build.js (static-build/) with special routes:
  * - GET / or /manifest with expo-platform header → platform manifest JSON
- * - GET / without expo-platform → landing page HTML (Expo Go QR / app download)
+ * - GET / without expo-platform → public venue homepage
  * - GET /<public-route> → lightweight public-route HTML with route-specific
  *   metadata (title, description, OG, canonical, JSON-LD) + app store links.
  *   These pages give crawlers real head content without serving the Expo Go
@@ -16,6 +16,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { loadContent, navigation, venueSchema, jsonLd, APPLE_STORE, GOOGLE_STORE } = require("./public-content");
 
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
@@ -42,7 +43,7 @@ const ROUTE_META = {
       "Book snooker and pool tables, order food and drinks, join our membership, and earn loyalty rewards at The 147 Bradford.",
     headline: "The 147 Bradford",
     bodyDescription:
-      "Snooker, pool, and dining in Bradford. Book tables, order food and drinks, earn loyalty points, and manage your membership — all in the app.",
+      "Discover snooker, pool and dining at Stadium Mills in Bradford. Explore our facilities, memberships, menu and events, and plan your visit.",
   },
   "/book": {
     title: "Book a Table — The 147 Bradford",
@@ -66,7 +67,7 @@ const ROUTE_META = {
       "Browse upcoming events and competitions at The 147 Bradford snooker club.",
     headline: "Events & Competitions",
     bodyDescription:
-      "Tournaments, socials, and special evenings at The 147 Bradford. Download the app to browse the full events calendar and reserve your spot.",
+      "Browse upcoming public events, competitions and special evenings at The 147 Bradford. Dates and event details are listed below; use the app for booking options.",
   },
   "/order": {
     title: "Food & Drink — The 147 Bradford",
@@ -74,7 +75,7 @@ const ROUTE_META = {
       "Order food and drinks to your table at The 147 Bradford. Browse the full menu and place your order.",
     headline: "Order Food & Drinks",
     bodyDescription:
-      "Browse the full menu and order straight to your table at The 147 Bradford. Download the app to place your order.",
+      "Read the currently available food and drink menu with prices at The 147 Bradford. Use the app to order at the venue.",
   },
   "/loyalty": {
     title: "Loyalty Rewards — The 147 Bradford",
@@ -90,7 +91,7 @@ const ROUTE_META = {
       "Learn about The 147 Bradford snooker club — our venue, facilities, and everything we offer.",
     headline: "About The 147 Bradford",
     bodyDescription:
-      "The 147 Bradford is a premier snooker and pool venue in West Yorkshire, offering full-size snooker tables, pool tables, food, drinks, and events. Download the app to explore everything we offer.",
+      "Explore our Bradford venue: full-size snooker tables, pool, dining, a licensed bar and entertainment at Stadium Mills.",
   },
   "/contact": {
     title: "Contact — The 147 Bradford",
@@ -98,7 +99,7 @@ const ROUTE_META = {
       "Get in touch with The 147 Bradford. Find our contact details and send us a message.",
     headline: "Contact The 147 Bradford",
     bodyDescription:
-      "Have a question or need to reach us? Download the app to send a message, or find us in Bradford, West Yorkshire.",
+      "Find our address, telephone number, email and current opening hours to plan your visit to The 147 Bradford.",
   },
   "/rewards": {
     title: "Rewards — The 147 Bradford",
@@ -158,7 +159,15 @@ function serveManifest(platform, res) {
   res.end(manifest);
 }
 
-function serveLandingPage(req, res, landingPageTemplate, appName, meta) {
+async function fetchPublic(endpoint) {
+  // The API artifact's production service declares port 8080. Keep internal
+  // fetches independent of Host headers and never forward visitor credentials.
+  const response = await fetch(`http://127.0.0.1:8080${endpoint}`, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function serveLandingPage(req, res, landingPageTemplate, appName, meta, readPublic = fetchPublic) {
   const forwardedProto = req.headers["x-forwarded-proto"];
   const protocol = forwardedProto || "https";
   const host = req.headers["x-forwarded-host"] || req.headers["host"];
@@ -173,35 +182,28 @@ function serveLandingPage(req, res, landingPageTemplate, appName, meta) {
   // so that search engines index the correct fully-qualified URL.
   const canonicalUrl = `${baseUrl}${basePath}${canonicalPath}`;
 
-  const structuredData = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "SportsActivityLocation",
-    "name": "The 147 Bradford",
-    "description": "Snooker, pool, and dining venue in Bradford, UK.",
-    "url": baseUrl,
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Bradford",
-      "addressRegion": "West Yorkshire",
-      "addressCountry": "GB",
-    },
-  });
+  const structuredData = jsonLd(venueSchema(`${baseUrl}${basePath}/`));
+  const { content, unavailable } = await loadContent("/", `${baseUrl}${basePath}`, readPublic);
 
   const html = landingPageTemplate
+    .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content)
+    .replace(/NAVIGATION_PLACEHOLDER/g, () => navigation(`${baseUrl}${basePath}`))
+    .replace(/APPLE_STORE_PLACEHOLDER/g, APPLE_STORE)
+    .replace(/GOOGLE_STORE_PLACEHOLDER/g, GOOGLE_STORE)
     .replace(/BRAND_ASSET_BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}/assets/brand`))
     .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
     .replace(/EXPS_URL_PLACEHOLDER/g, expsUrl)
     .replace(/APP_NAME_PLACEHOLDER/g, appName)
     .replace(/META_TITLE_PLACEHOLDER/g, escHtml(title))
     .replace(/META_DESCRIPTION_PLACEHOLDER/g, escHtml(description))
-    .replace(/CANONICAL_URL_PLACEHOLDER/g, canonicalUrl)
-    .replace(/STRUCTURED_DATA_PLACEHOLDER/g, structuredData);
+    .replace(/CANONICAL_URL_PLACEHOLDER/g, escHtml(canonicalUrl))
+    .replace(/STRUCTURED_DATA_PLACEHOLDER/g, () => structuredData);
 
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.writeHead(unavailable ? 503 : 200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...(unavailable ? { "retry-after": "60", "x-robots-tag": "noindex" } : {}) });
   res.end(html);
 }
 
-function servePublicRoute(req, res, publicRouteTemplate, meta) {
+async function servePublicRoute(req, res, publicRouteTemplate, meta, readPublic = fetchPublic) {
   const forwardedProto = req.headers["x-forwarded-proto"];
   const protocol = forwardedProto || "https";
   const host = req.headers["x-forwarded-host"] || req.headers["host"];
@@ -213,31 +215,22 @@ function servePublicRoute(req, res, publicRouteTemplate, meta) {
   // Include basePath so canonicals resolve correctly on subpath deployments.
   const canonicalUrl = `${baseUrl}${basePath}${canonicalPath}`;
 
-  const structuredData = JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "SportsActivityLocation",
-    "name": "The 147 Bradford",
-    "description": "Snooker, pool, and dining venue in Bradford, UK.",
-    "url": `${baseUrl}${basePath}/`,
-    "address": {
-      "@type": "PostalAddress",
-      "addressLocality": "Bradford",
-      "addressRegion": "West Yorkshire",
-      "addressCountry": "GB",
-    },
-  });
+  const structuredData = jsonLd(venueSchema(`${baseUrl}${basePath}/`));
+  const { content, unavailable } = await loadContent(canonicalPath, `${baseUrl}${basePath}`, readPublic);
 
   const html = publicRouteTemplate
+    .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content)
+    .replace(/NAVIGATION_PLACEHOLDER/g, () => navigation(`${baseUrl}${basePath}`))
     .replace(/META_TITLE_PLACEHOLDER/g, escHtml(title))
     .replace(/META_DESCRIPTION_PLACEHOLDER/g, escHtml(description))
-    .replace(/CANONICAL_URL_PLACEHOLDER/g, canonicalUrl)
+    .replace(/CANONICAL_URL_PLACEHOLDER/g, escHtml(canonicalUrl))
     .replace(/BRAND_ASSET_BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}/assets/brand`))
-    .replace(/STRUCTURED_DATA_PLACEHOLDER/g, structuredData)
+    .replace(/STRUCTURED_DATA_PLACEHOLDER/g, () => structuredData)
     .replace(/BODY_HEADLINE_PLACEHOLDER/g, escHtml(meta.headline || title))
     .replace(/BODY_DESCRIPTION_PLACEHOLDER/g, escHtml(meta.bodyDescription || description))
-    .replace(/BASE_URL_PLACEHOLDER/g, `${baseUrl}${basePath}`);
+    .replace(/BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}`));
 
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.writeHead(unavailable ? 503 : 200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...(unavailable ? { "retry-after": "60", "x-robots-tag": "noindex" } : {}) });
   res.end(html);
 }
 
@@ -268,7 +261,9 @@ const landingPageTemplate = fs.readFileSync(TEMPLATE_PATH, "utf-8");
 const publicRouteTemplate = fs.readFileSync(PUBLIC_ROUTE_TEMPLATE_PATH, "utf-8");
 const appName = getAppName();
 
-const server = http.createServer((req, res) => {
+function createPublicServer(readPublic = fetchPublic) {
+return http.createServer(async (req, res) => {
+  try {
   const url = new URL(req.url || "/", `http://${req.headers.host}`);
   let pathname = url.pathname;
 
@@ -300,7 +295,7 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === "/") {
-      return serveLandingPage(req, res, landingPageTemplate, appName, { ...ROUTE_META["/"], canonicalPath: "/" });
+      return await serveLandingPage(req, res, landingPageTemplate, appName, { ...ROUTE_META["/"], canonicalPath: "/" }, readPublic);
     }
   }
 
@@ -392,16 +387,25 @@ const server = http.createServer((req, res) => {
   // The production build is mobile-native OTA only; these HTML shells are the
   // correct public-web presence until a full web export is added.
   if (pathname !== "/" && ROUTE_META[pathname]) {
-    return servePublicRoute(req, res, publicRouteTemplate, {
+    return await servePublicRoute(req, res, publicRouteTemplate, {
       ...ROUTE_META[pathname],
       canonicalPath: pathname,
-    });
+    }, readPublic);
   }
 
   serveStaticFile(pathname, res);
+  } catch (err) {
+    console.error("[public-page] Rendering failed:", err.message);
+    if (!res.headersSent) res.writeHead(503, { "content-type": "text/plain; charset=utf-8", "retry-after": "60", "x-robots-tag": "noindex", "cache-control": "no-store" });
+    res.end("This page is temporarily unavailable. Please try again shortly.");
+  }
 });
+}
 
+if (require.main === module) {
 const port = parseInt(process.env.PORT || "3000", 10);
-server.listen(port, "0.0.0.0", () => {
+createPublicServer().listen(port, "0.0.0.0", () => {
   console.log(`Serving static Expo build on port ${port}`);
 });
+}
+module.exports = { createPublicServer };

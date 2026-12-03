@@ -71,7 +71,8 @@
     .skel{background:var(--paper);border-radius:var(--r);padding:8px 0}
     .skel i{display:block;height:14px;border-radius:2px;margin-bottom:14px;background:linear-gradient(90deg,#ECEEF2,#F7F8FA,#ECEEF2);background-size:200% 100%;animation:shimmer 1.4s linear infinite}
     @keyframes shimmer{to{background-position:-200% 0}}
-    .fadein{opacity:0;transform:translateY(14px);transition:opacity .55s var(--ease),transform .55s var(--ease)}
+    [hidden]{display:none!important}
+    .fadein{opacity:1;transform:none;transition:opacity .55s var(--ease),transform .55s var(--ease)}
     .fadein.visible{opacity:1;transform:none}
 
     /* ─── OFFER ─── */
@@ -337,16 +338,15 @@
   <section class="fadein offer-shell" id="plansSection" aria-labelledby="offerLabel">
     <div class="offer-bar">
       <h2 class="offer-bar-label" id="offerLabel">How would you like to pay?</h2>
-      <div class="freq-toggle" role="group" aria-label="Billing frequency">
+      <div class="freq-toggle" role="group" aria-label="Billing frequency" id="billingToggle" hidden>
         <button type="button" class="freq-btn active" id="freqMonthly" aria-pressed="true" onclick="setFreq('monthly')">Monthly<small id="freqMonthlyHint">Pay as you go</small></button>
         <button type="button" class="freq-btn" id="freqAnnual" aria-pressed="false" onclick="setFreq('annual')"><span>Annual<span class="freq-save" id="freqSave"></span></span><small id="freqAnnualHint">One payment a year</small></button>
       </div>
     </div>
     <div id="plansGrid" class="plans-grid" aria-live="polite">
-      <div class="plan-card" aria-busy="true"><span class="sr-only">Loading membership…</span>
-        <div class="skel" style="box-shadow:none"><i style="width:40%;height:24px"></i><i style="width:70%"></i><i style="width:55%;height:46px"></i><i></i><i style="width:80%"></i></div>
-      </div>
+      {{PUBLIC_PLANS_HTML}}
     </div>
+    <noscript><p>All available billing options are shown above. Enable JavaScript to select billing and join securely, or contact the venue for help. You can read the prices, benefits and terms without signing in.</p></noscript>
   </section>
 
   <!-- Perks strip -->
@@ -505,6 +505,7 @@
   </div>
 </div>
 
+<script type="application/json" id="publicPlans">{{PUBLIC_PLANS_JSON}}</script>
 <script>
 (function(){
   'use strict';
@@ -517,7 +518,7 @@
   // Website logins live only in this document, never across visits.
   try{localStorage.removeItem('the147_customer_token')}catch(_){}
   let activeTab = 'reg';
-  let allPlans = [];
+  let allPlans = JSON.parse(document.getElementById('publicPlans').textContent);
   let billingFreq = 'monthly';
   let requestedPlanId = '';
   try { requestedPlanId = new URLSearchParams(window.location.search).get('planId') || ''; } catch (_) {}
@@ -1119,7 +1120,7 @@
   }
 
   function renderPlans(){
-    const list=billingFreq==='annual'?allPlans.filter(p=>p.priceAnnual!=null):allPlans;
+    const list=allPlans.filter(p=>billingFreq==='annual'?p.priceAnnual!=null:p.priceMonthly!=null);
     // Don't call a sole available plan "Most Popular" when customers have no comparison.
     const popIdx=list.length===1?-1:(list.length===3?1:0);
     // Toggle hints reflect the focused (link-selected, else first) plan's real prices.
@@ -1133,7 +1134,7 @@
     }
     document.getElementById('plansGrid').innerHTML=list.length
       ? list.map((p,i)=>renderPlan(p,i===popIdx,String(p.id)===requestedPlanId)).join('')
-      : '<div class="loading-wrap">No annual plans are available right now.</div>';
+      : '<div class="loading-wrap">No '+(billingFreq==='annual'?'annual':'monthly')+' plans are available right now.</div>';
   }
   function setFreq(f){
     billingFreq=f;
@@ -1150,7 +1151,6 @@
       const r=await fetch(API+'/api/membership/plans');
       if(!r.ok)throw new Error();
       const plans=await r.json();
-      if(!plans.length)throw new Error();
       // Sort by sortOrder; mark most popular as the one with highest sortOrder among middle plans
       // or just the one explicitly marked. We use the middle plan if 3 plans.
       const sorted=[...plans].sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
@@ -1167,7 +1167,8 @@
       // Trigger fade-in
       document.getElementById('plansSection').classList.add('visible');
     }catch{
-      document.getElementById('plansGrid').innerHTML=`<div class="loading-wrap" style="color:var(--red);flex-direction:column">We could not load the membership details just now.<button type="button" class="m-btn ghost" onclick="location.reload()">Try again</button></div>`;
+      // Keep the server-rendered catalogue readable if the refresh fails.
+      document.getElementById('plansGrid').insertAdjacentHTML('beforeend','<p role="status">Membership details could not be refreshed. Reload this page for current availability before joining.</p>');
     }
   }
 
@@ -1601,6 +1602,8 @@
   },{threshold:.15});
   document.querySelectorAll('.fadein').forEach(el=>obs.observe(el));
 
+  document.getElementById('billingToggle').hidden=false;
+  renderPlans();
   loadPlans();
   checkVerificationStatus();
   loadManage();
