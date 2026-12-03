@@ -215,8 +215,9 @@ async function servePublicRoute(req, res, publicRouteTemplate, meta, readPublic 
   // Include basePath so canonicals resolve correctly on subpath deployments.
   const canonicalUrl = `${baseUrl}${basePath}${canonicalPath}`;
 
-  const structuredData = jsonLd(venueSchema(`${baseUrl}${basePath}/`));
-  const { content, unavailable } = await loadContent(canonicalPath, `${baseUrl}${basePath}`, readPublic);
+  const { content, unavailable, structuredEvents } = await loadContent(canonicalPath, `${baseUrl}${basePath}`, readPublic);
+  const venue = venueSchema(`${baseUrl}${basePath}/`);
+  const structuredData = jsonLd(structuredEvents.length ? [venue, ...structuredEvents] : venue);
 
   const html = publicRouteTemplate
     .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content)

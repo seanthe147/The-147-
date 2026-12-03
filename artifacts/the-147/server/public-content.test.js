@@ -65,3 +65,83 @@ test("structured data describes verified business facts and cannot terminate a s
   assert.equal(venueSchema("https://example.com/").address.postalCode,"BD6 1UP");
   assert.doesNotMatch(jsonLd({name:"</script><script>alert(1)</script>"}), /<\/script>/);
 });
+
+const structuredData = html => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+
+test("events response includes matching Event JSON-LD, venue, ticket URL and safe text from one feed read", async () => {
+  let reads = 0;
+  const title = 'Public </script><script>alert("event")</script> & friends';
+  await withServer(async endpoint => {
+    assert.equal(endpoint, "/api/events");
+    reads++;
+    return [
+      { title: "Past", date: "2000-01-01" },
+      { title: "Hidden", date: "2099-12-01", active: false },
+      { title: "Undated" },
+      { title: "Invalid", date: "2099-02-30" },
+      { title, date: "2099-12-01", time: "19:30", description: "<p>Join & enjoy</p>", ticketUrl: "https://tickets.example.com/book?event=1&venue=147" },
+      { title: "Summer sold out", date: "2099-07-01", time: "20:15:30", isSoldOut: true },
+    ];
+  }, async origin => {
+    const response = await fetch(origin + "/events", { headers: { "x-forwarded-host": "venue.example.com", "x-forwarded-proto": "https" } });
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const [venue, summer, winter] = structuredData(html);
+    assert.equal(venue["@type"], "SportsActivityLocation");
+    assert.equal(summer["@type"], "Event");
+    assert.equal(summer.startDate, "2099-07-01T20:15:30+01:00");
+    assert.equal(summer.url, "https://venue.example.com/events");
+    assert.match(html, /Summer sold out/);
+    assert.match(html, /Sold out/);
+    assert.equal(winter.name, title);
+    assert.equal(winter.startDate, "2099-12-01T19:30:00+00:00");
+    assert.equal(winter.description, "Join & enjoy");
+    assert.equal(winter.url, "https://tickets.example.com/book?event=1&venue=147");
+    assert.deepEqual(winter.location, {
+      "@type": "Place", name: venue.name, url: venue.url, address: venue.address,
+    });
+    assert.equal((html.match(/<article>/g) || []).length, 2);
+    assert.doesNotMatch(html, /<script>alert|Past|Hidden|Undated|Invalid/);
+    assert.equal(reads, 1);
+  });
+});
+
+test("event dates respect London DST and omit unknown times and unsafe ticket links", async () => {
+  const data = [
+    { title: "Before spring change", date: "2099-03-29", time: "00:30" },
+    { title: "Spring gap", date: "2099-03-29", time: "01:30" },
+    { title: "After spring change", date: "2099-03-29", time: "02:30" },
+    { title: "Unknown time", date: "2099-12-01", ticketUrl: "javascript:alert(1)" },
+    { title: "Invalid time", date: "2099-12-02", time: "25:99" },
+  ];
+  const result = await loadContent("/events", "https://venue.example.com/club", async () => data);
+  assert.deepEqual(result.structuredEvents.map(e => e.startDate), [
+    "2099-03-29T00:30:00+00:00", "2099-03-29", "2099-03-29T02:30:00+01:00",
+    "2099-12-01", "2099-12-02",
+  ]);
+  assert.equal(result.structuredEvents[3].url, "https://venue.example.com/club/events");
+  assert.equal(result.structuredEvents[0].location.url, "https://venue.example.com/club/");
+});
+
+test("empty, past-only, hidden-only and failed event feeds emit no Event entities", async () => {
+  for (const feed of [[], [{ title: "Past", date: "2000-01-01" }], [{ title: "Hidden", date: "2099-12-01", active: false }], null]) {
+    await withServer(async () => {
+      if (feed === null) throw new Error("offline");
+      return feed;
+    }, async origin => {
+      const response = await fetch(origin + "/events");
+      assert.equal(response.status, feed === null ? 503 : 200);
+      const schema = structuredData(await response.text());
+      assert.equal(schema["@type"], "SportsActivityLocation");
+    });
+  }
+});
+
+test("other public pages retain venue-only structured data", async () => {
+  await withServer(async () => schedule, async origin => {
+    for (const route of ["/", "/book", "/contact", "/about"]) {
+      const response = await fetch(origin + route);
+      assert.equal(structuredData(await response.text())["@type"], "SportsActivityLocation");
+    }
+  });
+});

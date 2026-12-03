@@ -38,9 +38,17 @@ function menu(categories, level = 2) {
     `<li><strong>${esc(i.name)}${i.variationName && i.variationName !== "Regular" ? ` — ${esc(i.variationName)}` : ""}</strong> — ${Number.isFinite(i.price) ? money(i.price) : "Ask at the venue"}${i.description ? `<p>${esc(plain(i.description))}</p>` : ""}</li>`
   ).join("")}</ul>${menu(c.subcategories || [], Math.min(level + 1, 6))}</section>`).join("");
 }
-function events(items, now = new Date()) {
+function upcomingEvents(items, now = new Date()) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  const upcoming = items.filter(e => e.active !== false && e.date && e.date >= today).sort((a,b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
+  return items.filter(e => {
+    const date = typeof e.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? new Date(`${e.date}T12:00:00Z`) : null;
+    return e.active !== false && date && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === e.date && e.date >= today;
+  }).sort((a,b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
+}
+function events(items, now = new Date()) {
+  return renderEvents(upcomingEvents(items, now));
+}
+function renderEvents(upcoming) {
   if (!upcoming.length) return "<p>No upcoming dated public events are currently listed. Please contact the venue for the latest programme.</p>";
   return upcoming.map(e => {
     const date = new Date(`${e.date}T12:00:00Z`);
@@ -50,10 +58,45 @@ function events(items, now = new Date()) {
   }).join("");
 }
 
+function eventStartDate(event) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(event.time || "")) return event.date;
+  const local = `${event.date}T${event.time.length === 5 ? `${event.time}:00` : event.time}`;
+  // The feed stores venue-local wall times, not UTC. Check both London offsets
+  // against the actual timezone rules, including the spring clock-change gap.
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  for (const offset of ["+00:00", "+01:00"]) {
+    const candidate = `${local}${offset}`;
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(candidate)).map(p => [p.type, p.value]));
+    if (`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}` === local) return candidate;
+  }
+  return event.date;
+}
+function eventSchemas(upcoming, venueUrl, pageUrl) {
+  const venue = venueSchema(venueUrl);
+  return upcoming.map(event => {
+    let ticketUrl;
+    try {
+      const url = new URL(event.ticketUrl);
+      if (["https:", "http:"].includes(url.protocol)) ticketUrl = url.href;
+    } catch { /* Missing or invalid ticket links are not public URLs. */ }
+    return {
+      "@context": "https://schema.org", "@type": "Event",
+      name: event.title, description: plain(event.description),
+      startDate: eventStartDate(event),
+      location: { "@type": "Place", name: venue.name, url: venue.url, address: venue.address },
+      url: ticketUrl || pageUrl,
+    };
+  });
+}
+
 // Only existing public, read-only endpoints are used. Never forward visitor
 // cookies or authorisation headers, or use a visitor-controlled API origin.
 async function loadContent(route, base, fetchPublic) {
   let content = "";
+  let structuredEvents = [];
   let unavailable = false;
   const read = async (endpoint) => {
     try {
@@ -74,12 +117,14 @@ async function loadContent(route, base, fetchPublic) {
     content += "<p>Prices are in pounds sterling. Availability can change. Ask staff about allergies before ordering. Use The 147 app to place an order at the venue.</p>";
   } else if (route === "/events") {
     const listed = await read("/api/events");
-    content = listed ? events(listed) : "<p>The events programme is temporarily unavailable. Please contact the venue for upcoming dates.</p>";
+    const upcoming = listed ? upcomingEvents(listed) : [];
+    content = listed ? renderEvents(upcoming) : "<p>The events programme is temporarily unavailable. Please contact the venue for upcoming dates.</p>";
+    structuredEvents = eventSchemas(upcoming, `${base}/`, `${base}/events`);
     content += "<p>Use The 147 app for event booking and ticket options.</p>";
   } else if (route === "/book") {
     content = `<section><h2>Choose your game</h2><p>Book a full-size snooker table or a pool table at The 147, Stadium Mills, Bradford. Pool is £1 per game, not per hour.</p><p><a href="${esc(base)}/widget/booking">Check availability and book a table online</a>, or use The 147 app. <a href="${esc(base)}/contact">Check venue opening hours and contact details</a> before your visit.</p></section>`;
   }
-  return { content, unavailable };
+  return { content, unavailable, structuredEvents };
 }
 function venueSchema(url) {
   const { telephone, email, ...address } = VENUE;
