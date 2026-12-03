@@ -186,7 +186,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const renderMemberDiscount = () => (
     <View style={styles.memberCard}>
       <View style={styles.memberCopy}>
-        <Text style={styles.memberTitle}>Member log in</Text>
+        <Text style={styles.memberTitle}>Member check in</Text>
         <Text style={styles.memberDescription}>
           Scan your member QR. The kiosk checks your active plan and applies its discount to eligible items.
         </Text>
@@ -201,12 +201,13 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         <View style={styles.memberActions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={memberReference ? "Scan member QR again" : "Scan member QR"}
+            testID="member-check-in"
+            accessibilityLabel={memberReference ? "Member check in again" : "Member check in"}
             onPress={() => { setMemberMessage(""); setScannerVisible(true); }}
             style={({ pressed }) => [styles.memberButton, pressed && { opacity: 0.8 }]}
           >
             <Ionicons name="qr-code-outline" size={22} color={Colors.brand.white} />
-            <Text style={styles.memberButtonText}>{memberReference ? "Scan again" : "Scan QR"}</Text>
+            <Text style={styles.memberButtonText}>{memberReference ? "Check in again" : "Member check in"}</Text>
           </Pressable>
           {memberReference && (
             <Pressable

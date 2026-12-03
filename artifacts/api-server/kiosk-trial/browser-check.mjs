@@ -90,7 +90,7 @@ try {
   results.push("Cancelled modifiers reset; grouped variant selection passed");
 
   // On inactivity, the modal must close and the next customer gets an empty cart.
-  await page.waitForTimeout(41_000);
+  await page.waitForTimeout(46_000);
   await visible("Tap to Start Your Order");
   await click("Tap to Start Your Order");
   await visible("Test burger");

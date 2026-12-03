@@ -44,3 +44,14 @@ Browser trials must use the page's origin for the isolated API, while native tri
 **Why:** Replit's Expo and regular development domains differ. Cross-origin calls from the Expo preview were blocked even though the trial API was healthy, so a welcome-screen screenshot alone missed the broken menu.
 
 **How to apply:** Keep the trial-only API prefix and identity checks; verify opening the menu on the actual shared origin, not just loading the welcome screen.
+
+The owner repeatedly specified four products across with a live basket down the
+right side and easy removal controls, not a top-of-screen basket shortcut.
+
+**Why:** The requested landscape experience must remain consistent even when
+the Sunmi's logical viewport is smaller than its physical screen resolution.
+
+**How to apply:** Preserve the four-column landscape target and persistent
+right-hand basket when changing responsive layouts. Distinguish the rebuilt
+browser trial from an installed APK before claiming a reported old layout is
+fixed on the physical kiosk.

@@ -84,6 +84,15 @@ try {
   await tile.click();
   await page.getByTestId(`basket-decrease-${water.variationId}`).click();
   assert.equal(await page.getByTestId(`basket-line-${water.variationId}`).count(), 0, "Minus at one removes line");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(400);
+  const smallerTiles = await page.locator('[data-testid^="product-tile-"]').evaluateAll(nodes =>
+    nodes.map(node => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }));
+  const smallerRow = smallerTiles.filter(box => Math.abs(box.y - smallerTiles[0].y) < 2);
+  assert.equal(smallerRow.length, 4, "Smaller landscape logical viewport also keeps four columns");
+  const smallerBasket = await basket.boundingBox();
+  assert(smallerRow.every(box => box.x + box.width <= smallerBasket.x + 2), "Smaller landscape basket remains on right");
+  await page.screenshot({ path: path.join(output, "live-basket-landscape-1280.png") });
   await page.setViewportSize({ width: 800, height: 1080 });
   await page.waitForTimeout(400);
   const compactCheckout = await checkout.boundingBox();

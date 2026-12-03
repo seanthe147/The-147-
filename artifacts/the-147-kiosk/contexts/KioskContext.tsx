@@ -17,7 +17,8 @@ import React, {
 } from "react";
 import { trackKioskEvent } from "@/lib/analytics";
 
-const IDLE_TIMEOUT_MS = 40_000;
+// 35 seconds idle, then the existing 10-second Continue warning: 45 total.
+const IDLE_TIMEOUT_MS = 45_000;
 const IDLE_WARNING_MS = 10_000;
 
 interface KioskContextValue {

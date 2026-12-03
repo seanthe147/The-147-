@@ -55,6 +55,23 @@ At 1920 × 1080, using only the isolated server:
 
 Browser evidence and machine-readable results:
 `generated-artifacts/kiosk-trial-results/`.
+
+## Current landscape and session revision
+
+- Four product columns and a right-hand live basket passed browser checks at
+  both 1920 × 1080 and 1280 × 800 logical viewports.
+- Basket quantity changes, totals, whole-line removal, empty checkout disabling
+  and opening the existing checkout sheet passed. The smaller stacked layout
+  remained usable at 800 × 1080.
+- The action is now labelled **Member check in**, including its scanner heading.
+  The isolated test code still applied the simulated member discount.
+- The latest session check supersedes the earlier timing above: the warning was
+  absent at 31 seconds, appeared after 35 seconds, and an unanswered session
+  returned to the welcome screen at the 45-second limit. Continue and Start over
+  also passed.
+- Test checkout displayed the simulated order number and receipt controls.
+  Live payment and physical printing were not exercised, and the installed
+  Android APK was not updated by this browser export.
 The browser flow was exercised before the final native-runtime resolver
 extension; the final browser export and startup are checked separately.
 The member QR test uses a fixed trial-only code and simulated checkout. It does

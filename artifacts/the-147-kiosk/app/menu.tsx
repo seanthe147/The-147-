@@ -454,10 +454,11 @@ export default function MenuScreen() {
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   // Keep compact, consistent tile widths, including partially filled rows.
-  // Four wide at the target landscape size; fewer only when the grid is narrow.
+  // Cap at four, including 1280-wide logical landscape displays where the
+  // category rail and persistent basket leave less than 900px for products.
   const { width: windowWidth } = useWindowDimensions();
   const basketCompact = windowWidth < 1100;
-  const columns = gridWidth >= 900 ? 4 : gridWidth >= 640 ? 3 : gridWidth >= 420 ? 2 : 1;
+  const columns = gridWidth >= 640 ? 4 : gridWidth >= 540 ? 3 : gridWidth >= 360 ? 2 : 1;
   const tileWidth = Math.max(0, (gridWidth - 32 - (columns - 1) * 12) / columns);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({

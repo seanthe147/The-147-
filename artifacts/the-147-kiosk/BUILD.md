@@ -265,10 +265,10 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] Terminal failure never shows a successful order confirmation.
 - [ ] Closed categories and paused ordering behave as expected.
 - [ ] Menu retry works after temporary Wi-Fi loss/recovery.
-- [ ] After 30 seconds idle, the kiosk asks “Would you like to continue?”
+- [ ] After 35 seconds idle, the kiosk asks “Would you like to continue?”
 - [ ] Continue keeps the current session and restarts the idle timer.
 - [ ] Start over clears the cart immediately; no response returns to attract at
-      the 40-second idle limit.
+      the 45-second idle limit.
 - [ ] Opening hours display the current shared weekly schedule.
 - [ ] A manager's saved schedule appears in both the customer app and kiosk.
 - [ ] Confirmation returns to attract after its displayed countdown; Done works.
