@@ -22,7 +22,7 @@ import Colors from "@/constants/colors";
 import { KioskReceiptPanel } from "./KioskReceiptPanel";
 import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
 import { KioskIdlePrompt } from "./KioskIdlePrompt";
-import type { KioskReceipt } from "@workspace/api-client-react";
+import type { KioskReceipt, KioskCheckoutRequest } from "@workspace/api-client-react";
 import { trackKioskEvent } from "@/lib/analytics";
 
 function formatPrice(pence: number) {
@@ -85,6 +85,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const [step, setStep] = useState<Step>("cart");
   const [name, setName] = useState("");
   const [tableNumber, setTableNumber] = useState("");
+  const [fulfilment, setFulfilment] = useState<"table" | "collect">("table");
   const [memberReference, setMemberReference] = useState("");
   const [memberDiscountPercent, setMemberDiscountPercent] = useState<number | null>(null);
   const [memberMessage, setMemberMessage] = useState("");
@@ -95,6 +96,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     ticketNumber: number;
     appOrderId: number;
     terminalPushed: boolean;
+    fulfilment: "table" | "collect";
     receiptToken?: string;
     testReceipt?: KioskReceipt;
     memberDiscountPercent?: number;
@@ -107,6 +109,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     setStep("cart");
     setName("");
     setTableNumber("");
+    setFulfilment("table");
     setMemberReference("");
     setMemberDiscountPercent(null);
     setMemberMessage("");
@@ -148,9 +151,9 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
 
   const canContinue = items.length > 0;
   const canSubmit =
+    canContinue &&
     name.trim().length >= 2 &&
-    /^\d+$/.test(tableNumber.trim()) &&
-    Number(tableNumber.trim()) > 0;
+    (fulfilment === "collect" || /^[1-9]\d{0,2}$/.test(tableNumber.trim()));
   const totalQty = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
 
   const handleMemberQr = useCallback(async (reference: string) => {
@@ -221,12 +224,44 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     </View>
   );
 
+  const renderFulfilmentChoice = () => (
+    <View style={{ gap: 12, marginBottom: 20 }}>
+      <Text style={styles.sectionTitle}>How would you like your order?</Text>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        {(["table", "collect"] as const).map((choice) => (
+          <Pressable key={choice} testID={`fulfilment-${choice}`}
+            accessibilityRole="button"
+            accessibilityLabel={choice === "collect" ? "Collect" : "Table service"}
+            accessibilityState={{ selected: fulfilment === choice }}
+            onPress={() => { resetIdle(); setFulfilment(choice); }}
+            style={{
+              flex: 1, minHeight: 64, borderRadius: 12, borderWidth: 2,
+              borderColor: fulfilment === choice ? Colors.brand.gold : "rgba(255,255,255,0.2)",
+              backgroundColor: fulfilment === choice ? "rgba(212,168,67,0.16)" : "transparent",
+              alignItems: "center", justifyContent: "center", padding: 12, gap: 6,
+            }}>
+            <Ionicons name={choice === "collect" ? "bag-handle-outline" : "restaurant-outline"}
+              size={26} color={fulfilment === choice ? Colors.brand.gold : Colors.brand.white} />
+            <Text style={{ color: Colors.brand.white, fontWeight: "800", fontSize: 18 }}>
+              {choice === "collect" ? "Collect" : "Table service"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {fulfilment === "collect" && (
+        <Text testID="collection-instructions" style={styles.sectionSub}>
+          Collect from the counter when your order number is called. No table number needed.
+        </Text>
+      )}
+    </View>
+  );
+
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return;
     trackKioskEvent("kiosk_order_submitted", { item_count: totalQty });
     setSubmitting(true);
     try {
-      const payload = {
+      const payload: KioskCheckoutRequest = {
         items: items.map((i) => ({
           variationId: i.variationId,
           itemId: i.itemId,
@@ -236,7 +271,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           ...(i.modifiers?.length ? { modifiers: i.modifiers } : {}),
         })),
         customerName: name.trim(),
-        tableNumber: tableNumber.trim(),
+        fulfilment,
+        ...(fulfilment === "table" ? { tableNumber: tableNumber.trim() } : {}),
         ...(memberReference ? { memberReference } : {}),
       };
       const res = await kioskFetch("POST", "/api/orders/kiosk-checkout", payload);
@@ -271,6 +307,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         ticketNumber: Number(data.ticketNumber),
         appOrderId: Number(data.appOrderId),
         terminalPushed: !!data.terminalCheckoutPushed,
+        fulfilment,
         receiptToken: typeof data.receiptToken === "string" ? data.receiptToken : undefined,
         testReceipt: data.receipt?.simulated === true ? data.receipt : undefined,
         memberDiscountPercent: Number.isFinite(data.memberDiscountPercent) ? data.memberDiscountPercent : undefined,
@@ -426,6 +463,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
             style={styles.twoColLeft}
             contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 8, paddingBottom: 24 }}
           >
+            {renderFulfilmentChoice()}
             <Text style={[styles.sectionTitle, { fontSize: 22 }]}>Your name</Text>
             <Text style={[styles.sectionSub, { fontSize: 16 }]}>So we can call you when it's ready</Text>
             <TextInput
@@ -444,13 +482,22 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
               <View style={{ flex: 1 }}>
                 <Text style={[styles.calloutTitle, { fontSize: 16 }]}>Card payment only</Text>
                 <Text style={[styles.calloutText, { fontSize: 15 }]}>
-                  Tap, insert or swipe your card on the terminal at the counter. We'll bring your order to your table.
+                  {fulfilment === "collect"
+                    ? "Pay at the card terminal, then collect from the counter when your order number is called."
+                    : "Tap, insert or swipe your card on the terminal at the counter. We'll bring your order to your table."}
                 </Text>
               </View>
             </View>
           </ScrollView>
           <View style={styles.twoColRight}>
             <View style={styles.padCard}>
+              {fulfilment === "collect" && (
+                <View style={{ alignItems: "center", gap: 16, paddingVertical: 32 }}>
+                  <Ionicons name="bag-handle-outline" size={54} color={Colors.brand.gold} />
+                  <Text style={styles.sectionTitle}>Collect from counter</Text>
+                </View>
+              )}
+              {fulfilment === "table" && (<>
               <Text style={[styles.sectionTitle, { fontSize: 22, marginTop: 0 }]}>Table number</Text>
               <Text style={[styles.sectionSub, { fontSize: 15 }]}>Tap the number on your table card</Text>
               <View style={styles.tableDisplay}>
@@ -466,6 +513,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
                 }}
                 onBackspace={() => setTableNumber((t) => t.slice(0, -1))}
               />
+              </>)}
               <Pressable
                 onPress={handleSubmit}
                 disabled={!canSubmit || submitting}
@@ -503,6 +551,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           maxLength={40}
         />
         {renderMemberDiscount()}
+        {renderFulfilmentChoice()}
+        {fulfilment === "table" && (<>
         <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Table number</Text>
         <TextInput
           value={tableNumber}
@@ -513,6 +563,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           keyboardType="number-pad"
           maxLength={3}
         />
+        </>)}
         <Pressable
           onPress={handleSubmit}
           disabled={!canSubmit || submitting}
@@ -544,6 +595,11 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         <Text style={[styles.confirmSub, isTablet && { fontSize: 22, marginTop: 14, maxWidth: 640 }]}>
           {IS_TRIAL ? "Simulated terminal handoff — no payment or real order created" : "Tap, insert or swipe your card on the terminal at the counter"}
         </Text>
+        {confirmation.fulfilment === "collect" && (
+          <Text testID="collection-confirmation" style={[styles.memberStatus, { color: Colors.brand.gold, textAlign: "center" }]}>
+            COLLECT — please collect from the counter when your order number is called.
+          </Text>
+        )}
         {confirmation.memberDiscountPercent !== undefined && (
           <Text accessibilityRole="text" style={[styles.memberStatus, styles.memberStatusSuccess, { marginTop: 16, textAlign: "center" }]}>
             {IS_TRIAL

@@ -174,6 +174,36 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
       assert(!JSON.stringify(order.receipt).includes(cart.customerName));
     }
   });
+  await t.test("collection omits tables, keeps its receipt label and preserves member discounts", async () => {
+    await set("normal");
+    const { tableNumber, ...collection } = cart;
+    for (const table of [undefined, "99"]) {
+      const res = await request("/orders/kiosk-checkout", {
+        ...collection, fulfilment: "collect", ...(table ? { tableNumber: table } : {}),
+        memberReference: "147-TRIAL-MEMBER-123456",
+      });
+      assert.equal(res.status, 200);
+      const order = await res.json();
+      assert.equal(order.fulfilment, "collect");
+      assert.equal(order.tableNote, "COLLECT");
+      assert.equal(order.receipt.table, "COLLECT");
+      assert.equal(order.totalPence, 1710);
+      assert.equal(order.simulated, true);
+    }
+    const table = await (await request("/orders/kiosk-checkout", cart)).json();
+    assert.equal(table.fulfilment, "table");
+    assert.equal(table.tableNote, "Table 12");
+    assert.equal(table.receipt.table, "Table 12");
+    for (const mode of ["delivery", "", null]) {
+      assert.equal((await request("/orders/kiosk-checkout", { ...cart, fulfilment: mode })).status, 400);
+    }
+    assert.equal((await request("/orders/kiosk-checkout", collection)).status, 400);
+    await set("ordering-paused");
+    assert.equal((await request("/orders/kiosk-checkout", { ...collection, fulfilment: "collect" })).status, 503);
+    await set("terminal-offline");
+    assert.equal((await request("/orders/kiosk-checkout", { ...collection, fulfilment: "collect" })).status, 503);
+    await set("normal");
+  });
   await t.test("member QR discount is simulated and never accepts arbitrary references", async () => {
     const lookup = await request("/orders/kiosk-member-discount", { reference: "147-TRIAL-MEMBER-123456" });
     assert.equal(lookup.status, 200);

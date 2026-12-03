@@ -68,6 +68,25 @@ paths:
                 $ref: "#/components/schemas/OpeningHoursSettings"
         "400": { description: Invalid opening-hours values }
         "403": { description: Manager access required }
+  /orders/kiosk-checkout:
+    post:
+      operationId: createKioskCheckout
+      summary: Submit a kiosk order for table service or collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskCheckoutRequest" }
+      responses:
+        "200":
+          description: Order accepted and payment requested; not payment confirmation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskCheckoutResult" }
+        "400": { description: "Invalid basket, name or fulfilment" }
+        "409": { description: Member discount could not be confirmed }
+        "429": { description: Too many requests }
+        "503": { description: Ordering or terminal unavailable }
   /orders/kiosk-receipt:
     post:
       operationId: getKioskReceipt
@@ -557,6 +576,51 @@ components:
         mondayThursday: { type: string, maxLength: 80 }
         fridaySaturday: { type: string, maxLength: 80 }
         sunday: { type: string, maxLength: 80 }
+    KioskCheckoutRequest:
+      type: object
+      required: [items, customerName]
+      properties:
+        customerName: { type: string, minLength: 2 }
+        fulfilment:
+          type: string
+          enum: [table, collect]
+          description: Defaults to table for older kiosks; collect never requires a table number.
+        tableNumber: { type: string, description: Required for table service only }
+        memberReference: { type: string }
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [variationId, name, price, quantity]
+            properties:
+              variationId: { type: string }
+              itemId: { type: string }
+              name: { type: string }
+              price: { type: integer, minimum: 0 }
+              quantity: { type: integer, minimum: 1, maximum: 99 }
+              modifiers:
+                type: array
+                items:
+                  type: object
+                  required: [catalogObjectId, name, price]
+                  properties:
+                    catalogObjectId: { type: string }
+                    name: { type: string }
+                    price: { type: integer, minimum: 0 }
+    KioskCheckoutResult:
+      type: object
+      required: [appOrderId, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken, fulfilment, tableNote, memberDiscountApplied]
+      properties:
+        appOrderId: { type: integer }
+        ticketNumber: { type: integer }
+        terminalCheckoutPushed: { type: boolean }
+        terminalProvider: { type: string }
+        receiptToken: { type: string }
+        fulfilment: { type: string, enum: [table, collect] }
+        tableNote: { type: string }
+        memberDiscountApplied: { type: boolean }
+        memberDiscountPercent: { type: number }
     KioskReceiptRequest:
       type: object
       required: [orderId, receiptToken]

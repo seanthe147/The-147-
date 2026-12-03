@@ -72,6 +72,26 @@ Browser evidence and machine-readable results:
 - Test checkout displayed the simulated order number and receipt controls.
   Live payment and physical printing were not exercised, and the installed
   Android APK was not updated by this browser export.
+
+## Collection checkout
+
+- Added Table service / Collect choices. Collect requires a name but no table
+  number, and switching from table service never submits a stale table number.
+- Browser scenarios passed at 1920, 1280 and 800 logical pixels wide, including
+  the simulated member discount, collection confirmation, receipt label and an
+  unchanged table-service checkout. Every submitted order was simulated.
+- Collection retains the explicit COLLECT note through the live route's saved
+  app order and Square order input. Square's ticket name puts COLLECT first so a
+  long customer name cannot truncate it away; existing PICKUP routing is unchanged.
+- The actual staff KDS renderer passed fixture tests at 1024 and 1366 pixels:
+  a prominent COLLECT label and Collected action for collection, Delivered for
+  table service. No authenticated live staff session or physical Square KDS was
+  exercised.
+- API/kiosk typechecks, generated API library checks, two fulfilment unit tests,
+  fifteen isolated trial tests and the two KDS regression tests passed.
+- These checks did not publish the live API or build/install a new native APK.
+  Confirm the label on the venue's Square KDS during controlled physical
+  acceptance after updating both.
 The browser flow was exercised before the final native-runtime resolver
 extension; the final browser export and startup are checked separately.
 The member QR test uses a fixed trial-only code and simulated checkout. It does

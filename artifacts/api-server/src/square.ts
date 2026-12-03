@@ -2070,7 +2070,8 @@ async function buildSquareOrderBody(
   //   5. truly nothing → "Guest"
   const firstName = customer?.name ? customer.name.trim().split(/\s+/)[0] : "";
   let ticketName: string;
-  if (firstName && tableNote) ticketName = `${firstName} · ${tableNote}`;
+  if (tableNote === "COLLECT") ticketName = `COLLECT · ${firstName || "Guest"}`;
+  else if (firstName && tableNote) ticketName = `${firstName} · ${tableNote}`;
   else if (firstName) ticketName = firstName;
   else if (tableNote) ticketName = tableNote;
   // Pad to 5 digits to match the receipt the customer sees on the

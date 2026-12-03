@@ -14,6 +14,70 @@ export interface OpeningHoursSettings {
   sunday: string;
 }
 
+/**
+ * Defaults to table for older kiosks; collect never requires a table number.
+ */
+export type KioskCheckoutRequestFulfilment = typeof KioskCheckoutRequestFulfilment[keyof typeof KioskCheckoutRequestFulfilment];
+
+
+export const KioskCheckoutRequestFulfilment = {
+  table: 'table',
+  collect: 'collect',
+} as const;
+
+export type KioskCheckoutRequestItemsItemModifiersItem = {
+  catalogObjectId: string;
+  name: string;
+  /** @minimum 0 */
+  price: number;
+};
+
+export type KioskCheckoutRequestItemsItem = {
+  variationId: string;
+  itemId?: string;
+  name: string;
+  /** @minimum 0 */
+  price: number;
+  /**
+     * @minimum 1
+     * @maximum 99
+     */
+  quantity: number;
+  modifiers?: KioskCheckoutRequestItemsItemModifiersItem[];
+};
+
+export interface KioskCheckoutRequest {
+  /** @minLength 2 */
+  customerName: string;
+  /** Defaults to table for older kiosks; collect never requires a table number. */
+  fulfilment?: KioskCheckoutRequestFulfilment;
+  /** Required for table service only */
+  tableNumber?: string;
+  memberReference?: string;
+  /** @minItems 1 */
+  items: KioskCheckoutRequestItemsItem[];
+}
+
+export type KioskCheckoutResultFulfilment = typeof KioskCheckoutResultFulfilment[keyof typeof KioskCheckoutResultFulfilment];
+
+
+export const KioskCheckoutResultFulfilment = {
+  table: 'table',
+  collect: 'collect',
+} as const;
+
+export interface KioskCheckoutResult {
+  appOrderId: number;
+  ticketNumber: number;
+  terminalCheckoutPushed: boolean;
+  terminalProvider: string;
+  receiptToken: string;
+  fulfilment: KioskCheckoutResultFulfilment;
+  tableNote: string;
+  memberDiscountApplied: boolean;
+  memberDiscountPercent?: number;
+}
+
 export interface KioskReceiptRequest {
   /** @minimum 1 */
   orderId: number;

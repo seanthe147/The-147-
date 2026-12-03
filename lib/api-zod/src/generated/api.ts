@@ -74,6 +74,52 @@ export const UpdateStaffOpeningHoursResponse = zod.object({
 
 
 /**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const createKioskCheckoutBodyCustomerNameMin = 2;
+
+export const createKioskCheckoutBodyItemsItemPriceMin = 0;
+
+export const createKioskCheckoutBodyItemsItemQuantityMax = 99;
+
+export const createKioskCheckoutBodyItemsItemModifiersItemPriceMin = 0;
+
+
+
+
+export const CreateKioskCheckoutBody = zod.object({
+  "customerName": zod.string().min(createKioskCheckoutBodyCustomerNameMin),
+  "fulfilment": zod.enum(['table', 'collect']).optional().describe('Defaults to table for older kiosks; collect never requires a table number.'),
+  "tableNumber": zod.string().optional().describe('Required for table service only'),
+  "memberReference": zod.string().optional(),
+  "items": zod.array(zod.object({
+  "variationId": zod.string(),
+  "itemId": zod.string().optional(),
+  "name": zod.string(),
+  "price": zod.int().min(createKioskCheckoutBodyItemsItemPriceMin),
+  "quantity": zod.int().min(1).max(createKioskCheckoutBodyItemsItemQuantityMax),
+  "modifiers": zod.array(zod.object({
+  "catalogObjectId": zod.string(),
+  "name": zod.string(),
+  "price": zod.int().min(createKioskCheckoutBodyItemsItemModifiersItemPriceMin)
+})).optional()
+})).min(1)
+})
+
+export const CreateKioskCheckoutResponse = zod.object({
+  "appOrderId": zod.int(),
+  "ticketNumber": zod.int(),
+  "terminalCheckoutPushed": zod.boolean(),
+  "terminalProvider": zod.string(),
+  "receiptToken": zod.string(),
+  "fulfilment": zod.enum(['table', 'collect']),
+  "tableNote": zod.string(),
+  "memberDiscountApplied": zod.boolean(),
+  "memberDiscountPercent": zod.number().optional()
+})
+
+
+/**
  * @summary Read payment status and receipt using an order-scoped secret
  */
 

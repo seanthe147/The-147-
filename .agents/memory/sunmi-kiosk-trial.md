@@ -55,3 +55,14 @@ the Sunmi's logical viewport is smaller than its physical screen resolution.
 right-hand basket when changing responsive layouts. Distinguish the rebuilt
 browser trial from an installed APK before claiming a reported old layout is
 fixed on the physical kiosk.
+
+Do not equate Square PICKUP fulfilment with the customer's Collect choice.
+
+**Why:** Square also needs PICKUP for the existing kiosk table-service routing;
+changing that provider fulfilment to distinguish customer choices can hide
+orders from the till or disrupt the paid-order KDS handoff.
+
+**How to apply:** Preserve the provider routing and carry the customer's
+collection/table-service meaning explicitly through the ticket, order note,
+receipt and local KDS lifecycle. Keep native Square KDS acceptance separate
+from browser and staff-renderer fixture tests.

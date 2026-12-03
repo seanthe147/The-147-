@@ -36,6 +36,8 @@ import type {
   GetUpdatedCustomerWalletPassesParams,
   GetVenueOpeningHours200,
   HealthStatus,
+  KioskCheckoutRequest,
+  KioskCheckoutResult,
   KioskReceiptRequest,
   KioskReceiptStatus,
   MembershipActionResult,
@@ -373,6 +375,94 @@ export const useUpdateStaffOpeningHours = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateStaffOpeningHoursMutationOptions(options), queryClient);
+    }
+
+export const getCreateKioskCheckoutUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-checkout`
+}
+
+/**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const createKioskCheckout = async (kioskCheckoutRequest: KioskCheckoutRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskCheckoutResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KioskCheckoutResult>(getCreateKioskCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskCheckoutRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateKioskCheckoutMutationKey = () => ['createKioskCheckout'] as const;
+
+export const getCreateKioskCheckoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getCreateKioskCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createKioskCheckout>>, CreateKioskCheckoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createKioskCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateKioskCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof createKioskCheckout>>>
+    export type CreateKioskCheckoutMutationBody = BodyType<KioskCheckoutRequest>
+    export type CreateKioskCheckoutMutationError = ErrorType<void>
+    export type CreateKioskCheckoutMutationVariables = {data: BodyType<KioskCheckoutRequest>}
+
+    /**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const useCreateKioskCheckout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createKioskCheckout>>,
+        TError,
+        CreateKioskCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateKioskCheckoutMutationOptions(options), queryClient);
     }
 
 export const getGetKioskReceiptUrl = () => {
@@ -1183,13 +1273,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useEnrollCustomerInLoyalty = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof enrollCustomerInLoyalty>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getEnrollCustomerInLoyaltyMutationOptions(options));
+      return useMutation(getEnrollCustomerInLoyaltyMutationOptions(options), queryClient);
     }
 
 export const getCreateCustomerAppleWalletPassLinkUrl = () => {

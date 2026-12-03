@@ -270,6 +270,10 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] Start over clears the cart immediately; no response returns to attract at
       the 45-second idle limit.
 - [ ] Opening hours display the current shared weekly schedule.
+- [ ] Collect allows checkout without a table number, even after entering one.
+- [ ] A paid collection order displays COLLECT on the app KDS and on Square's
+      ticket/fulfilment note; its completion action is Collected, not Delivered.
+- [ ] Table service still requires a table number and retains Delivered.
 - [ ] A manager's saved schedule appears in both the customer app and kiosk.
 - [ ] Confirmation returns to attract after its displayed countdown; Done works.
 - [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and

@@ -54,6 +54,7 @@ import { stockFinancials } from "../stock-finance";
 import { registerStockInvoicePrices } from "../stock-invoice-prices";
 import { availableKegPacks } from "../stock-keg-packs";
 import { registerStockRepair } from "../stock-repair";
+import { parseKioskFulfilment } from "../kiosk-fulfilment";
 import { alcoholIdentityMismatch } from "../stock-repair-plan";
 
 // ── Square POS → Live Tables sync helpers ───────────────────────────────────
@@ -6922,20 +6923,20 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       res.setHeader("Retry-After", String(rl.retryAfter));
       return res.status(429).json({ message: "Too many orders, please slow down." });
     }
-    const { items, customerName, tableNumber, memberReference } = req.body ?? {};
+    const { items, customerName, tableNumber, memberReference, fulfilment } = req.body ?? {};
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
     const name = typeof customerName === "string" ? customerName.trim() : "";
-    const table = typeof tableNumber === "string" ? tableNumber.trim() : "";
+    const fulfilmentDetails = parseKioskFulfilment(fulfilment, tableNumber);
     if (memberReference !== undefined && !validKioskMemberQr(memberReference)) {
       return res.status(400).json({ message: "Scan a valid member QR code." });
     }
     if (name.length < 2) {
       return res.status(400).json({ message: "Name is required" });
     }
-    if (!/^\d{1,3}$/.test(table)) {
-      return res.status(400).json({ message: "Table number is required" });
+    if (!fulfilmentDetails.ok) {
+      return res.status(400).json({ message: fulfilmentDetails.message });
     }
     try {
       // Kiosk-specific kill switch (independent of the global ordering toggle).
@@ -7060,7 +7061,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         });
       }
       const ticketNumber = await storage.allocateKioskTicketNumber();
-      const tableNote = `Table ${table}`;
+      const tableNote = fulfilmentDetails.tableNote;
 
       // Create the Square Order — this is what makes it appear in the
       // Square POS Open Tickets screen for staff to charge. Square computes
@@ -7197,6 +7198,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                         lines: [
                           `Order #${created.id}`,
                           `Name: ${name}`,
+                          tableNote,
                           `Total: £${(squareTotalPence / 100).toFixed(2)}`,
                           ``,
                           `Thanks — please collect at the counter.`,
@@ -7257,6 +7259,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
       res.json({
         appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken,
+        fulfilment: fulfilmentDetails.fulfilment, tableNote,
         memberDiscountApplied,
         ...(memberDiscountApplied ? { memberDiscountPercent: memberDiscount?.discountPercent } : {}),
       });

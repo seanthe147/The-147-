@@ -158,10 +158,15 @@ export function createTrialServer({
       }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
         const value = await body(req);
+        const fulfilment = value.fulfilment === undefined ? "table" : value.fulfilment;
+        const table = typeof value.tableNumber === "string" ? value.tableNumber.trim() : "";
+        if (fulfilment !== "table" && fulfilment !== "collect") {
+          return json(res, 400, { message: "Choose Table service or Collect." });
+        }
         if (!Array.isArray(value.items) || value.items.length === 0 ||
             typeof value.customerName !== "string" || value.customerName.trim().length < 2 ||
-            !/^[1-9]\d{0,2}$/.test(String(value.tableNumber))) {
-          return json(res, 400, { message: "Add items, a test name and a table number" });
+            (fulfilment === "table" && !/^[1-9]\d{0,2}$/.test(table))) {
+          return json(res, 400, { message: "Add items, a test name, and choose Collect or enter a table number" });
         }
         if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
         const memberReference = value.memberReference;
@@ -215,11 +220,12 @@ export function createTrialServer({
         return json(res, 200, {
           appOrderId: orderId, ticketNumber: ticket, terminalCheckoutPushed: true,
           terminalProvider: provider, simulated: true, totalPence,
+          fulfilment, tableNote: fulfilment === "collect" ? "COLLECT" : `Table ${table}`,
           ...(memberDiscountPercent ? { memberDiscountPercent } : {}),
           memberDiscountApplied: memberDiscountPercent > 0,
           receipt: {
             orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
-            table: `Table ${value.tableNumber}`, totalPence, simulated: true, lines: receiptLines,
+            table: fulfilment === "collect" ? "COLLECT" : `Table ${table}`, totalPence, simulated: true, lines: receiptLines,
           },
         });
       }

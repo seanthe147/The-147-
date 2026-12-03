@@ -8274,10 +8274,11 @@
     }
     function fmtActions(o){
       // Kitchen lifecycle controls — forward-only transitions. The final
-      // step is "Delivered" when the order has a table note (table service)
-      // and "Collected" otherwise (bar pickup).
-      const finalLabel = (o.tableNote||'').trim() ? 'Delivered' : 'Collected';
-      const finalStatus = (o.tableNote||'').trim() ? 'delivered' : 'collected';
+      // Explicit COLLECT notes and legacy blank notes are collection.
+      // Other table notes retain the existing table-service lifecycle.
+      const collection = !(o.tableNote||'').trim() || (o.tableNote||'').trim().toUpperCase()==='COLLECT';
+      const finalLabel = collection ? 'Collected' : 'Delivered';
+      const finalStatus = collection ? 'collected' : 'delivered';
       const advBtn=(label,status,primary)=>{
         const style=primary
           ? 'font-size:11px;padding:4px 10px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);cursor:pointer'
@@ -8357,7 +8358,9 @@
         : '';
       return`<tr>
         <td style="white-space:nowrap;color:var(--text-2);font-size:12px">${ticketTag}${fmtTime(o.createdAt)}</td>
-        <td><strong>${esc(o.tableNote||'—')}</strong></td>
+        <td>${(o.tableNote||'').trim().toUpperCase()==='COLLECT'
+          ? '<strong data-testid="kds-collection" style="display:inline-block;padding:6px 10px;border-radius:6px;background:#f5c64d;color:#162238">COLLECT</strong>'
+          : `<strong>${esc(o.tableNote||'—')}</strong>`}</td>
         <td class="kds-items">${fmtItems(o.itemsJson)}</td>
         <td style="white-space:nowrap;font-weight:600">${fmtTotal(o.totalPence)}${fmtDiscount(o)}</td>
         <td style="color:var(--text-2);font-size:12px">${esc(o.customerName||'Guest')}</td>

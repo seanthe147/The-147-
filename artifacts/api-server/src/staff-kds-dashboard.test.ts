@@ -143,6 +143,19 @@ test("both KDS views preserve modifiers, escape text, wrap, and retain status co
     await page.waitForFunction(() => document.querySelectorAll(".bk-table .kds-items").length === 2);
     assert.equal(await page.getByRole("button", { name: "Start preparing" }).count(), 2);
     assert.ok((await page.evaluate(() => (window as any).requests)).some((r: any) => r.url === "/api/staff/orders/2/mark-paid" && r.method === "POST"));
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.orders[0].status = "ready"; w.orders[0].tableNote = "COLLECT";
+      w.orders[1].status = "ready"; w.orders[1].tableNote = "Table 12";
+      await w.loadOrders();
+    });
+    for (const width of [1024, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal(await page.getByTestId("kds-collection").textContent(), "COLLECT");
+      assert.equal(await page.getByRole("button", { name: "Delivered", exact: true }).count(), 1);
+      await page.getByRole("button", { name: "Collected", exact: true }).click();
+      assert.deepEqual(await page.evaluate(() => (window as any).advanceArgs), [1, "collected", "Collected"]);
+    }
     // Malformed and missing legacy payloads must not break the whole order list.
     for (const payload of [null, "invalid JSON", "{}", "[]"]) {
       await page.evaluate(async value => { const w = window as any; w.orders[0].itemsJson = value; await w.loadOrders(); }, payload);
