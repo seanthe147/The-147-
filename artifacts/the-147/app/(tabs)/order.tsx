@@ -47,7 +47,7 @@ import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
 import { useNotifications } from "@/contexts/NotificationContext";
 import { getApiUrl, prefetchSquarePaymentSdk } from "@/lib/query-client";
-import { trackEvent } from "@/lib/analytics";
+import { trackEvent, trackWebEvent } from "@/lib/analytics";
 import { SquarePaymentSheet } from "@/components/SquarePaymentSheet";
 import { useSquareGooglePay } from "@/hooks/useSquareGooglePay";
 import * as LocalAuthentication from "expo-local-authentication";
@@ -859,6 +859,7 @@ function ItemCard({
       onSelectProduct(group);
     } else {
       addItem({ variationId: item.variationId, itemId: item.id, name: cartName, price: item.price });
+      trackWebEvent("order_cart_item_added", { has_modifiers: false });
     }
   };
 
@@ -2734,6 +2735,7 @@ export default function OrderScreen() {
       return;
     }
     addItem(buildOrderCartPayload(current));
+    trackWebEvent("order_cart_item_added", { has_modifiers: false });
   }, [addItem, currentMenuItems]);
 
   const handleSelectProduct = useCallback((group: MenuProductGroup) => {
@@ -2756,6 +2758,7 @@ export default function OrderScreen() {
   const handleModifierConfirm = useCallback((modifiers: SelectedModifier[]) => {
     if (!currentModifierItem || currentModifierItem.soldOut) return;
     addItem(buildOrderCartPayload(currentModifierItem, modifiers));
+    trackWebEvent("order_cart_item_added", { has_modifiers: modifiers.length > 0 });
     setModifierItem(null);
   }, [currentModifierItem, addItem]);
 
@@ -2836,11 +2839,13 @@ export default function OrderScreen() {
   ), [handleSelectProduct, highlightItemId, featureFlags.dietaryFilters, kitchenOpen, barOpen, activeCategoryData?.isKitchen, itemCols]);
 
   const handleSelectCategory = useCallback((id: string) => {
+    trackWebEvent("order_menu_category_selected", { level: "category" });
     setSelectedCategory(id);
     setSelectedSubcategory(null);
   }, []);
 
   const handleSelectSubcategory = useCallback((id: string) => {
+    trackWebEvent("order_menu_category_selected", { level: "subcategory" });
     setSelectedSubcategory(id);
   }, []);
 

@@ -23,6 +23,7 @@ import { KioskReceiptPanel } from "./KioskReceiptPanel";
 import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
 import { KioskIdlePrompt } from "./KioskIdlePrompt";
 import type { KioskReceipt } from "@workspace/api-client-react";
+import { trackKioskEvent } from "@/lib/analytics";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -160,17 +161,20 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       const response = await kioskFetch("POST", "/api/orders/kiosk-member-discount", { reference });
       const result = await response.json();
       if (!response.ok || result?.eligible !== true || !Number.isFinite(result.discountPercent)) {
+        trackKioskEvent("kiosk_member_login_result", { outcome: response.ok ? "not_eligible" : "request_error" });
         setMemberReference("");
         setMemberDiscountPercent(null);
         setMemberMessage(result?.message || "We couldn’t verify the member QR. Please ask staff.");
         return;
       }
       setMemberReference(reference);
+      trackKioskEvent("kiosk_member_login_result", { outcome: "verified" });
       setMemberDiscountPercent(result.discountPercent);
       setMemberMessage(IS_TRIAL
         ? `Test member accepted · ${result.discountPercent}% simulated discount`
         : `${result.discountPercent}% member discount on eligible items`);
     } catch (error: any) {
+      trackKioskEvent("kiosk_member_login_result", { outcome: "request_error" });
       setMemberReference("");
       setMemberDiscountPercent(null);
       setMemberMessage(error?.message || "Couldn’t check the member code. Please try again.");
@@ -218,6 +222,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
 
   const handleSubmit = async () => {
     if (!canSubmit || submitting) return;
+    trackKioskEvent("kiosk_order_submitted", { item_count: totalQty });
     setSubmitting(true);
     try {
       const payload = {
@@ -237,6 +242,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       const data = await res.json().catch(() => ({} as any));
       if (!res.ok) {
         if (data?.terminalUnavailable) {
+          trackKioskEvent("kiosk_order_failed", { reason: "terminal_unavailable" });
           Alert.alert(
             "Card payment unavailable",
             data?.message || "We couldn't reach the card terminal. Please order at the counter.",
@@ -245,6 +251,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           return;
         }
         if (data?.kitchenClosed || data?.barClosed) {
+          trackKioskEvent("kiosk_order_failed", { reason: "ordering_closed" });
           const title =
             data?.kitchenClosed && data?.barClosed
               ? "Kitchen & bar closed"
@@ -257,6 +264,8 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         }
         throw new Error(data?.message || "Could not send order. Please try again.");
       }
+      // Acceptance is not payment: the customer still pays at the terminal.
+      trackKioskEvent("kiosk_order_accepted", { item_count: totalQty, terminal_requested: !!data.terminalCheckoutPushed });
       setConfirmation({
         ticketNumber: Number(data.ticketNumber),
         appOrderId: Number(data.appOrderId),
@@ -268,6 +277,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
       });
       setStep("confirmation");
     } catch (err: any) {
+      trackKioskEvent("kiosk_order_failed", { reason: "request_error" });
       Alert.alert("Order Failed", err?.message || "Could not send order. Please try again.");
     } finally {
       setSubmitting(false);

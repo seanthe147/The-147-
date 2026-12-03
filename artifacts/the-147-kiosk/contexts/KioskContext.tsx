@@ -15,6 +15,7 @@ import React, {
   useRef,
   ReactNode,
 } from "react";
+import { trackKioskEvent } from "@/lib/analytics";
 
 const IDLE_TIMEOUT_MS = 40_000;
 const IDLE_WARNING_MS = 10_000;
@@ -50,7 +51,8 @@ export function KioskProvider({ children }: { children: ReactNode }) {
     countdownTimerRef.current = null;
   }, []);
 
-  const endIdleSession = useCallback(() => {
+  const finishIdleSession = useCallback((reason: "timeout" | "start_over") => {
+    trackKioskEvent("kiosk_idle_session_ended", { reason });
     clearIdleTimer();
     setIdlePromptVisible(false);
     try {
@@ -59,20 +61,23 @@ export function KioskProvider({ children }: { children: ReactNode }) {
     setAttractVisible(true);
   }, [clearIdleTimer]);
 
+  const endIdleSession = useCallback(() => finishIdleSession("start_over"), [finishIdleSession]);
+
   const armIdleTimer = useCallback(() => {
     clearIdleTimer();
     setIdlePromptVisible(false);
     setIdleSecondsRemaining(IDLE_WARNING_MS / 1000);
     if (attractVisible) return;
     idleTimerRef.current = setTimeout(() => {
+      trackKioskEvent("kiosk_idle_warning_shown");
       setIdlePromptVisible(true);
       setIdleSecondsRemaining(IDLE_WARNING_MS / 1000);
       countdownTimerRef.current = setInterval(() => {
         setIdleSecondsRemaining((seconds) => Math.max(0, seconds - 1));
       }, 1_000);
-      warningTimerRef.current = setTimeout(endIdleSession, IDLE_WARNING_MS);
+      warningTimerRef.current = setTimeout(() => finishIdleSession("timeout"), IDLE_WARNING_MS);
     }, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
-  }, [attractVisible, clearIdleTimer, endIdleSession]);
+  }, [attractVisible, clearIdleTimer, finishIdleSession]);
 
   useEffect(() => {
     armIdleTimer();
@@ -80,10 +85,12 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   }, [armIdleTimer, clearIdleTimer]);
 
   const resetIdle = useCallback(() => {
+    if (idlePromptVisible) trackKioskEvent("kiosk_idle_continued");
     armIdleTimer();
-  }, [armIdleTimer]);
+  }, [armIdleTimer, idlePromptVisible]);
 
   const dismissAttract = useCallback(() => {
+    trackKioskEvent("kiosk_session_started");
     setAttractVisible(false);
   }, []);
 

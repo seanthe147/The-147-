@@ -26,6 +26,7 @@ import { useKiosk } from "@/contexts/KioskContext";
 import { useCart } from "@/contexts/CartContext";
 import { useKioskPin } from "@/hooks/useKioskPin";
 import { getQueryFn } from "@/lib/query-client";
+import { trackKioskEvent } from "@/lib/analytics";
 import {
   KioskPinOverlay,
   KioskExitActions,
@@ -308,6 +309,7 @@ export default function AttractScreen() {
             testID="opening-hours-open"
             onPress={(event) => {
               event.stopPropagation();
+              trackKioskEvent("kiosk_opening_hours_opened");
               setOpeningHoursVisible(true);
             }}
             style={attractStyles.openingHoursButton}

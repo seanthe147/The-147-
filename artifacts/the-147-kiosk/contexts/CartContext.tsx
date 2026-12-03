@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import type { SelectedModifier } from "@/types/menu";
+import { trackKioskEvent } from "@/lib/analytics";
 
 export interface CartItem {
   cartKey: string;
@@ -44,6 +45,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addItem = useCallback((item: AddItemPayload) => {
     const cartKey = makeCartKey(item.variationId, item.modifiers);
     const addQty = Math.max(1, item.quantity ?? 1);
+    trackKioskEvent("kiosk_cart_item_added", { quantity: addQty });
     setItems((prev) => {
       const existing = prev.find((i) => i.cartKey === cartKey);
       if (existing) {

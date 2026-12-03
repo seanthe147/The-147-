@@ -20,6 +20,7 @@ import { useGetVenueOpeningHours } from "@workspace/api-client-react";
 const baseColors = Colors;
 import { getApiUrl } from "@/lib/query-client";
 import { showStaffRoutes } from "@/lib/app-variant";
+import { trackWebEvent } from "@/lib/analytics";
 
 function InfoSection({
   styles,
@@ -163,7 +164,10 @@ export default function AboutScreen() {
         <InfoSection styles={styles} icon="call" title="Contact & Location">
           <View style={styles.contactList}>
             <Pressable
-              onPress={() => router.push("/contact")}
+              onPress={() => {
+                trackWebEvent("venue_contact_opened", { location: "about" });
+                router.push("/contact");
+              }}
               style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
               testID="contact-us-link"
             >
@@ -173,7 +177,10 @@ export default function AboutScreen() {
             </Pressable>
 
             <Pressable
-              onPress={() => Linking.openURL("https://www.the147.co.uk")}
+              onPress={() => {
+                trackWebEvent("venue_website_clicked", { location: "about" });
+                void Linking.openURL("https://www.the147.co.uk");
+              }}
               style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
             >
               <Ionicons name="globe-outline" size={18} color={Colors.brand.blue} />
@@ -190,7 +197,10 @@ export default function AboutScreen() {
 
         <InfoSection styles={styles} icon="shield-checkmark" title="Legal & Privacy">
           <Pressable
-            onPress={() => router.push("/privacy-policy")}
+            onPress={() => {
+              trackWebEvent("legal_document_opened", { document: "privacy" });
+              router.push("/privacy-policy");
+            }}
             style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
             testID="privacy-policy-link"
           >
@@ -199,7 +209,10 @@ export default function AboutScreen() {
             <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
           </Pressable>
           <Pressable
-            onPress={() => Linking.openURL(`${getApiUrl().replace(/\/$/, "")}/terms`)}
+            onPress={() => {
+              trackWebEvent("legal_document_opened", { document: "terms" });
+              void Linking.openURL(`${getApiUrl().replace(/\/$/, "")}/terms`);
+            }}
             style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
             testID="terms-link"
           >
@@ -208,7 +221,10 @@ export default function AboutScreen() {
             <Ionicons name="open-outline" size={14} color={colors.textSecondary} />
           </Pressable>
           <Pressable
-            onPress={() => router.push("/gdpr-rights")}
+            onPress={() => {
+              trackWebEvent("legal_document_opened", { document: "gdpr_rights" });
+              router.push("/gdpr-rights");
+            }}
             style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
           >
             <Ionicons name="shield-outline" size={18} color={Colors.brand.blue} />
@@ -216,7 +232,10 @@ export default function AboutScreen() {
             <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
           </Pressable>
           <Pressable
-            onPress={() => router.push("/cookie-policy")}
+            onPress={() => {
+              trackWebEvent("legal_document_opened", { document: "cookies" });
+              router.push("/cookie-policy");
+            }}
             style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
           >
             <Ionicons name="phone-portrait-outline" size={18} color={Colors.brand.blue} />
@@ -224,7 +243,10 @@ export default function AboutScreen() {
             <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
           </Pressable>
           <Pressable
-            onPress={() => router.push("/cancellation-policy")}
+            onPress={() => {
+              trackWebEvent("legal_document_opened", { document: "cancellation" });
+              router.push("/cancellation-policy");
+            }}
             style={({ pressed }) => [styles.contactItem, { opacity: pressed ? 0.7 : 1 }]}
           >
             <Ionicons name="receipt-outline" size={18} color={Colors.brand.blue} />

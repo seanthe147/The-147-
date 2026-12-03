@@ -66,3 +66,9 @@ export function trackEvent(name: string, data?: AnalyticsData): void {
     // Analytics must never affect the customer experience.
   });
 }
+
+/** Additional website instrumentation must not expand native collection. */
+export function trackWebEvent(name: string, data?: AnalyticsData): void {
+  if (Platform.OS !== "web") return;
+  trackEvent(name, { ...data, surface: "customer_web" });
+}
