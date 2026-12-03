@@ -13,6 +13,13 @@ import { ScrollViewStyleReset } from "expo-router/html";
  * even for routes that have not yet added a per-screen <Head>.
  */
 export default function Root({ children }: PropsWithChildren) {
+  // The fallback is the verified public deployment. BASE_PATH also supports
+  // future subpath web exports; public/ is copied by Expo's web exporter.
+  const domain = process.env.EXPO_PUBLIC_DOMAIN || "the147bradford.replit.app";
+  const origin = /^https?:\/\//.test(domain) ? domain : `https://${domain}`;
+  const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");
+  const brandUrl = new URL(`${basePath}/assets/brand/`, origin).href;
+  const imageAlt = "The 147 — Venue, Snooker, Bar and Restaurant in Bradford";
   return (
     <html lang="en-GB">
       <head>
@@ -31,6 +38,7 @@ export default function Root({ children }: PropsWithChildren) {
 
         <meta name="theme-color" content="#0A1628" />
         <meta name="application-name" content="The 147 Bradford" />
+        <link rel="icon" type="image/png" sizes="192x192" href={`${brandUrl}favicon.png`} />
 
         <meta property="og:site_name" content="The 147 Bradford" />
         <meta property="og:type" content="website" />
@@ -43,7 +51,14 @@ export default function Root({ children }: PropsWithChildren) {
           content="Book snooker and pool tables, order food and drinks, join our membership, and earn loyalty rewards at The 147 Bradford."
         />
 
-        <meta name="twitter:card" content="summary" />
+        <meta property="og:image" content={`${brandUrl}social-card.jpg`} />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={imageAlt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={`${brandUrl}social-card.jpg`} />
+        <meta name="twitter:image:alt" content={imageAlt} />
         <meta name="twitter:site" content="@the147bradford" />
         <meta
           name="twitter:title"

@@ -20,6 +20,7 @@ const path = require("path");
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
 const PUBLIC_ROUTE_TEMPLATE_PATH = path.resolve(__dirname, "templates", "public-route.html");
+const BRAND_ROOT = path.resolve(__dirname, "..", "public", "assets", "brand");
 const basePath = (process.env.BASE_PATH || "/").replace(/\/+$/, "");
 
 function escHtml(str) {
@@ -187,6 +188,7 @@ function serveLandingPage(req, res, landingPageTemplate, appName, meta) {
   });
 
   const html = landingPageTemplate
+    .replace(/BRAND_ASSET_BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}/assets/brand`))
     .replace(/BASE_URL_PLACEHOLDER/g, baseUrl)
     .replace(/EXPS_URL_PLACEHOLDER/g, expsUrl)
     .replace(/APP_NAME_PLACEHOLDER/g, appName)
@@ -229,6 +231,7 @@ function servePublicRoute(req, res, publicRouteTemplate, meta) {
     .replace(/META_TITLE_PLACEHOLDER/g, escHtml(title))
     .replace(/META_DESCRIPTION_PLACEHOLDER/g, escHtml(description))
     .replace(/CANONICAL_URL_PLACEHOLDER/g, canonicalUrl)
+    .replace(/BRAND_ASSET_BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}/assets/brand`))
     .replace(/STRUCTURED_DATA_PLACEHOLDER/g, structuredData)
     .replace(/BODY_HEADLINE_PLACEHOLDER/g, escHtml(meta.headline || title))
     .replace(/BODY_DESCRIPTION_PLACEHOLDER/g, escHtml(meta.bodyDescription || description))
@@ -271,6 +274,23 @@ const server = http.createServer((req, res) => {
 
   if (basePath && pathname.startsWith(basePath)) {
     pathname = pathname.slice(basePath.length) || "/";
+  }
+
+  // These checked-in public files also ship with Expo web exports. Native OTA
+  // builds do not copy public/, so serve them explicitly rather than relying
+  // on static-build/ containing web assets.
+  const brandFiles = {
+    "/assets/brand/favicon.png": "favicon.png",
+    "/assets/brand/social-card.jpg": "social-card.jpg",
+  };
+  if (Object.hasOwn(brandFiles, pathname)) {
+    const file = path.join(BRAND_ROOT, brandFiles[pathname]);
+    res.writeHead(200, {
+      "content-type": MIME_TYPES[path.extname(file)],
+      "cache-control": "public, max-age=86400",
+    });
+    res.end(fs.readFileSync(file));
+    return;
   }
 
   if (pathname === "/" || pathname === "/manifest") {

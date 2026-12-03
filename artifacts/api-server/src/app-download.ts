@@ -13,7 +13,7 @@ export function registerAppDownload(app: Express, template: string, assetDirecto
     res.vary("User-Agent");
     res.set("X-Content-Type-Options", "nosniff");
     res.set("Referrer-Policy", "no-referrer");
-    res.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    res.set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
     const manual = req.query.manual === "1";
     const ua = req.get("user-agent") || "";
     if (!manual && /iPhone|iPad|iPod/i.test(ua)) return res.redirect(302, APPLE_STORE);
@@ -23,6 +23,7 @@ export function registerAppDownload(app: Express, template: string, assetDirecto
       .replaceAll("META_TITLE_PLACEHOLDER", "Download The 147 app")
       .replaceAll("META_DESCRIPTION_PLACEHOLDER", "Book tables, order food and drinks, and manage your membership with The 147.")
       .replaceAll("CANONICAL_URL_PLACEHOLDER", DOWNLOAD_URL)
+      .replaceAll("BRAND_ASSET_BASE_URL_PLACEHOLDER", `${new URL(DOWNLOAD_URL).origin}/assets/brand`)
       .replaceAll("STRUCTURED_DATA_PLACEHOLDER", "{}")
       .replaceAll("BODY_HEADLINE_PLACEHOLDER", "The 147, on your phone")
       .replaceAll("BODY_DESCRIPTION_PLACEHOLDER", "Book your table, order food and drinks, and manage your membership. Choose your app store below.")

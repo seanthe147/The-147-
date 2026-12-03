@@ -1,4 +1,5 @@
 import express from "express";
+import { registerPublicBrandAssets } from "./public-brand";
 import { createApp, setupErrorHandler } from "./app";
 import { registerRoutes } from "./routes/routes";
 import { runStartupMigrations } from "./storage";
@@ -400,6 +401,7 @@ function scheduleWinBackEmails() {
   }
 
   const app = createApp();
+  registerPublicBrandAssets(app, path.resolve(__dirname, "../../the-147/public/assets/brand"));
   registerAppDownload(
     app,
     fs.readFileSync(path.resolve(__dirname, "../../the-147/server/templates/public-route.html"), "utf8"),
