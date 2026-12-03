@@ -494,7 +494,7 @@ function ModifierModal({
       <View style={{ flex: 1, backgroundColor: colors.background }}>
         <View style={[modStyles.header, { paddingTop: insets.top + 16 }]}>
           <Text style={modStyles.title} numberOfLines={2}>{cartName}</Text>
-          <Pressable onPress={onClose} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close item customisation" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>
@@ -716,7 +716,7 @@ function VariationModal({
             <Text style={modStyles.title} numberOfLines={2}>{group.name}</Text>
             <Text style={variationStyles.subtitle}>Choose a size</Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close size selection" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
         </View>
@@ -960,6 +960,8 @@ function ItemCard({
         ) : qty === 0 ? (
           <Pressable
             onPress={handleAdd}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${item.name} to order`}
             style={({ pressed }) => [styles.addBtn, { opacity: pressed ? 0.7 : 1 }]}
             testID={`add-${item.variationId}`}
           >
@@ -969,6 +971,8 @@ function ItemCard({
           <View style={styles.qtyRow}>
             <Pressable
               onPress={() => updateQuantity(item.variationId, -1)}
+              accessibilityRole="button"
+              accessibilityLabel={`Decrease quantity for ${item.name}`}
               style={({ pressed }) => [styles.qtyBtn, { opacity: pressed ? 0.7 : 1 }]}
             >
               <Ionicons name="remove" size={16} color={Colors.brand.blue} />
@@ -976,6 +980,8 @@ function ItemCard({
             <Text style={[styles.qtyText, hasCustomCardBackground && styles.customCardText]}>{qty}</Text>
             <Pressable
               onPress={handleAdd}
+              accessibilityRole="button"
+              accessibilityLabel={`Increase quantity for ${item.name}`}
               style={({ pressed }) => [styles.qtyBtn, { opacity: pressed ? 0.7 : 1 }]}
             >
               <Ionicons name="add" size={16} color={Colors.brand.blue} />
@@ -1874,14 +1880,14 @@ function CartSheet({
           {/* Header */}
           <View style={styles.sheetHeader}>
             {step === "customer" ? (
-              <Pressable onPress={() => setStep("cart")} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Pressable onPress={() => setStep("cart")} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back to cart" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
                 <Ionicons name="chevron-back" size={26} color={Colors.light.text} />
               </Pressable>
             ) : (
               <View style={{ width: 26 }} />
             )}
             <Text style={styles.sheetTitle}>{step === "cart" ? "Your Order" : "Checkout"}</Text>
-            <Pressable onPress={handleClose} hitSlop={12} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Pressable onPress={handleClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close order" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
               <Ionicons name="close" size={24} color={Colors.light.text} />
             </Pressable>
           </View>
@@ -1948,6 +1954,8 @@ function CartSheet({
                       <View style={styles.qtyRow}>
                         <Pressable
                           onPress={() => updateQuantity(item.cartKey, -1)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Decrease quantity for ${item.name}`}
                           style={({ pressed }) => [styles.qtyBtn, { opacity: pressed ? 0.7 : 1 }]}
                         >
                           <Ionicons name="remove" size={16} color={Colors.brand.blue} />
@@ -1955,6 +1963,8 @@ function CartSheet({
                         <Text style={styles.qtyText}>{item.quantity}</Text>
                         <Pressable
                           onPress={() => updateQuantity(item.cartKey, 1)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Increase quantity for ${item.name}`}
                           style={({ pressed }) => [styles.qtyBtn, { opacity: pressed ? 0.7 : 1 }]}
                         >
                           <Ionicons name="add" size={16} color={Colors.brand.blue} />
@@ -2067,7 +2077,7 @@ function CartSheet({
                     {tableNote || "Select a table"}
                   </Text>
                   {tableNote ? (
-                    <Pressable onPress={() => setTableNote("")} hitSlop={10}>
+                    <Pressable onPress={() => setTableNote("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear selected table">
                       <Ionicons name="close-circle" size={17} color="rgba(255,255,255,0.8)" />
                     </Pressable>
                   ) : null}
@@ -2434,7 +2444,7 @@ function CartSheet({
         {/* Header */}
         <View style={styles.tableModalHeader}>
           <Text style={styles.tableModalTitle}>Select your table</Text>
-          <Pressable onPress={() => setTableModalVisible(false)} hitSlop={12}>
+          <Pressable onPress={() => setTableModalVisible(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close table selection">
             <Ionicons name="close" size={24} color={Colors.light.text} />
           </Pressable>
         </View>
@@ -2943,7 +2953,7 @@ export default function OrderScreen() {
               autoCorrect={false}
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Pressable onPress={() => setSearchQuery("")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear menu search">
                 <Ionicons name="close-circle" size={16} color={Colors.light.textSecondary} />
               </Pressable>
             )}
@@ -3173,7 +3183,7 @@ export default function OrderScreen() {
         {Platform.OS === "ios" && <AdaptiveGlassSurface intensity={65} fallbackColor={colors.surface} style={StyleSheet.absoluteFill} pointerEvents="none" />}
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <Pressable onPress={handleBack} hitSlop={8} style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.7 : 1 }]}>
+            <Pressable onPress={handleBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to menu categories" style={({ pressed }) => [styles.backBtn, { opacity: pressed ? 0.7 : 1 }]}>
               <Ionicons name="chevron-back" size={22} color="#fff" />
             </Pressable>
             <View>

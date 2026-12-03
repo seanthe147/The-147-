@@ -435,7 +435,7 @@ export default function MembershipScreen() {
             pointerEvents="none"
           />
         )}
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back from membership">
           <Ionicons name="chevron-back" size={22} color={Colors.light.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Membership</Text>

@@ -342,6 +342,8 @@ export default function BookScreen() {
         </View>
         <Pressable
           onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Close booking"
           style={({ pressed }) => [styles.closeButton, { opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons name="close" size={22} color="#FFFFFF" />
@@ -528,6 +530,8 @@ export default function BookScreen() {
                   disabled={weekOffset === 0}
                   style={[styles.weekNavBtn, weekOffset === 0 && { opacity: 0.3 }]}
                   testID="week-prev"
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous week"
                 >
                   <Ionicons name="chevron-back" size={20} color={Colors.brand.blue} />
                 </Pressable>
@@ -547,6 +551,8 @@ export default function BookScreen() {
                   disabled={weekOffset >= MAX_WEEKS_AHEAD}
                   style={[styles.weekNavBtn, weekOffset >= MAX_WEEKS_AHEAD && { opacity: 0.3 }]}
                   testID="week-next"
+                  accessibilityRole="button"
+                  accessibilityLabel="Next week"
                 >
                   <Ionicons name="chevron-forward" size={20} color={Colors.brand.blue} />
                 </Pressable>
@@ -1009,7 +1015,7 @@ export default function BookScreen() {
               <Text style={styles.modalTitle}>
                 {loginMode === "login" ? "Sign In" : "Create Account"}
               </Text>
-              <Pressable onPress={() => setShowLoginModal(false)} style={styles.modalClose}>
+              <Pressable onPress={() => setShowLoginModal(false)} style={styles.modalClose} accessibilityRole="button" accessibilityLabel="Close sign-in dialog">
                 <Ionicons name="close" size={22} color={Colors.light.text} />
               </Pressable>
             </View>
