@@ -62,3 +62,17 @@ Square can resolve a historical customer ID to a surviving customer with a diffe
 **Why:** A live pilot lookup returned a different canonical ID while exact email search confirmed one matching profile. Treating any ID difference as a new customer would risk duplicates.
 
 **How to apply:** Compare the returned canonical identity and verified email before provisioning; never overwrite unrelated reference IDs or reassign records from a name match. Personal till QR codes are static identification, not authentication or proof of age.
+
+Several historical Square IDs, including separate app and cached membership
+links, can resolve to the same surviving profile after consolidation. A
+matching surviving profile does not by itself make relinking safe if multiple
+app accounts share the old Square or Rewards ownership.
+
+**Why:** Read-only investigation found canonical Square resolution explained
+apparently inconsistent app/membership IDs, while duplicate app ownership still
+required separate review.
+
+**How to apply:** Check canonical resolution for every affected ID, mapped groups,
+Rewards ownership and competing app accounts before proposing a correction.
+Do not create a replacement customer or clear identity safeguards to work around
+a merged-ID conflict.
