@@ -715,6 +715,7 @@ export default function BookScreen() {
                   placeholderTextColor={Colors.light.textSecondary}
                   autoCapitalize="words"
                   testID="booking-name-input"
+                  accessibilityLabel="Full Name (required)"
                 />
               </View>
 
@@ -729,6 +730,7 @@ export default function BookScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   testID="booking-email-input"
+                  accessibilityLabel="Email (required)"
                 />
               </View>
 
@@ -742,6 +744,7 @@ export default function BookScreen() {
                   placeholderTextColor={Colors.light.textSecondary}
                   keyboardType="phone-pad"
                   testID="booking-phone-input"
+                  accessibilityLabel="Phone (required)"
                 />
               </View>
 
@@ -756,6 +759,7 @@ export default function BookScreen() {
                   multiline
                   numberOfLines={3}
                   testID="booking-notes-input"
+                  accessibilityLabel="Notes (optional)"
                 />
               </View>
 

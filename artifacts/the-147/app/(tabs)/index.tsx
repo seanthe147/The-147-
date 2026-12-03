@@ -579,6 +579,8 @@ export default function HomeScreen() {
           </Pressable>
           <Pressable
             onPress={() => router.push("/account")}
+            accessibilityLabel="Account"
+            accessibilityRole="button"
             style={({ pressed }) => [styles.accountButton, { opacity: pressed ? 0.8 : 1 }]}
           >
             <Ionicons name={isAuthenticated ? "person" : "person-outline"} size={18} color="#FFFFFF" />

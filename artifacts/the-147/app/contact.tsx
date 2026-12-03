@@ -199,6 +199,7 @@ export default function ContactScreen() {
                 placeholderTextColor={colors.textSecondary}
                 autoCapitalize="words"
                 testID="contact-name"
+                accessibilityLabel="Name (required)"
               />
             </View>
 
@@ -214,6 +215,7 @@ export default function ContactScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 testID="contact-email"
+                accessibilityLabel="Email (required)"
               />
             </View>
 
@@ -227,6 +229,7 @@ export default function ContactScreen() {
                 placeholderTextColor={colors.textSecondary}
                 keyboardType="phone-pad"
                 testID="contact-phone"
+                accessibilityLabel="Phone (optional)"
               />
             </View>
 
@@ -268,6 +271,7 @@ export default function ContactScreen() {
                 numberOfLines={5}
                 textAlignVertical="top"
                 testID="contact-message"
+                accessibilityLabel="Message (required)"
               />
             </View>
           </View>

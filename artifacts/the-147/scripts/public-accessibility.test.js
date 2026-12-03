@@ -22,7 +22,7 @@ function walk(node, visit) {
 }
 
 function attribute(element, name) {
-  return element.openingElement.attributes.properties.find(
+  return (element.openingElement || element).attributes.properties.find(
     (attr) => ts.isJsxAttribute(attr) && attr.name.text === name,
   )?.initializer;
 }
@@ -102,4 +102,66 @@ test("account deletion checkbox references its full confirmation text", () => {
 test("public landing document declares British English", () => {
   const html = readFileSync(path.join(appRoot, "server/templates/landing-page.html"), "utf8");
   assert.match(html, /<html\b[^>]*\blang="en-GB"[^>]*>/);
+});
+
+for (const [screen, fields] of Object.entries({
+  booking: {
+    "booking-name-input": "Full Name (required)",
+    "booking-email-input": "Email (required)",
+    "booking-phone-input": "Phone (required)",
+    "booking-notes-input": "Notes (optional)",
+  },
+  contact: {
+    "contact-name": "Name (required)",
+    "contact-email": "Email (required)",
+    "contact-phone": "Phone (optional)",
+    "contact-message": "Message (required)",
+  },
+})) {
+  test(`${screen}: public form inputs have persistent accessible labels`, () => {
+    const source = parseScreen(screen);
+    const found = new Set();
+    walk(source, (node) => {
+      if (!ts.isJsxSelfClosingElement(node) || node.tagName.getText(source) !== "TextInput") return;
+      const id = attribute(node, "testID");
+      if (!id || !ts.isStringLiteral(id) || !Object.hasOwn(fields, id.text)) return;
+      const label = attribute(node, "accessibilityLabel");
+      assert.ok(label && ts.isStringLiteral(label), `${id.text}: missing accessible label`);
+      assert.equal(label.text, fields[id.text]);
+      found.add(id.text);
+    });
+    assert.deepEqual([...found].sort(), Object.keys(fields).sort());
+  });
+}
+
+test("home account control has an accessible name and button role", () => {
+  const source = parseScreen("(tabs)/index");
+  let count = 0;
+  walk(source, (node) => {
+    if (!ts.isJsxElement(node) || node.openingElement.tagName.getText(source) !== "Pressable") return;
+    if (!attribute(node, "onPress")?.getText(source).includes('router.push("/account")')) return;
+    count++;
+    assert.equal(attribute(node, "accessibilityLabel")?.text, "Account");
+    assert.equal(attribute(node, "accessibilityRole")?.text, "button");
+  });
+  assert.equal(count, 1);
+});
+
+test("booking widget card titles use headings without changing title spacing", () => {
+  const html = readFileSync(
+    path.join(appRoot, "../api-server/src/templates/booking-widget.html"), "utf8",
+  );
+  const titles = [...html.matchAll(/<(\w+)\b[^>]*class="card-title"[^>]*>([^<]+)<\/\1>/g)];
+  assert.deepEqual(titles.map(([, tag, title]) => [tag, title]), [
+    ["h2", "Choose a Table"],
+    ["h2", "Which Snooker Table?"],
+    ["h2", "Which Pool Table?"],
+    ["h2", "Party Size"],
+    ["h2", "Select a Date"],
+    ["h3", "Duration"],
+    ["h3", "Available Times"],
+    ["h2", "Your Details"],
+    ["h2", "Confirm Your Booking"],
+  ]);
+  assert.match(html, /\.card-title\s*\{[^}]*margin:\s*0 0 4px;/);
 });

@@ -113,7 +113,7 @@
       margin-bottom: 16px;
     }
 
-    .card-title { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
     .card-sub { font-size: 12px; color: var(--text-sub); margin-bottom: 16px; }
 
     .table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -414,7 +414,7 @@
   <div id="selectionSummary" class="hide" aria-live="polite"></div>
   <div id="step1">
     <div class="card">
-      <div class="card-title">Choose a Table</div>
+      <h2 class="card-title">Choose a Table</h2>
       <div class="card-sub">Select the type of table you'd like to book</div>
       <div class="table-grid" id="tableGrid">
         <div class="table-card" data-type="snooker" onclick="selectTableType(this)">
@@ -442,21 +442,21 @@
 
     <!-- Snooker table number -->
     <div class="card hide" id="tableNumCard">
-      <div class="card-title">Which Snooker Table?</div>
+      <h2 class="card-title">Which Snooker Table?</h2>
       <div class="card-sub">Select your preferred table (1–10)</div>
       <div class="table-num-grid" id="tableNumGrid"></div>
     </div>
 
     <!-- Pool table number -->
     <div class="card hide" id="poolTableCard">
-      <div class="card-title">Which Pool Table?</div>
+      <h2 class="card-title">Which Pool Table?</h2>
       <div class="card-sub">Select your preferred table (1–5)</div>
       <div class="table-num-grid" id="poolTableGrid"></div>
     </div>
 
     <!-- Dining guest count -->
     <div class="card hide" id="diningGuestCard">
-      <div class="card-title">Party Size</div>
+      <h2 class="card-title">Party Size</h2>
       <div class="card-sub">How many guests are dining?</div>
       <div class="guest-grid" id="guestGrid"></div>
     </div>
@@ -467,7 +467,7 @@
   <!-- STEP 2: Date & Time -->
   <div id="step2" class="hide">
     <div class="card">
-      <div class="card-title">Select a Date</div>
+      <h2 class="card-title">Select a Date</h2>
       <div class="date-navigation">
         <button type="button" id="previousDate" onclick="moveDate(-1)" aria-label="Previous day">←</button>
         <label for="bookingDate">Date</label>
@@ -478,7 +478,7 @@
       <p class="card-sub" id="dateDescription"></p>
 
       <div id="durationSection">
-        <div class="card-title" style="margin-bottom:12px">Duration</div>
+        <h3 class="card-title" style="margin-bottom:12px">Duration</h3>
         <div class="duration-row" id="durRow">
           <div class="dur-btn selected" data-dur="1" onclick="selectDuration(this)">1 hour</div>
           <div class="dur-btn" data-dur="2" onclick="selectDuration(this)">2 hours</div>
@@ -487,7 +487,7 @@
         <div id="priceEstimate" style="display:none;margin-top:10px;text-align:center;font-size:13px;font-weight:600;color:var(--blue);background:#eef3ff;border-radius:8px;padding:7px 12px;"></div>
       </div>
 
-      <div class="card-title" style="margin-bottom:10px">Available Times</div>
+      <h3 class="card-title" style="margin-bottom:10px">Available Times</h3>
       <div id="timeContainer">
         <div class="avail-loading"><span class="spinner-sm"></span>Select a date to see times</div>
       </div>
@@ -502,7 +502,7 @@
   <!-- STEP 3: Details -->
   <div id="step3" class="hide">
     <div class="card">
-      <div class="card-title">Your Details</div>
+      <h2 class="card-title">Your Details</h2>
       <div class="card-sub">We need your contact details to confirm the booking</div>
 
       <div class="error-box" id="detailsError"></div>
@@ -544,7 +544,7 @@
   <!-- STEP 4: Confirm -->
   <div id="step4" class="hide">
     <div class="card">
-      <div class="card-title">Confirm Your Booking</div>
+      <h2 class="card-title">Confirm Your Booking</h2>
       <div class="card-sub">Please check your details before confirming</div>
 
       <div class="error-box" id="confirmError"></div>
