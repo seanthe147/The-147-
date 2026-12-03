@@ -115,11 +115,16 @@
       dt { font-weight: 700; }
       dd { margin: 0 0 .75rem; }
       main p { margin-bottom: 1rem; }
+      .public-header, .public-footer { width: 100%; max-width: 960px; padding: 1rem 0; }
+      .public-header { border-bottom: 1px solid #1e2f50; margin-bottom: 1.5rem; }
+      .public-footer { color: #b8cee9; }
+      .public-header nav, .public-footer nav { margin: .5rem 0 0; font-size: .95rem; }
+      a:focus-visible { outline: 2px solid #91beff; outline-offset: 4px; }
     </style>
   </head>
   <body>
+    PUBLIC_HEADER_PLACEHOLDER
     <main class="card">
-      NAVIGATION_PLACEHOLDER
       <div class="logo">147</div>
       <h1>BODY_HEADLINE_PLACEHOLDER</h1>
       <p>BODY_DESCRIPTION_PLACEHOLDER</p>
@@ -144,5 +149,6 @@
       </div>
       <a class="home-link" href="BASE_URL_PLACEHOLDER/">← Back to The 147 Bradford</a>
     </main>
+    PUBLIC_FOOTER_PLACEHOLDER
   </body>
 </html>

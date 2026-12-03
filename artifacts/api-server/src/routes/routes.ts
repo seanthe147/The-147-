@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "node:http";
 import { logger } from "../lib/logger";
+import { publicSitemap } from "../public-pages";
 import { registerKioskReceiptRoute } from "../kiosk-receipts";
 import { registerKioskMemberDiscountRoute, resolveKioskMemberDiscount, validKioskMemberQr } from "../kiosk-member-discount";
 import { parseTillPilot } from "../customer-till-code-core";
@@ -9921,19 +9922,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   });
 
   app.get("/sitemap.xml", (_req, res) => {
-    const origin = getPublicAppOrigin();
-    const today = new Date().toISOString().slice(0, 10);
-    res.type("application/xml").send(
-      `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-      `  <url>\n` +
-      `    <loc>${origin}/membership</loc>\n` +
-      `    <lastmod>${today}</lastmod>\n` +
-      `    <changefreq>weekly</changefreq>\n` +
-      `    <priority>0.9</priority>\n` +
-      `  </url>\n` +
-      `</urlset>\n`
-    );
+    res.type("application/xml").send(publicSitemap(getPublicAppOrigin()));
   });
 
   app.get("/llms.txt", (_req, res) => {

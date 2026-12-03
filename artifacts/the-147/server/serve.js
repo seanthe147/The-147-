@@ -16,7 +16,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { loadContent, navigation, venueSchema, jsonLd, APPLE_STORE, GOOGLE_STORE } = require("./public-content");
+const { loadContent, publicHeader, publicFooter, relatedPages, venueSchema, jsonLd, APPLE_STORE, GOOGLE_STORE } = require("./public-content");
 
 const STATIC_ROOT = path.resolve(__dirname, "..", "static-build");
 const TEMPLATE_PATH = path.resolve(__dirname, "templates", "landing-page.html");
@@ -187,7 +187,8 @@ async function serveLandingPage(req, res, landingPageTemplate, appName, meta, re
 
   const html = landingPageTemplate
     .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content)
-    .replace(/NAVIGATION_PLACEHOLDER/g, () => navigation(`${baseUrl}${basePath}`))
+    .replace(/PUBLIC_HEADER_PLACEHOLDER/g, () => publicHeader(`${baseUrl}${basePath}`))
+    .replace(/PUBLIC_FOOTER_PLACEHOLDER/g, () => publicFooter(`${baseUrl}${basePath}`))
     .replace(/APPLE_STORE_PLACEHOLDER/g, APPLE_STORE)
     .replace(/GOOGLE_STORE_PLACEHOLDER/g, GOOGLE_STORE)
     .replace(/BRAND_ASSET_BASE_URL_PLACEHOLDER/g, escHtml(`${baseUrl}${basePath}/assets/brand`))
@@ -220,8 +221,9 @@ async function servePublicRoute(req, res, publicRouteTemplate, meta, readPublic 
   const structuredData = jsonLd(structuredEvents.length ? [venue, ...structuredEvents] : venue);
 
   const html = publicRouteTemplate
-    .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content)
-    .replace(/NAVIGATION_PLACEHOLDER/g, () => navigation(`${baseUrl}${basePath}`))
+    .replace(/CONTENT_HTML_PLACEHOLDER/g, () => content + relatedPages(canonicalPath, `${baseUrl}${basePath}`))
+    .replace(/PUBLIC_HEADER_PLACEHOLDER/g, () => publicHeader(`${baseUrl}${basePath}`))
+    .replace(/PUBLIC_FOOTER_PLACEHOLDER/g, () => publicFooter(`${baseUrl}${basePath}`))
     .replace(/META_TITLE_PLACEHOLDER/g, escHtml(title))
     .replace(/META_DESCRIPTION_PLACEHOLDER/g, escHtml(description))
     .replace(/CANONICAL_URL_PLACEHOLDER/g, escHtml(canonicalUrl))
@@ -319,7 +321,7 @@ return http.createServer(async (req, res) => {
           "Disallow: /verify-email",
           "Disallow: /reset-password",
           "Disallow: /delete-account",
-          `Sitemap: ${origin}/sitemap.xml`,
+          `Sitemap: ${origin}${basePath}/sitemap.xml`,
           "",
         ].join("\n")
       );
@@ -335,7 +337,7 @@ return http.createServer(async (req, res) => {
         const priority = sitemapPriority[r] || "0.6";
         return (
           `  <url>\n` +
-          `    <loc>${origin}${r}</loc>\n` +
+          `    <loc>${escHtml(`${origin}${basePath}${r}`)}</loc>\n` +
           `    <changefreq>weekly</changefreq>\n` +
           `    <priority>${priority}</priority>\n` +
           `  </url>`

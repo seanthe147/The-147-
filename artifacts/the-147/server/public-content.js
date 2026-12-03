@@ -16,8 +16,25 @@ const jsonLd = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 const plain = (value) => String(value ?? "").replace(/<[^>]*>/g, " ").trim();
 const money = (pence) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(pence / 100);
 
-function navigation(base) {
-  return `<nav aria-label="Venue"><a href="${esc(base)}/">Home</a> · <a href="${esc(base)}/book">Table bookings</a> · <a href="${esc(base)}/membership">Membership plans</a> · <a href="${esc(base)}/order">Food &amp; drink menu</a> · <a href="${esc(base)}/events">Events</a> · <a href="${esc(base)}/about">Facilities</a> · <a href="${esc(base)}/contact">Contact &amp; opening hours</a></nav>`;
+function navigation(base, label = "Venue") {
+  return `<nav aria-label="${esc(label)}"><a href="${esc(base)}/">Home</a> · <a href="${esc(base)}/book">Table bookings</a> · <a href="${esc(base)}/membership">Membership plans</a> · <a href="${esc(base)}/order">Food &amp; drink menu</a> · <a href="${esc(base)}/events">Events</a> · <a href="${esc(base)}/about">Facilities</a> · <a href="${esc(base)}/contact">Contact &amp; opening hours</a></nav>`;
+}
+function publicHeader(base) {
+  return `<header class="public-header"><strong>The 147 · Bradford</strong>${navigation(base)}</header>`;
+}
+function publicFooter(base) {
+  return `<footer class="public-footer"><p>The 147 Bradford · Snooker, bar &amp; restaurant</p>${navigation(base, "Footer")}</footer>`;
+}
+function relatedPages(route, base) {
+  const links = {
+    "/book": ["/membership", "Compare membership plans before booking", "/order", "Browse food and drinks for your visit"],
+    "/membership": ["/book", "Plan your next table booking", "/loyalty", "Learn about loyalty rewards"],
+    "/events": ["/order", "Browse the menu for your evening out", "/contact", "Find directions and opening hours"],
+    "/order": ["/book", "Plan a snooker or pool visit", "/contact", "Contact the venue about dietary requirements"],
+    "/contact": ["/about", "Explore our venue facilities", "/book", "Plan your table booking"],
+  }[route];
+  if (!links) return "";
+  return `<section aria-label="Related pages"><h2>Plan your visit</h2><p><a href="${esc(base + links[0])}">${esc(links[1])}</a> · <a href="${esc(base + links[2])}">${esc(links[3])}</a></p></section>`;
 }
 function contact() {
   return `<section><h2>Visit or contact us</h2><address>The 147<br>${esc(VENUE.streetAddress)}<br>Bradford, West Yorkshire<br>${VENUE.postalCode}</address>
@@ -130,4 +147,4 @@ function venueSchema(url) {
   const { telephone, email, ...address } = VENUE;
   return { "@context": "https://schema.org", "@type": "SportsActivityLocation", name: "The 147 Bradford", description: "Snooker, pool, and dining venue in Bradford, UK.", url, telephone, email, address: { "@type": "PostalAddress", ...address } };
 }
-module.exports = { VENUE, APPLE_STORE, GOOGLE_STORE, esc, jsonLd, navigation, loadContent, venueSchema, events, menu };
+module.exports = { VENUE, APPLE_STORE, GOOGLE_STORE, esc, jsonLd, navigation, publicHeader, publicFooter, relatedPages, loadContent, venueSchema, events, menu };
