@@ -34,3 +34,8 @@
 - Public venue information should be readable without installing the app; booking/payment/account transactions may remain app-based.
 - No source-visible AI crawler blocks or Cloudflare deployment configuration were established in task 409. robots.txt and llms.txt are explicitly handled by both public servers.
 - Public SEO findings must be supported from source code only; no live audit assumptions.
+
+## Current source baseline (task 414)
+- Integrated routing sends /membership, /widget, /assets, /api and public legal paths to the API artifact; / and the other venue sections use the standalone server. Evaluate deployed paths through both artifact.toml configurations, not each server in isolation. The publicly routed sitemap is the standalone handler.
+- Public venue homepage, facilities/contact, menu and upcoming events now include server-rendered content via public-content.js; /membership renders live public plans in Express before responding. Dynamic-feed failures explicitly return 503/noindex rather than index misleading empty content.
+- Custom branded favicon and 1200x630 social card are checked in under artifacts/the-147/public/assets/brand and explicitly served by both HTML-serving surfaces.
