@@ -326,16 +326,15 @@ return http.createServer(async (req, res) => {
     }
 
     if (pathname === "/sitemap.xml") {
-      const today = new Date().toISOString().slice(0, 10);
-      // Build sitemap from ROUTE_META, excluding "/" (covered as the site root).
+      // Include every public route, including the canonical homepage.
+      // Omit lastmod until real content modification dates are available.
       const sitemapPriority = { "/membership": "0.9", "/book": "0.9", "/events": "0.8", "/order": "0.8", "/loyalty": "0.7" };
-      const publicRoutes = Object.keys(ROUTE_META).filter((r) => r !== "/");
+      const publicRoutes = Object.keys(ROUTE_META);
       const urlEntries = publicRoutes.map((r) => {
         const priority = sitemapPriority[r] || "0.6";
         return (
           `  <url>\n` +
           `    <loc>${origin}${r}</loc>\n` +
-          `    <lastmod>${today}</lastmod>\n` +
           `    <changefreq>weekly</changefreq>\n` +
           `    <priority>${priority}</priority>\n` +
           `  </url>`
