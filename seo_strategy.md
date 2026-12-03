@@ -3,13 +3,14 @@
 ## In scope
 - Public venue discovery and conversion pages served to anonymous visitors
 - Public membership pages and legal/compliance pages
-- Public marketing preview pages under `/test-site`
-- The Expo web app's public customer-facing routes when exported for web
+- Public marketing preview pages under `/test-site` for source-detectable usability and sharing, not an expectation that previews should be indexed
+- The Expo app's public customer-facing screens for source-detectable accessibility, and their web SEO when exported for web
 
 ## Out of scope
 - Authenticated customer account areas
 - Staff, admin, HR, kiosk, and internal operations surfaces
 - Native iOS/Android app store SEO outside the web source code
+- Mockup sandbox/design-only routes
 
 ## Target audience
 - People in and around Bradford looking for snooker, pool, dining, events, memberships, or venue hire
@@ -27,5 +28,9 @@
 - None yet.
 
 ## Notes
-- This workspace is a hybrid SEO surface: Express serves several public HTML templates, while the Expo web build is a client-rendered SPA shell.
-- Public SEO findings should be supported from source code only; no live audit assumptions.
+- This workspace has distinct public HTML serving surfaces: Express serves membership, booking-widget, legal and app-download templates; artifacts/the-147/server/serve.js serves the homepage and explicit public ROUTE_META HTML cards.
+- The current Expo build script creates native OTA bundles, not a production public web export. The standalone server must be audited from its actual server/templates HTML rather than assuming it returns the Expo +html.tsx shell. Future web exports should also be checked separately.
+- /test-site carries explicit preview noindex rules. At task 409, source contains preview templates and editor models but no public page-serving handlers. Do not treat intentional preview exclusion as an accidental indexation block or unused templates as live SEO pages.
+- Public venue information should be readable without installing the app; booking/payment/account transactions may remain app-based.
+- No source-visible AI crawler blocks or Cloudflare deployment configuration were established in task 409. robots.txt and llms.txt are explicitly handled by both public servers.
+- Public SEO findings must be supported from source code only; no live audit assumptions.
