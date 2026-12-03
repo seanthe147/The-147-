@@ -74,8 +74,63 @@ export const UpdateStaffOpeningHoursResponse = zod.object({
 
 
 /**
+ * @summary Reserve a single-use checkout capability before any order or payment
+ */
+export const createKioskAttemptResponseAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const CreateKioskAttemptResponse = zod.object({
+  "attemptToken": zod.string().regex(createKioskAttemptResponseAttemptTokenRegExp)
+})
+
+
+/**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const recoverKioskCheckoutBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const RecoverKioskCheckoutBody = zod.object({
+  "attemptToken": zod.string().regex(recoverKioskCheckoutBodyAttemptTokenRegExp)
+})
+
+export const RecoverKioskCheckoutResponse = zod.object({
+  "state": zod.enum(['ready', 'processing', 'accepted', 'rejected', 'uncertain', 'closed']),
+  "paymentStatus": zod.enum(['pending', 'paid', 'cancelled']),
+  "message": zod.string(),
+  "checkout": zod.object({
+  "appOrderId": zod.int(),
+  "ticketNumber": zod.int(),
+  "terminalCheckoutPushed": zod.boolean(),
+  "terminalProvider": zod.string(),
+  "receiptToken": zod.string(),
+  "fulfilment": zod.enum(['table', 'collect']),
+  "tableNote": zod.string(),
+  "memberDiscountApplied": zod.boolean(),
+  "memberDiscountPercent": zod.number().optional()
+}).optional()
+})
+
+
+/**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const closeUnusedKioskAttemptBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const CloseUnusedKioskAttemptBody = zod.object({
+  "attemptToken": zod.string().regex(closeUnusedKioskAttemptBodyAttemptTokenRegExp)
+})
+
+export const CloseUnusedKioskAttemptResponse = zod.object({
+  "closed": zod.boolean()
+})
+
+
+/**
  * @summary Submit a kiosk order for table service or collection
  */
+export const createKioskCheckoutBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
 export const createKioskCheckoutBodyCustomerNameMin = 2;
 
 export const createKioskCheckoutBodyItemsItemPriceMin = 0;
@@ -88,6 +143,7 @@ export const createKioskCheckoutBodyItemsItemModifiersItemPriceMin = 0;
 
 
 export const CreateKioskCheckoutBody = zod.object({
+  "attemptToken": zod.string().regex(createKioskCheckoutBodyAttemptTokenRegExp),
   "customerName": zod.string().min(createKioskCheckoutBodyCustomerNameMin),
   "fulfilment": zod.enum(['table', 'collect']).optional().describe('Defaults to table for older kiosks; collect never requires a table number.'),
   "tableNumber": zod.string().optional().describe('Required for table service only'),

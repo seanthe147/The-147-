@@ -30,6 +30,9 @@ interface KioskContextValue {
   resetIdle: () => void;
   endIdleSession: () => void;
   setOnIdle: (fn: (() => void) | null) => void;
+  /** True while a payment is submitting, recovering or unresolved. Blocks idle reset, session end and attract. */
+  paymentLocked: boolean;
+  setPaymentLocked: (locked: boolean) => void;
 }
 
 const KioskContext = createContext<KioskContextValue | null>(null);
@@ -38,6 +41,9 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   const [attractVisible, setAttractVisible] = useState(true);
   const [idlePromptVisible, setIdlePromptVisible] = useState(false);
   const [idleSecondsRemaining, setIdleSecondsRemaining] = useState(IDLE_WARNING_MS / 1000);
+  // Locked from first render until the payment provider finishes restoring storage.
+  const [paymentLocked, setPaymentLockedState] = useState(true);
+  const paymentLockedRef = useRef(true);
   const onIdleRef = useRef<(() => void) | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,6 +59,7 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const finishIdleSession = useCallback((reason: "timeout" | "start_over") => {
+    if (paymentLockedRef.current) { clearIdleTimer(); setIdlePromptVisible(false); return; }
     trackKioskEvent("kiosk_idle_session_ended", { reason });
     clearIdleTimer();
     setIdlePromptVisible(false);
@@ -68,7 +75,7 @@ export function KioskProvider({ children }: { children: ReactNode }) {
     clearIdleTimer();
     setIdlePromptVisible(false);
     setIdleSecondsRemaining(IDLE_WARNING_MS / 1000);
-    if (attractVisible) return;
+    if (attractVisible || paymentLocked) return;
     idleTimerRef.current = setTimeout(() => {
       trackKioskEvent("kiosk_idle_warning_shown");
       setIdlePromptVisible(true);
@@ -78,7 +85,7 @@ export function KioskProvider({ children }: { children: ReactNode }) {
       }, 1_000);
       warningTimerRef.current = setTimeout(() => finishIdleSession("timeout"), IDLE_WARNING_MS);
     }, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
-  }, [attractVisible, clearIdleTimer, finishIdleSession]);
+  }, [attractVisible, paymentLocked, clearIdleTimer, finishIdleSession]);
 
   useEffect(() => {
     armIdleTimer();
@@ -96,6 +103,7 @@ export function KioskProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const showAttract = useCallback(() => {
+    if (paymentLockedRef.current) return;
     setAttractVisible(true);
     setIdlePromptVisible(false);
     clearIdleTimer();
@@ -103,6 +111,11 @@ export function KioskProvider({ children }: { children: ReactNode }) {
 
   const setOnIdle = useCallback((fn: (() => void) | null) => {
     onIdleRef.current = fn;
+  }, []);
+
+  const setPaymentLocked = useCallback((locked: boolean) => {
+    paymentLockedRef.current = locked;
+    setPaymentLockedState(locked);
   }, []);
 
   const value = useMemo<KioskContextValue>(
@@ -115,8 +128,10 @@ export function KioskProvider({ children }: { children: ReactNode }) {
       resetIdle,
       endIdleSession,
       setOnIdle,
+      paymentLocked,
+      setPaymentLocked,
     }),
-    [attractVisible, idlePromptVisible, idleSecondsRemaining, dismissAttract, showAttract, resetIdle, endIdleSession, setOnIdle]
+    [attractVisible, idlePromptVisible, idleSecondsRemaining, dismissAttract, showAttract, resetIdle, endIdleSession, setOnIdle, paymentLocked, setPaymentLocked]
   );
 
   return <KioskContext.Provider value={value}>{children}</KioskContext.Provider>;

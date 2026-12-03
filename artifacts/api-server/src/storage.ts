@@ -2922,6 +2922,9 @@ export class DatabaseStorage implements IStorage {
       .set({ status: "expired" })
       .where(and(
         eq(appOrders.status, "pending"),
+        // Terminal-backed orders may already have been charged during an
+        // outage. Age alone must never classify them as an unpaid failure.
+        ne(appOrders.paymentMethod, "counter"),
         lte(appOrders.createdAt, cutoff)
       ));
     return (result as any).rowCount ?? 0;

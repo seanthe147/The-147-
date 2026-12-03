@@ -19,10 +19,9 @@ import { useKiosk } from "@/contexts/KioskContext";
 import { useResponsive } from "@/hooks/useResponsive";
 import { IS_TRIAL, kioskFetch } from "@/lib/query-client";
 import Colors from "@/constants/colors";
-import { KioskReceiptPanel } from "./KioskReceiptPanel";
+import { useKioskPayment, KioskOfflineBanner, type CheckoutPayload } from "@/contexts/KioskPaymentContext";
 import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
 import { KioskIdlePrompt } from "./KioskIdlePrompt";
-import type { KioskReceipt, KioskCheckoutRequest } from "@workspace/api-client-react";
 import { trackKioskEvent } from "@/lib/analytics";
 
 function formatPrice(pence: number) {
@@ -34,7 +33,7 @@ interface KioskCheckoutSheetProps {
   onClose: () => void;
 }
 
-type Step = "cart" | "details" | "confirmation";
+type Step = "cart" | "details";
 
 function NumPad({
   onPress,
@@ -80,8 +79,9 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const { isTablet, isLandscape, width } = useResponsive(640);
   const contentMaxWidth = isTablet ? Math.min(width - 48, isLandscape ? 1100 : 760) : Math.min(width, 640);
   const useTwoColumn = isTablet && (isLandscape || width >= 900);
-  const { items, updateQuantity, totalPrice, clearCart } = useCart();
-  const { resetIdle, showAttract, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
+  const { items, updateQuantity, totalPrice } = useCart();
+  const { beginCheckout, isOffline, paymentActive } = useKioskPayment();
+  const { resetIdle, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
   const [step, setStep] = useState<Step>("cart");
   const [name, setName] = useState("");
   const [tableNumber, setTableNumber] = useState("");
@@ -92,19 +92,6 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const [scannerVisible, setScannerVisible] = useState(false);
   const [checkingMember, setCheckingMember] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmation, setConfirmation] = useState<{
-    ticketNumber: number;
-    appOrderId: number;
-    terminalPushed: boolean;
-    fulfilment: "table" | "collect";
-    receiptToken?: string;
-    testReceipt?: KioskReceipt;
-    memberDiscountPercent?: number;
-    memberDiscountApplied?: boolean;
-  } | null>(null);
-  const [receiptBusy, setReceiptBusy] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-
   const reset = useCallback(() => {
     setStep("cart");
     setName("");
@@ -116,38 +103,11 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     setScannerVisible(false);
     setCheckingMember(false);
     setSubmitting(false);
-    setConfirmation(null);
-    setCountdown(60);
-    setReceiptBusy(false);
   }, []);
 
   useEffect(() => {
     if (!visible) reset();
   }, [visible, reset]);
-
-  useEffect(() => {
-    if (!visible || !receiptBusy) return;
-    resetIdle();
-    const timer = setInterval(resetIdle, 5000);
-    return () => clearInterval(timer);
-  }, [visible, receiptBusy, resetIdle]);
-
-  useEffect(() => {
-    if (step !== "confirmation" || receiptBusy) return;
-    setCountdown(60);
-    const interval = setInterval(() => {
-      setCountdown((n) => {
-        if (n <= 1) {
-          clearCart();
-          onClose();
-          showAttract();
-          return 0;
-        }
-        return n - 1;
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [step, receiptBusy, clearCart, onClose, showAttract]);
 
   const canContinue = items.length > 0;
   const canSubmit =
@@ -257,11 +217,10 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   );
 
   const handleSubmit = async () => {
-    if (!canSubmit || submitting) return;
-    trackKioskEvent("kiosk_order_submitted", { item_count: totalQty });
+    if (!canSubmit || submitting || isOffline || paymentActive) return;
     setSubmitting(true);
     try {
-      const payload: KioskCheckoutRequest = {
+      const payload: CheckoutPayload = {
         items: items.map((i) => ({
           variationId: i.variationId,
           itemId: i.itemId,
@@ -275,52 +234,16 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         ...(fulfilment === "table" ? { tableNumber: tableNumber.trim() } : {}),
         ...(memberReference ? { memberReference } : {}),
       };
-      const res = await kioskFetch("POST", "/api/orders/kiosk-checkout", payload);
-      const data = await res.json().catch(() => ({} as any));
-      if (!res.ok) {
-        if (data?.terminalUnavailable) {
-          trackKioskEvent("kiosk_order_failed", { reason: "terminal_unavailable" });
-          Alert.alert(
-            "Card payment unavailable",
-            data?.message || "We couldn't reach the card terminal. Please order at the counter.",
-            [{ text: "OK", onPress: () => { clearCart(); onClose(); showAttract(); } }]
-          );
-          return;
-        }
-        if (data?.kitchenClosed || data?.barClosed) {
-          trackKioskEvent("kiosk_order_failed", { reason: "ordering_closed" });
-          const title =
-            data?.kitchenClosed && data?.barClosed
-              ? "Kitchen & bar closed"
-              : data?.barClosed
-              ? "Bar closed"
-              : "Kitchen closed";
-          Alert.alert(title, data?.message || "Some items aren't available right now.");
-          setStep("cart");
-          return;
-        }
-        throw new Error(data?.message || "Could not send order. Please try again.");
-      }
-      // Acceptance is not payment: the customer still pays at the terminal.
-      trackKioskEvent("kiosk_order_accepted", { item_count: totalQty, terminal_requested: !!data.terminalCheckoutPushed });
-      setConfirmation({
-        ticketNumber: Number(data.ticketNumber),
-        appOrderId: Number(data.appOrderId),
-        terminalPushed: !!data.terminalCheckoutPushed,
-        fulfilment,
-        receiptToken: typeof data.receiptToken === "string" ? data.receiptToken : undefined,
-        testReceipt: data.receipt?.simulated === true ? data.receipt : undefined,
-        memberDiscountPercent: Number.isFinite(data.memberDiscountPercent) ? data.memberDiscountPercent : undefined,
-        memberDiscountApplied: data.memberDiscountApplied === true,
-      });
-      setStep("confirmation");
-    } catch (err: any) {
-      trackKioskEvent("kiosk_order_failed", { reason: "request_error" });
-      Alert.alert("Order Failed", err?.message || "Could not send order. Please try again.");
+      // The global payment flow owns submission, recovery, confirmation and receipts.
+      const result = await beginCheckout(payload);
+      if (!result.ok) Alert.alert("Order not sent", result.message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  const payDisabled = !canSubmit || submitting || isOffline || paymentActive;
+  const payLabel = isOffline ? "Offline · payment paused" : "Pay by card";
 
   const renderCartLine = (item: (typeof items)[number]) => {
     const linePrice =
@@ -515,20 +438,23 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
               />
               </>)}
               <Pressable
+                testID="protected-pay-submit"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: payDisabled }}
                 onPress={handleSubmit}
-                disabled={!canSubmit || submitting}
+                disabled={payDisabled}
                 style={({ pressed }) => [
                   styles.primaryBtn,
                   styles.primaryBtnTablet,
-                  { opacity: !canSubmit || submitting ? 0.5 : pressed ? 0.85 : 1, marginTop: 20 },
+                  { opacity: payDisabled ? 0.5 : pressed ? 0.85 : 1, marginTop: 20 },
                 ]}
               >
                 {submitting ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
                   <>
-                    <Text style={[styles.primaryBtnText, { fontSize: 22 }]}>Pay by card</Text>
-                    <Ionicons name="card-outline" size={24} color="#fff" />
+                    <Text style={[styles.primaryBtnText, { fontSize: 22 }]}>{payLabel}</Text>
+                    <Ionicons name={isOffline ? "cloud-offline-outline" : "card-outline"} size={24} color="#fff" />
                   </>
                 )}
               </Pressable>
@@ -565,16 +491,19 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
         />
         </>)}
         <Pressable
+          testID="protected-pay-submit"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: payDisabled }}
           onPress={handleSubmit}
-          disabled={!canSubmit || submitting}
-          style={({ pressed }) => [styles.primaryBtn, { opacity: !canSubmit || submitting ? 0.5 : pressed ? 0.85 : 1, marginTop: 24 }]}
+          disabled={payDisabled}
+          style={({ pressed }) => [styles.primaryBtn, { opacity: payDisabled ? 0.5 : pressed ? 0.85 : 1, marginTop: 24 }]}
         >
           {submitting ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Text style={styles.primaryBtnText}>Pay by card</Text>
-              <Ionicons name="card-outline" size={20} color="#fff" />
+              <Text style={styles.primaryBtnText}>{payLabel}</Text>
+              <Ionicons name={isOffline ? "cloud-offline-outline" : "card-outline"} size={20} color="#fff" />
             </>
           )}
         </Pressable>
@@ -582,75 +511,15 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     );
   };
 
-  const renderConfirmationStep = () => {
-    if (!confirmation) return null;
-    return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.confirmWrap, isTablet && { padding: 32 }]}>
-        <View style={[styles.confirmCheck, isTablet && { width: 128, height: 128, borderRadius: 64 }]}>
-          <Ionicons name="checkmark" size={isTablet ? 88 : 64} color="#fff" />
-        </View>
-        <Text style={[styles.confirmHeading, isTablet && { fontSize: 40, marginTop: 28 }]}>
-          {IS_TRIAL ? "Test order received" : "Order received"}
-        </Text>
-        <Text style={[styles.confirmSub, isTablet && { fontSize: 22, marginTop: 14, maxWidth: 640 }]}>
-          {IS_TRIAL ? "Simulated terminal handoff — no payment or real order created" : "Tap, insert or swipe your card on the terminal at the counter"}
-        </Text>
-        {confirmation.fulfilment === "collect" && (
-          <Text testID="collection-confirmation" style={[styles.memberStatus, { color: Colors.brand.gold, textAlign: "center" }]}>
-            COLLECT — please collect from the counter when your order number is called.
-          </Text>
-        )}
-        {confirmation.memberDiscountPercent !== undefined && (
-          <Text accessibilityRole="text" style={[styles.memberStatus, styles.memberStatusSuccess, { marginTop: 16, textAlign: "center" }]}>
-            {IS_TRIAL
-              ? `${confirmation.memberDiscountPercent}% member discount simulated`
-              : `${confirmation.memberDiscountPercent}% member discount applied to eligible items`}
-          </Text>
-        )}
-        {memberReference && !confirmation.memberDiscountApplied && (
-          <Text accessibilityRole="text" style={[styles.memberStatus, { marginTop: 12, textAlign: "center" }]}>
-            No items in this order qualified for the member discount.
-          </Text>
-        )}
-        <View style={[styles.ticketBox, isTablet && styles.ticketBoxTablet]}>
-          <Text style={[styles.ticketLabel, isTablet && { fontSize: 14, letterSpacing: 4 }]}>
-            YOUR ORDER NUMBER
-          </Text>
-          <Text style={[styles.ticketNumber, isTablet && { fontSize: 220, lineHeight: 240 }]}>
-            {confirmation.ticketNumber}
-          </Text>
-        </View>
-        <KioskReceiptPanel orderId={confirmation.appOrderId} receiptToken={confirmation.receiptToken}
-          testReceipt={confirmation.testReceipt} onBusyChange={setReceiptBusy} />
-        <Text style={[styles.confirmFooter, isTablet && { fontSize: 16 }]}>
-          {receiptBusy ? "Please wait — checking payment or printing your receipt" : `Returning to start screen in ${countdown}s`}
-        </Text>
-        <Pressable
-          style={({ pressed }) => [
-            styles.primaryBtn,
-            isTablet && styles.primaryBtnTablet,
-            { opacity: pressed ? 0.85 : 1, marginTop: 28 },
-          ]}
-          onPress={() => {
-            clearCart();
-            onClose();
-            showAttract();
-          }}
-        >
-          <Text style={[styles.primaryBtnText, isTablet && { fontSize: 22 }]}>Done</Text>
-        </Pressable>
-      </ScrollView>
-    );
-  };
-
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
+    <Modal visible={visible && !paymentActive} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       <Pressable style={{ flex: 1 }} onTouchStart={() => { if (!idlePromptVisible) resetIdle(); }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <View style={[styles.container, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
             {IS_TRIAL && <Text accessibilityRole="header" style={{ color: Colors.brand.gold, textAlign: "center", padding: 8, fontWeight: "700" }}>TEST MODE · Simulated payments only · Use invented details</Text>}
+            {isOffline && <KioskOfflineBanner />}
             <View style={{ flex: 1, width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }}>
-              {step !== "confirmation" && (
+              {(
                 <View style={[styles.header, isTablet && styles.headerTablet]}>
                   {step === "details" ? (
                     <Pressable onPress={() => setStep("cart")} hitSlop={12}>
@@ -671,7 +540,6 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
               <View style={{ flex: 1 }}>
                 {step === "cart" && renderCartStep()}
                 {step === "details" && renderDetailsStep()}
-                {step === "confirmation" && renderConfirmationStep()}
               </View>
             </View>
             <KioskMemberQrScanner visible={scannerVisible} onScan={handleMemberQr}

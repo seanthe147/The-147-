@@ -111,9 +111,12 @@ test("live catalogue checkout remains simulated, repriced and fails closed on me
   const cart = { customerName: "Test guest", tableNumber: "12", items: [
     { variationId: "real-drink", quantity: 2, price: 1, modifiers: [{ catalogObjectId: "real-extra", price: 0 }] },
   ] };
-  const checkout = () => fetch(`${base}/orders/kiosk-checkout`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cart),
-  });
+  const checkout = async () => {
+    const attempt = await (await fetch(`${base}/orders/kiosk-attempt`, { method: "POST" })).json();
+    return fetch(`${base}/orders/kiosk-checkout`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cart, ...attempt }),
+    });
+  };
   const identity = await (await fetch(`${base}/healthz`)).json();
   assert.equal(identity.menuSource, "live");
   assert.equal(identity.livePayments, false);
@@ -133,11 +136,18 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
   await once(server, "listening");
   const base = `http://127.0.0.1:${server.address().port}/kiosk-trial/api`;
   t.after(() => { server.destroyTrialConnections(); server.close(); });
-  const request = (route, data) => fetch(`${base}${route}`, {
-    method: data ? "POST" : "GET",
-    headers: data ? { "Content-Type": "application/json" } : {},
-    body: data ? JSON.stringify(data) : undefined,
-  });
+  const request = async (route, data) => {
+    if (route === "/orders/kiosk-checkout" && !Object.hasOwn(data, "attemptToken")) {
+      const init = await request("/orders/kiosk-attempt", {});
+      if (!init.ok) return init;
+      data = { ...data, ...await init.json() };
+    }
+    return fetch(`${base}${route}`, {
+      method: data ? "POST" : "GET",
+      headers: data ? { "Content-Type": "application/json" } : {},
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  };
   const set = async (scenario, provider = "square", reset = false) => {
     const res = await request("/control", { scenario, provider, reset });
     assert.equal(res.status, 200);
@@ -147,6 +157,9 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
     items: [{ variationId: "trial-burger-regular", quantity: 2, price: 1, modifiers: [{ catalogObjectId: "trial-cheese", price: 1 }] }],
   };
   await t.test("server identifies itself and supplies synthetic menus", async () => {
+    const coldMenu = await fetch(`${base.replace("/api", "")}/app/menu`, { redirect: "manual" });
+    assert.equal(coldMenu.status, 302);
+    assert.equal(coldMenu.headers.get("location"), "/kiosk-trial/app/");
     const res = await request("/healthz");
     assert.equal(res.headers.get("X-Kiosk-Trial"), "simulation-only");
     const identity = await res.json();
@@ -203,6 +216,32 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
     await set("terminal-offline");
     assert.equal((await request("/orders/kiosk-checkout", { ...collection, fulfilment: "collect" })).status, 503);
     await set("normal");
+  });
+  await t.test("lost replies and ambiguous payments recover one attempt without another order", async () => {
+    for (const scenario of ["lost-checkout-reply", "terminal-ambiguous", "payment-pending"]) {
+      await set(scenario);
+      const { attemptToken } = await (await request("/orders/kiosk-attempt", {})).json();
+      const before = (await (await request("/healthz")).json()).orderCount;
+      const submission = { ...cart, attemptToken };
+      if (scenario === "lost-checkout-reply") await assert.rejects(request("/orders/kiosk-checkout", submission));
+      else {
+        const response = await request("/orders/kiosk-checkout", submission);
+        assert.equal(response.status, scenario === "terminal-ambiguous" ? 202 : 200);
+      }
+      let recovered = await (await request("/orders/kiosk-recovery", { attemptToken })).json();
+      assert.equal(recovered.paymentStatus, "pending");
+      assert(recovered.checkout.appOrderId);
+      assert.equal(recovered.checkout.receipt, undefined, "No paid test receipt while pending");
+      assert.equal((await request("/orders/kiosk-attempt/close", { attemptToken })).status, 409);
+      assert.equal((await request("/orders/kiosk-checkout", submission)).status, scenario === "terminal-ambiguous" ? 202 : 200);
+      assert.equal((await (await request("/healthz")).json()).orderCount, before + 1);
+      await set("normal");
+      recovered = await (await request("/orders/kiosk-recovery", { attemptToken })).json();
+      assert.equal(recovered.paymentStatus, "paid");
+      assert.equal(recovered.checkout.receipt.simulated, true);
+      assert.equal((await (await request("/healthz")).json()).orderCount, before + 1);
+    }
+    assert.equal((await request("/orders/kiosk-checkout", { ...cart, attemptToken: null })).status, 428);
   });
   await t.test("member QR discount is simulated and never accepts arbitrary references", async () => {
     const lookup = await request("/orders/kiosk-member-discount", { reference: "147-TRIAL-MEMBER-123456" });

@@ -68,6 +68,60 @@ paths:
                 $ref: "#/components/schemas/OpeningHoursSettings"
         "400": { description: Invalid opening-hours values }
         "403": { description: Manager access required }
+  /orders/kiosk-attempt:
+    post:
+      operationId: createKioskAttempt
+      summary: Reserve a single-use checkout capability before any order or payment
+      responses:
+        "200":
+          description: Persist this token before submitting checkout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+        "429": { description: Too many requests }
+        "503": { description: No payment requested }
+  /orders/kiosk-recovery:
+    post:
+      operationId: recoverKioskCheckout
+      summary: Read the original attempt without submitting orders or payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+      responses:
+        "200":
+          description: Current durable attempt and order payment state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskRecoveryState" }
+        "400": { description: Invalid token }
+        "404": { description: Unknown attempt requires staff review }
+        "429": { description: Too many requests }
+        "503": { description: Cannot verify outcome yet }
+  /orders/kiosk-attempt/close:
+    post:
+      operationId: closeUnusedKioskAttempt
+      summary: Atomically close only an unused or safely rejected attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+      responses:
+        "200":
+          description: No financial action was started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: boolean }
+        "400": { description: Invalid token }
+        "409": { description: A submitted attempt cannot be abandoned }
+        "429": { description: Too many requests }
+        "503": { description: Cannot verify closure yet }
   /orders/kiosk-checkout:
     post:
       operationId: createKioskCheckout
@@ -83,9 +137,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KioskCheckoutResult" }
+        "202":
+          description: Recover the same attempt; do not request another payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskCheckoutPending"
         "400": { description: "Invalid basket, name or fulfilment" }
         "409": { description: Member discount could not be confirmed }
         "429": { description: Too many requests }
+        "428": { description: A protected checkout capability is required }
         "503": { description: Ordering or terminal unavailable }
   /orders/kiosk-receipt:
     post:
@@ -576,10 +637,31 @@ components:
         mondayThursday: { type: string, maxLength: 80 }
         fridaySaturday: { type: string, maxLength: 80 }
         sunday: { type: string, maxLength: 80 }
+    KioskAttemptRequest:
+      type: object
+      required: [attemptToken]
+      properties:
+        attemptToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    KioskCheckoutPending:
+      type: object
+      required: [recoveryRequired]
+      properties:
+        recoveryRequired: { type: boolean }
+        state: { type: string }
+        message: { type: string }
+    KioskRecoveryState:
+      type: object
+      required: [state, paymentStatus, message]
+      properties:
+        state: { type: string, enum: [ready, processing, accepted, rejected, uncertain, closed] }
+        paymentStatus: { type: string, enum: [pending, paid, cancelled] }
+        message: { type: string }
+        checkout: { $ref: "#/components/schemas/KioskCheckoutResult" }
     KioskCheckoutRequest:
       type: object
-      required: [items, customerName]
+      required: [items, customerName, attemptToken]
       properties:
+        attemptToken: { type: string, pattern: "^[a-f0-9]{64}$" }
         customerName: { type: string, minLength: 2 }
         fulfilment:
           type: string

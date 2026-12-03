@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CloseUnusedKioskAttempt200,
   CustomerAppleWalletPassLink,
   CustomerGoogleWalletPassLink,
   CustomerLoyaltyEnrollment,
@@ -36,10 +37,13 @@ import type {
   GetUpdatedCustomerWalletPassesParams,
   GetVenueOpeningHours200,
   HealthStatus,
+  KioskAttemptRequest,
+  KioskCheckoutPending,
   KioskCheckoutRequest,
   KioskCheckoutResult,
   KioskReceiptRequest,
   KioskReceiptStatus,
+  KioskRecoveryState,
   MembershipActionResult,
   MembershipAutoRenew,
   MembershipBilling,
@@ -377,18 +381,92 @@ export const useUpdateStaffOpeningHours = <TError = ErrorType<void>,
       return useMutation(getUpdateStaffOpeningHoursMutationOptions(options), queryClient);
     }
 
-export const getCreateKioskCheckoutUrl = () => {
+export const getCreateKioskAttemptUrl = () => {
 
 
 
 
-  return `/api/orders/kiosk-checkout`
+  return `/api/orders/kiosk-attempt`
 }
 
 /**
- * @summary Submit a kiosk order for table service or collection
+ * @summary Reserve a single-use checkout capability before any order or payment
  */
-export const createKioskCheckout = async (kioskCheckoutRequest: KioskCheckoutRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskCheckoutResult> => {
+export const createKioskAttempt = async ( options?: Parameters<typeof customFetch>[1]): Promise<KioskAttemptRequest> => {
+
+  return customFetch<KioskAttemptRequest>(getCreateKioskAttemptUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateKioskAttemptMutationKey = () => ['createKioskAttempt'] as const;
+
+export const getCreateKioskAttemptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext> => {
+
+const mutationKey = getCreateKioskAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createKioskAttempt>>, void> = () => {
+
+
+          return  createKioskAttempt(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateKioskAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof createKioskAttempt>>>
+
+    export type CreateKioskAttemptMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Reserve a single-use checkout capability before any order or payment
+ */
+export const useCreateKioskAttempt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createKioskAttempt>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateKioskAttemptMutationOptions(options), queryClient);
+    }
+
+export const getRecoverKioskCheckoutUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-recovery`
+}
+
+/**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const recoverKioskCheckout = async (kioskAttemptRequest: KioskAttemptRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskRecoveryState> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -404,7 +482,183 @@ export const createKioskCheckout = async (kioskCheckoutRequest: KioskCheckoutReq
     }
     return headers;
   };
-return customFetch<KioskCheckoutResult>(getCreateKioskCheckoutUrl(),
+return customFetch<KioskRecoveryState>(getRecoverKioskCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskAttemptRequest)
+  }
+);}
+
+
+
+
+
+export const getRecoverKioskCheckoutMutationKey = () => ['recoverKioskCheckout'] as const;
+
+export const getRecoverKioskCheckoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getRecoverKioskCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverKioskCheckout>>, RecoverKioskCheckoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recoverKioskCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverKioskCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof recoverKioskCheckout>>>
+    export type RecoverKioskCheckoutMutationBody = BodyType<KioskAttemptRequest>
+    export type RecoverKioskCheckoutMutationError = ErrorType<void>
+    export type RecoverKioskCheckoutMutationVariables = {data: BodyType<KioskAttemptRequest>}
+
+    /**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const useRecoverKioskCheckout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recoverKioskCheckout>>,
+        TError,
+        RecoverKioskCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecoverKioskCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getCloseUnusedKioskAttemptUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-attempt/close`
+}
+
+/**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const closeUnusedKioskAttempt = async (kioskAttemptRequest: KioskAttemptRequest, options?: Parameters<typeof customFetch>[1]): Promise<CloseUnusedKioskAttempt200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CloseUnusedKioskAttempt200>(getCloseUnusedKioskAttemptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskAttemptRequest)
+  }
+);}
+
+
+
+
+
+export const getCloseUnusedKioskAttemptMutationKey = () => ['closeUnusedKioskAttempt'] as const;
+
+export const getCloseUnusedKioskAttemptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext> => {
+
+const mutationKey = getCloseUnusedKioskAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, CloseUnusedKioskAttemptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  closeUnusedKioskAttempt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseUnusedKioskAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>>
+    export type CloseUnusedKioskAttemptMutationBody = BodyType<KioskAttemptRequest>
+    export type CloseUnusedKioskAttemptMutationError = ErrorType<void>
+    export type CloseUnusedKioskAttemptMutationVariables = {data: BodyType<KioskAttemptRequest>}
+
+    /**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const useCloseUnusedKioskAttempt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof closeUnusedKioskAttempt>>,
+        TError,
+        CloseUnusedKioskAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseUnusedKioskAttemptMutationOptions(options), queryClient);
+    }
+
+export const getCreateKioskCheckoutUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-checkout`
+}
+
+/**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const createKioskCheckout = async (kioskCheckoutRequest: KioskCheckoutRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskCheckoutResult | KioskCheckoutPending> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KioskCheckoutResult | KioskCheckoutPending>(getCreateKioskCheckoutUrl(),
   {
     ...options,
     method: 'POST',

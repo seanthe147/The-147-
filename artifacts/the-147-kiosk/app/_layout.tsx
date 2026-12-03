@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import { IS_TRIAL, queryClient } from "@/lib/query-client";
 import { CartProvider, useCart } from "@/contexts/CartContext";
 import { KioskProvider, useKiosk } from "@/contexts/KioskContext";
+import { KioskPaymentProvider } from "@/contexts/KioskPaymentContext";
 import Colors from "@/constants/colors";
 
 function KioskSession() {
@@ -32,7 +33,9 @@ export default function RootLayout() {
           <KioskProvider>
             <CartProvider>
               <StatusBar style="light" hidden />
-              <KioskSession />
+              <KioskPaymentProvider>
+                <KioskSession />
+              </KioskPaymentProvider>
             </CartProvider>
           </KioskProvider>
         </QueryClientProvider>

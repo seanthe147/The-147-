@@ -88,6 +88,27 @@ async function fetchWithTimeout(
   }
 }
 
+/** Short, bounded API reachability probe through the same routing/identity guard. Never throws. */
+export async function checkApiHealth(timeoutMs = 4000): Promise<boolean> {
+  try {
+    const base = getApiUrl();
+    const res = await fetchWithTimeout(resolveApiRoute(base, "/api/healthz", MODE), { redirect: "error", cache: "no-store" } as RequestInit, timeoutMs);
+    checkTrialHeader(res);
+    if (!res.ok) return false;
+    if (IS_TRIAL) assertTrialIdentity(await res.json());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Stable identity for persisted kiosk state: mode plus configured API base. */
+export function kioskStorageScope(): string {
+  let base = "unconfigured";
+  try { base = getApiUrl(); } catch {}
+  return `${IS_TRIAL ? "trial" : "live"}:${base}`;
+}
+
 type UnauthorizedBehavior = "returnNull" | "throw";
 
 export function getQueryFn<T>({ on401 }: { on401: UnauthorizedBehavior }): QueryFunction<T> {

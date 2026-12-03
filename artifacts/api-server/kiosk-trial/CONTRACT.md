@@ -36,7 +36,10 @@ live writes or real payment providers.
   Failure returns 503 without a default fallback; unit tests use fixture hours.
 - `GET /ordering-status`: existing `enabled`, `kitchenOpen`, `barOpen` booleans
   with explanatory test reasons.
-- `POST /orders/kiosk-checkout`: existing cart, name, table and optional test member QR
+- `POST /orders/kiosk-attempt`: create a single-use simulated checkout token.
+- `POST /orders/kiosk-recovery`: read an attempt and its simulated payment state.
+- `POST /orders/kiosk-attempt/close`: atomically close only an unused/rejected attempt.
+- `POST /orders/kiosk-checkout`: protected token, cart, name, table/collect choice and optional test member QR
   request. Requires known trial variations/modifiers and positive quantities;
   prices are calculated from the selected menu source, not caller prices.
   Returns `appOrderId`, `ticketNumber`, `terminalCheckoutPushed`,

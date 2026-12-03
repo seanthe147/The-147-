@@ -14,6 +14,65 @@ export interface OpeningHoursSettings {
   sunday: string;
 }
 
+export interface KioskAttemptRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  attemptToken: string;
+}
+
+export interface KioskCheckoutPending {
+  recoveryRequired: boolean;
+  state?: string;
+  message?: string;
+}
+
+export type KioskRecoveryStateState = typeof KioskRecoveryStateState[keyof typeof KioskRecoveryStateState];
+
+
+export const KioskRecoveryStateState = {
+  ready: 'ready',
+  processing: 'processing',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  uncertain: 'uncertain',
+  closed: 'closed',
+} as const;
+
+export type KioskRecoveryStatePaymentStatus = typeof KioskRecoveryStatePaymentStatus[keyof typeof KioskRecoveryStatePaymentStatus];
+
+
+export const KioskRecoveryStatePaymentStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  cancelled: 'cancelled',
+} as const;
+
+export type KioskCheckoutResultFulfilment = typeof KioskCheckoutResultFulfilment[keyof typeof KioskCheckoutResultFulfilment];
+
+
+export const KioskCheckoutResultFulfilment = {
+  table: 'table',
+  collect: 'collect',
+} as const;
+
+export interface KioskCheckoutResult {
+  appOrderId: number;
+  ticketNumber: number;
+  terminalCheckoutPushed: boolean;
+  terminalProvider: string;
+  receiptToken: string;
+  fulfilment: KioskCheckoutResultFulfilment;
+  tableNote: string;
+  memberDiscountApplied: boolean;
+  memberDiscountPercent?: number;
+}
+
+export interface KioskRecoveryState {
+  state: KioskRecoveryStateState;
+  paymentStatus: KioskRecoveryStatePaymentStatus;
+  message: string;
+  checkout?: KioskCheckoutResult;
+}
+
 /**
  * Defaults to table for older kiosks; collect never requires a table number.
  */
@@ -47,6 +106,8 @@ export type KioskCheckoutRequestItemsItem = {
 };
 
 export interface KioskCheckoutRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  attemptToken: string;
   /** @minLength 2 */
   customerName: string;
   /** Defaults to table for older kiosks; collect never requires a table number. */
@@ -56,26 +117,6 @@ export interface KioskCheckoutRequest {
   memberReference?: string;
   /** @minItems 1 */
   items: KioskCheckoutRequestItemsItem[];
-}
-
-export type KioskCheckoutResultFulfilment = typeof KioskCheckoutResultFulfilment[keyof typeof KioskCheckoutResultFulfilment];
-
-
-export const KioskCheckoutResultFulfilment = {
-  table: 'table',
-  collect: 'collect',
-} as const;
-
-export interface KioskCheckoutResult {
-  appOrderId: number;
-  ticketNumber: number;
-  terminalCheckoutPushed: boolean;
-  terminalProvider: string;
-  receiptToken: string;
-  fulfilment: KioskCheckoutResultFulfilment;
-  tableNote: string;
-  memberDiscountApplied: boolean;
-  memberDiscountPercent?: number;
 }
 
 export interface KioskReceiptRequest {
@@ -468,6 +509,10 @@ export type GetVenueOpeningHours200DaysItem = {
 
 export type GetVenueOpeningHours200 = {
   days: GetVenueOpeningHours200DaysItem[];
+};
+
+export type CloseUnusedKioskAttempt200 = {
+  closed: boolean;
 };
 
 export type GetUpdatedCustomerWalletPassesParams = {

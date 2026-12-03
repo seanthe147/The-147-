@@ -274,6 +274,14 @@ existing supported publishing flow and obtain the relevant approval.
 - [ ] A paid collection order displays COLLECT on the app KDS and on Square's
       ticket/fulfilment note; its completion action is Collected, not Delivered.
 - [ ] Table service still requires a table number and retains Delivered.
+- [ ] During an interrupted payment, “Do not pay again” and Check payment are
+      shown; normal idle timeout cannot clear the payment or basket.
+- [ ] Reloading the kiosk recovers the same payment without resubmitting checkout.
+- [ ] Unknown or uncertain payments remain blocked for staff review; elapsed
+      time alone never authorises another payment.
+- [ ] In the trial panel, lose a checkout reply, verify one simulated order,
+      then switch to Normal without resetting to confirm recovery.
+
 - [ ] A manager's saved schedule appears in both the customer app and kiosk.
 - [ ] Confirmation returns to attract after its displayed countdown; Done works.
 - [ ] Staff long-press, incorrect PIN, configured PIN, PIN update/persistence and
@@ -288,3 +296,18 @@ generated Android configuration are not hardware acceptance.
 
 The earlier paid version-code-5 printer-test APK does not include this QR scanner.
 The version-code-6 scanner build requires separate paid-build approval.
+
+### Protected checkout rollout
+
+The live API now requires a single-use checkout-attempt token. Older kiosk
+clients receive an update-required response instead of taking an unprotected
+payment; deploy the updated kiosk client alongside the server change.
+
+The schema includes `kiosk_checkout_attempts` for cross-instance/restart
+recovery. Apply schema changes through the normal database release process for
+the deployment's configured database. No production migration, API publication
+or native APK build was performed by the browser trial.
+
+These changes do not enable offline card acceptance. If the original terminal
+outcome cannot be verified, staff must check the original transaction before
+charging again. Never clear application data merely to bypass that check.

@@ -9,6 +9,8 @@ import type { KioskCheckoutRequestFulfilment } from './kioskCheckoutRequestFulfi
 import type { KioskCheckoutRequestItemsItem } from './kioskCheckoutRequestItemsItem';
 
 export interface KioskCheckoutRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  attemptToken: string;
   /** @minLength 2 */
   customerName: string;
   /** Defaults to table for older kiosks; collect never requires a table number. */

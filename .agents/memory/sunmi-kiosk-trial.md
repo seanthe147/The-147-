@@ -45,6 +45,16 @@ Browser trials must use the page's origin for the isolated API, while native tri
 
 **How to apply:** Keep the trial-only API prefix and identity checks; verify opening the menu on the actual shared origin, not just loading the welcome screen.
 
+The internal screenshot capture opens an HTTP localhost origin, which the
+kiosk's deliberate HTTPS-only API guard rejects.
+
+**Why:** A capture of the welcome screen can show “Connection lost” even while
+the public HTTPS browser trial and its menu are working.
+
+**How to apply:** Verify networking and recovery on the real HTTPS trial link
+with browser checks. Do not weaken HTTPS validation to make the internal
+screenshot origin pass.
+
 The owner repeatedly specified four products across with a live basket down the
 right side and easy removal controls, not a top-of-screen basket shortcut.
 

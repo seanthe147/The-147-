@@ -30,6 +30,9 @@
     <option value="terminal-offline">Terminal unavailable</option>
     <option value="server-error">Server failure</option>
     <option value="timeout">Network timeout</option>
+    <option value="payment-pending">Payment awaiting confirmation</option>
+    <option value="lost-checkout-reply">Lose checkout reply after order creation</option>
+    <option value="terminal-ambiguous">Terminal accepted request but reply was lost</option>
   </select>
   <label for="provider">Simulated terminal response</label>
   <select id="provider"><option value="square">Square</option><option value="teya">Teya</option></select>
@@ -38,6 +41,7 @@
 </section>
 <p>Changes apply to all kiosks connected to this development server. Ordering status refreshes within 15 seconds. Reopen the menu after changing failure scenarios. Reset also makes the test prize code TRIAL147 usable again.</p>
 <p>These tests do not verify physical terminal pairing, device touch accuracy, real payment acceptance, printers or Sunmi device management.</p>
+<p>To resolve a pending simulated payment, change back to Normal checkout without resetting counters. Never reset while testing recovery: a reset removes the simulation's saved attempts.</p>
 <script src="/kiosk-trial/panel.js"></script>
 </body>
 </html>

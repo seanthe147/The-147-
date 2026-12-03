@@ -3,6 +3,8 @@ import { createServer, type Server } from "node:http";
 import { logger } from "../lib/logger";
 import { publicSitemap } from "../public-pages";
 import { registerKioskReceiptRoute } from "../kiosk-receipts";
+import { registerKioskCheckoutRecovery } from "../kiosk-checkout-recovery";
+import { kioskAttemptStore } from "../kiosk-checkout-attempt-store";
 import { registerKioskMemberDiscountRoute, resolveKioskMemberDiscount, validKioskMemberQr } from "../kiosk-member-discount";
 import { parseTillPilot } from "../customer-till-code-core";
 import { randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
@@ -6916,7 +6918,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // payment.updated webhook (which atomically flips status pending→paid via
   // the existing handler around line 4030). Manager Mark Paid action
   // remains as a manual fallback for cases where the webhook is missed.
-  app.post("/api/orders/kiosk-checkout", async (req, res) => {
+  const kioskRecovery = registerKioskCheckoutRecovery(app, {
+    store: kioskAttemptStore,
+    getOrder: id => storage.getAppOrder(id),
+    limited: req => !checkRateLimit(`kiosk-recovery:${req.ip || req.socket.remoteAddress || "unknown"}`, 90, 60_000).allowed,
+    warn: message => logger.warn(message),
+  });
+  app.post("/api/orders/kiosk-checkout", kioskRecovery.guard, async (req, res) => {
     const ip = (req.ip || req.socket.remoteAddress || "unknown").toString();
     const rl = checkRateLimit(`kiosk-checkout:${ip}`, 10, 60_000);
     if (!rl.allowed) {
@@ -7073,6 +7081,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // portal (e.g. to keep the kiosk full-price during a busy event
       // without disabling the deal in Square itself).
       const kioskDealsEnabled = (await storage.getSetting("square_deals_kiosk_enabled")) !== "false";
+      await kioskRecovery.stage(res, "creating_order");
       const { orderId: squareOrderId, totalPence: squareTotalPence, orderDiscounts: appliedSquareDiscounts } =
         await square.createSquareOrderForCheckout(
           squareItems,
@@ -7109,6 +7118,14 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         ticketNumber,
         confirmationToken: receiptToken,
       });
+      const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
+      const recoveryResult = {
+        appOrderId: created.id, ticketNumber, receiptToken,
+        terminalCheckoutPushed: false, terminalProvider: activeTerminal,
+        fulfilment: fulfilmentDetails.fulfilment, tableNote, memberDiscountApplied,
+        ...(memberDiscountApplied ? { memberDiscountPercent: memberDiscount?.discountPercent } : {}),
+      };
+      await kioskRecovery.bindOrder(res, recoveryResult);
 
       // Optional: push the checkout to a paired Square Terminal so the
       // customer can tap their card right at the counter without staff
@@ -7138,6 +7155,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             storage.getSetting("teya_terminal_id"),
           ]);
           if (teyaEnabled === "true" && teyaStoreId && teyaTerminalId) {
+            await kioskRecovery.stage(res, "requesting_payment");
             const pr = await teya.createPaymentRequest({
               storeId: teyaStoreId,
               terminalId: teyaTerminalId,
@@ -7222,6 +7240,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           const enabled = await storage.getSetting("square_terminal_enabled");
           const deviceId = await storage.getSetting("square_terminal_device_id");
           if (enabled === "true" && deviceId) {
+            await kioskRecovery.stage(res, "requesting_payment");
             const idemRaw = `kiosk-terminal-${created.id}`;
             const checkout = await square.createTerminalCheckout({
               deviceId,
@@ -7239,24 +7258,20 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         console.warn(`[KIOSK] Order #${created.id} — terminal push failed:`, err?.message || err);
       }
 
-      // OPTION C invariant: an unpaid kiosk order must NEVER end up in the
-      // till's Pickup queue. If the terminal push didn't take (no response,
-      // device offline, etc.) we void the Square order and tell the kiosk
-      // to send the customer to the counter. The local app_order is also
-      // marked cancelled so it doesn't sit on the dashboard either.
+      // A missing terminal response is ambiguous: it may already be taking
+      // payment. Preserve the original order and its recovery capability.
       if (!terminalCheckoutPushed) {
-        try { await square.cancelSquareOrder(squareOrderId); } catch {}
-        try { await storage.updateAppOrderStatus(created.id, "cancelled"); } catch {}
-        console.warn(`[KIOSK] Order #${created.id} cancelled — terminal push didn't land (active=${activeTerminal})`);
-        return res.status(503).json({
-          message: "We couldn't reach the card terminal. Please order at the counter.",
-          terminalUnavailable: true,
+        // A lost provider response is NOT evidence that the terminal rejected
+        // payment. Preserve the order and attempt; never cancel or resend here.
+        logger.warn({ orderId: created.id }, "Kiosk terminal outcome requires reconciliation");
+        return res.status(202).json({
+          recoveryRequired: true,
+          message: "Please ask staff to check this payment. Do not pay again.",
         });
       }
 
       console.log(`[KIOSK] Order #${created.id} ticket #${ticketNumber} (${name}, ${tableNote}, £${(squareTotalPence / 100).toFixed(2)}) → Square ${squareOrderId} [${terminalProvider}-terminal]`);
       res.setHeader("Cache-Control", "no-store");
-      const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
       res.json({
         appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken,
         fulfilment: fulfilmentDetails.fulfilment, tableNote,

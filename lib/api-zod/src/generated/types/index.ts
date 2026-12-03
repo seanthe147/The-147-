@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './closeUnusedKioskAttempt200';
 export * from './customerAppleWalletPassLink';
 export * from './customerGoogleWalletPassLink';
 export * from './customerLoyaltyEnrollment';
@@ -20,6 +21,8 @@ export * from './getVenueOpeningHours200';
 export * from './getVenueOpeningHours200DaysItem';
 export * from './getVenueOpeningHours200DaysItemDay';
 export * from './healthStatus';
+export * from './kioskAttemptRequest';
+export * from './kioskCheckoutPending';
 export * from './kioskCheckoutRequest';
 export * from './kioskCheckoutRequestFulfilment';
 export * from './kioskCheckoutRequestItemsItem';
@@ -31,6 +34,9 @@ export * from './kioskReceiptLinesItem';
 export * from './kioskReceiptRequest';
 export * from './kioskReceiptStatus';
 export * from './kioskReceiptStatusStatus';
+export * from './kioskRecoveryState';
+export * from './kioskRecoveryStatePaymentStatus';
+export * from './kioskRecoveryStateState';
 export * from './membershipActionResult';
 export * from './membershipAutoRenew';
 export * from './membershipAutoRenewBillingFrequency';

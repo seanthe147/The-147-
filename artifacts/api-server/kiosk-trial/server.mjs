@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import pathUtil from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
+import { randomBytes, createHash } from "node:crypto";
 import { menu } from "./menu.mjs";
 import { createLiveMenuLoader } from "./live-menu.mjs";
 import { createOpeningHoursLoader } from "./opening-hours.mjs";
@@ -13,6 +14,7 @@ export const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
 export const scenarios = [
   "normal", "kitchen-closed", "bar-closed", "ordering-paused",
   "terminal-offline", "server-error", "timeout",
+  "payment-pending", "lost-checkout-reply", "terminal-ambiguous",
 ];
 
 const trialOpeningHours = {
@@ -37,10 +39,26 @@ export function createTrialServer({
   let ticket = 9000;
   let orderCount = 0;
   let redeemed = false;
+  const attempts = new Map();
+  const digest = value => createHash("sha256").update(value).digest("hex");
+  const pendingPayment = () => ["payment-pending", "lost-checkout-reply", "terminal-ambiguous"].includes(scenario);
+  const publicCheckout = result => {
+    if (!result || !pendingPayment()) return result;
+    const { receipt, ...pending } = result;
+    return pending;
+  };
   const sockets = new Set();
   const json = (res, status, body) => {
+    if (res.trialAttempt?.state === "processing") {
+      res.trialAttempt.state = status === 200 ? "accepted" : status === 202 ? "uncertain" : "rejected";
+      if (body.appOrderId) res.trialAttempt.result = body;
+    }
+    if (res.dropCheckoutReply && status === 200 && body.appOrderId) {
+      res.destroy();
+      return;
+    }
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify(body));
+    res.end(JSON.stringify(body.appOrderId ? publicCheckout(body) : body));
   };
   const status = () => ({
     enabled: scenario !== "ordering-paused",
@@ -82,7 +100,11 @@ export function createTrialServer({
           if (!(await stat(file)).isFile()) file = pathUtil.join(root, "index.html");
         } catch {
           if (pathUtil.extname(file)) return json(res, 404, { message: "Trial asset not found" });
-          file = pathUtil.join(root, "index.html");
+          // Static Expo trials cannot reliably hydrate a cold /menu route.
+          // Start at the root; the root payment provider restores any pending
+          // attempt before permitting another checkout.
+          res.writeHead(302, { Location: "/kiosk-trial/app/", "Cache-Control": "no-store" });
+          return res.end();
         }
         const mime = {
           ".html": "text/html; charset=utf-8", ".js": "text/javascript",
@@ -118,7 +140,7 @@ export function createTrialServer({
         }
         scenario = value.scenario;
         provider = value.provider;
-        if (value.reset === true) { orderCount = 0; redeemed = false; }
+        if (value.reset === true) { orderCount = 0; redeemed = false; attempts.clear(); }
         return json(res, 200, state());
       }
       if (!path.startsWith(`${API_PATH}/`)) return json(res, 404, { message: "Trial route not found" });
@@ -129,6 +151,38 @@ export function createTrialServer({
         const timer = setTimeout(() => json(res, 504, { message: "Simulated network timeout" }), 30_000);
         res.on("close", () => clearTimeout(timer));
         return;
+      }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-attempt`) {
+        const attemptToken = randomBytes(32).toString("hex");
+        attempts.set(digest(attemptToken), { state: "ready", result: null, requestHash: null });
+        return json(res, 200, { attemptToken });
+      }
+      if (req.method === "POST" && ["/orders/kiosk-recovery", "/orders/kiosk-attempt/close", "/orders/kiosk-receipt"]
+        .some(route => path === `${API_PATH}${route}`)) {
+        const value = await body(req);
+        if (path.endsWith("/kiosk-receipt")) {
+          const row = [...attempts.values()].find(a => a.result?.appOrderId === value.orderId &&
+            a.result?.receiptToken === value.receiptToken);
+          if (!row) return json(res, 404, { message: "Unknown simulated receipt" });
+          return json(res, 200, pendingPayment() ? { status: "pending" } : { status: "paid", receipt: row.result.receipt });
+        }
+        const row = typeof value.attemptToken === "string" && /^[a-f0-9]{64}$/.test(value.attemptToken)
+          ? attempts.get(digest(value.attemptToken)) : null;
+        if (!row) return json(res, 404, { message: "Unknown simulated attempt. Ask staff." });
+        if (path.endsWith("/close")) {
+          if (!["ready", "rejected", "closed"].includes(row.state)) {
+            return json(res, 409, { message: "Check the original payment. Do not pay again." });
+          }
+          row.state = "closed";
+          return json(res, 200, { closed: true });
+        }
+        return json(res, 200, {
+          state: row.state, paymentStatus: row.result && !pendingPayment() ? "paid" : "pending",
+          ...(row.result ? { checkout: publicCheckout(row.result) } : {}),
+          message: ["ready", "rejected", "closed"].includes(row.state)
+            ? "No card payment was requested. Return to your basket."
+            : "Check the original simulated payment. Do not pay again.",
+        });
       }
       if (req.method === "GET" && path === `${API_PATH}/menu`) {
         const currentMenu = await catalog(res);
@@ -158,6 +212,17 @@ export function createTrialServer({
       }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
         const value = await body(req);
+        const attempt = typeof value.attemptToken === "string" ? attempts.get(digest(value.attemptToken)) : null;
+        if (!attempt) return json(res, 428, { message: "A protected test checkout token is required" });
+        const requestHash = digest(JSON.stringify(value));
+        if (attempt.state !== "ready") {
+          if (attempt.requestHash && attempt.requestHash !== requestHash) return json(res, 409, { recoveryRequired: true });
+          if (attempt.state === "accepted") return json(res, 200, attempt.result);
+          return json(res, 202, { recoveryRequired: true, state: attempt.state });
+        }
+        attempt.state = "processing";
+        attempt.requestHash = requestHash;
+        res.trialAttempt = attempt;
         const fulfilment = value.fulfilment === undefined ? "table" : value.fulfilment;
         const table = typeof value.tableNumber === "string" ? value.tableNumber.trim() : "";
         if (fulfilment !== "table" && fulfilment !== "collect") {
@@ -216,9 +281,10 @@ export function createTrialServer({
         if (scenario === "terminal-offline") return json(res, 503, { terminalUnavailable: true, message: "Simulated terminal unavailable — no charge or real order was created" });
         orderCount++;
         const orderId = ++ticket;
-        // Only counters are kept in RAM. No names, phones or real orders are stored.
-        return json(res, 200, {
+        // Simulation-only capability/results; no names, phones, member codes or real orders.
+        const result = {
           appOrderId: orderId, ticketNumber: ticket, terminalCheckoutPushed: true,
+          receiptToken: randomBytes(32).toString("hex"),
           terminalProvider: provider, simulated: true, totalPence,
           fulfilment, tableNote: fulfilment === "collect" ? "COLLECT" : `Table ${table}`,
           ...(memberDiscountPercent ? { memberDiscountPercent } : {}),
@@ -227,7 +293,13 @@ export function createTrialServer({
             orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
             table: fulfilment === "collect" ? "COLLECT" : `Table ${table}`, totalPence, simulated: true, lines: receiptLines,
           },
-        });
+        };
+        if (scenario === "terminal-ambiguous") {
+          attempt.result = result;
+          return json(res, 202, { recoveryRequired: true, message: "Simulated terminal response lost. Do not pay again." });
+        }
+        res.dropCheckoutReply = scenario === "lost-checkout-reply";
+        return json(res, 200, result);
       }
       return json(res, 404, { message: "Trial route not found; live API fallback is disabled" });
     } catch {
