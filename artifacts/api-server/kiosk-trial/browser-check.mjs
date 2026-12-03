@@ -47,7 +47,7 @@ async function checkout(provider) {
   await click("Test burger");
   await click("Cheese");
   await page.getByText(/^Add to order/).click({ force: true });
-  await click("View Order");
+  await page.getByTestId("kiosk-checkout-open").click();
   await page.getByRole("button", { name: "Increase Test burger quantity", exact: true }).click();
   await page.getByRole("button", { name: "Decrease Test burger quantity", exact: true }).click();
   await click("Continue");
@@ -85,7 +85,7 @@ try {
   await click("Test drinks");
   await click("Test cola");
   await click("Pint");
-  await click("View Order");
+  await page.getByTestId("kiosk-checkout-open").click();
   await visible("Test cola — Pint");
   results.push("Cancelled modifiers reset; grouped variant selection passed");
 
@@ -94,7 +94,7 @@ try {
   await visible("Tap to Start Your Order");
   await click("Tap to Start Your Order");
   await visible("Test burger");
-  assert.equal(await page.getByText("View Order", { exact: true }).count(), 0);
+  assert.equal(await page.getByTestId("kiosk-checkout-open").getAttribute("aria-disabled"), "true");
   results.push("Idle reset dismissed checkout, returned to attract and cleared the cart");
 
   await control("kitchen-closed"); await start();

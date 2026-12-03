@@ -61,8 +61,7 @@ try {
   await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
   await page.getByText("Soft Drinks", { exact: true }).first().click({ force: true });
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
-  await page.getByText("View Order", { exact: true }).waitFor();
-  await activate(page.getByText("View Order", { exact: true }).last());
+  await activate(page.getByTestId("kiosk-checkout-open"));
   await activate(page.getByText("Continue", { exact: true }).last());
   await page.getByPlaceholder("First name").fill("Trial Member");
   await activate(page.getByRole("button", { name: "Scan member QR" }));
@@ -96,8 +95,7 @@ try {
   await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
   await activate(page.getByText("Soft Drinks", { exact: true }).first());
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
-  await page.getByText("View Order", { exact: true }).waitFor();
-  await activate(page.getByText("View Order", { exact: true }).last());
+  await activate(page.getByTestId("kiosk-checkout-open"));
   await page.waitForTimeout(21_000);
   assert.equal(await page.getByText("Would you like to continue?", { exact: true }).count(), 0);
   await page.waitForTimeout(10_000);
@@ -112,7 +110,7 @@ try {
   await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
   await activate(page.getByText("Soft Drinks", { exact: true }).first());
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
-  await activate(page.getByText("View Order", { exact: true }).last());
+  await activate(page.getByTestId("kiosk-checkout-open"));
   await page.waitForTimeout(31_000);
   await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
   await activate(page.getByTestId("idle-start-over"));

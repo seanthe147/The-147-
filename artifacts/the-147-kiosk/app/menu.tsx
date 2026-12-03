@@ -1,10 +1,10 @@
 /**
- * Menu screen — two-panel layout for the kiosk iPad.
+ * Menu screen — category list, product grid and live draft basket.
  *
  * Left sidebar: category list loaded from GET /api/menu
  * Right panel: item grid for the selected category
- * Top-right: cart badge → opens KioskCheckoutSheet
- * Bottom-left: back button → returns to attract screen
+ * Basket footer: checkout opens KioskCheckoutSheet.
+ * Header back button returns to attract screen.
  */
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
@@ -17,6 +17,7 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  useWindowDimensions,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { useQuery } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
 import { KioskIdlePrompt } from "@/components/KioskIdlePrompt";
+import { KioskBasket } from "@/components/KioskBasket";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
@@ -441,7 +443,7 @@ function ClosedBanner({ icon, title, subtitle, nextOpen, nextOpenLabel }: Closed
 export default function MenuScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { totalItems, addItem, getQuantity, clearCart } = useCart();
+  const { addItem, getQuantity, clearCart } = useCart();
   const { attractVisible, showAttract, resetIdle, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
   useEffect(() => {
     if (attractVisible) router.replace("/");
@@ -452,7 +454,10 @@ export default function MenuScreen() {
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   // Keep compact, consistent tile widths, including partially filled rows.
-  const columns = Math.max(1, Math.floor((gridWidth - 20) / 232));
+  // Four wide at the target landscape size; fewer only when the grid is narrow.
+  const { width: windowWidth } = useWindowDimensions();
+  const basketCompact = windowWidth < 1100;
+  const columns = gridWidth >= 900 ? 4 : gridWidth >= 640 ? 3 : gridWidth >= 420 ? 2 : 1;
   const tileWidth = Math.max(0, (gridWidth - 32 - (columns - 1) * 12) / columns);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
@@ -589,25 +594,7 @@ export default function MenuScreen() {
           <Text style={screenStyles.headerName}>The 147</Text>
         </View>
 
-        <Pressable
-          onPress={() => setCheckoutVisible(true)}
-          style={screenStyles.cartBtn}
-          disabled={totalItems === 0}
-        >
-          <Ionicons
-            name="cart"
-            size={26}
-            color={totalItems > 0 ? Colors.brand.gold : "rgba(255,255,255,0.4)"}
-          />
-          {totalItems > 0 && (
-            <View style={screenStyles.cartBadge}>
-              <Text style={screenStyles.cartBadgeText}>{totalItems}</Text>
-            </View>
-          )}
-          {totalItems > 0 && (
-            <Text style={screenStyles.cartLabel}>View Order</Text>
-          )}
-        </Pressable>
+        <View style={{ minWidth: 80 }} />
       </BlurView>
 
       {/* Body */}
@@ -626,6 +613,7 @@ export default function MenuScreen() {
           </Pressable>
         </View>
       ) : (
+        <View style={{ flex: 1, flexDirection: basketCompact ? "column" : "row" }}>
         <View style={screenStyles.body}>
           {/* Sidebar — frosted glass */}
           <BlurView intensity={20} tint="dark" style={screenStyles.sidebar}>
@@ -719,6 +707,12 @@ export default function MenuScreen() {
               </View>
             )}
           </View>
+        </View>
+        <KioskBasket
+          compact={basketCompact}
+          onInteract={resetIdle}
+          onCheckout={() => setCheckoutVisible(true)}
+        />
         </View>
       )}
 
