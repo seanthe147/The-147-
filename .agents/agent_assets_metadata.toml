@@ -198,3 +198,17 @@ mtime_ms = 1795480551402
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/16178128-5b72-4c66-b1e3-d3d933bc07ca/015f1997-b001-4ed6-a9a5-b331628658f6"
 storage_version_token = "1795480569179744"
 content_type = "image/png"
+
+[[outputs]]
+id = "gDLmdU4N_QdR0ONP0K-8M"
+uri = "file://generated-artifacts/qr/customer-app-preview.png"
+type = "image"
+title = "The 147 app — test QR code"
+description = "Scan with Expo Go to open the running development preview. This is not an App Store or Google Play download code."
+logical_id = "f3f5fbb6-0025-4be0-89b6-0271960992d0"
+content_hash = "sha256:defe42fcb89f2e346407681c8c6ad32e5f98bcf673b9464b2dfd961505dd1c9c"
+size = 4513
+mtime_ms = 1796388399051
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63/f3f5fbb6-0025-4be0-89b6-0271960992d0/339f5902-eb4c-4589-aed5-58dba4a3a43a"
+storage_version_token = "1796388403472973"
+content_type = "image/png"
