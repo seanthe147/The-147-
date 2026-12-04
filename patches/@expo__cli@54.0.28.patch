@@ -1,0 +1,26 @@
+diff --git a/build/src/utils/npm.js b/build/src/utils/npm.js
+index 3b13756da35effb57a4364a176dbb59d8211ee3a..e169dd6cebd729648cef77b3a1eee13bd3d46b27 100644
+--- a/build/src/utils/npm.js
++++ b/build/src/utils/npm.js
+@@ -184,12 +184,19 @@ async function extractNpmTarballAsync(stream, props) {
+     transformStream.on('data', (chunk)=>{
+         hash.update(chunk);
+     });
+-    await pipeline(stream, transformStream, (0, _tar().extract)({
++    // tar 8 consumes a WHATWG readable and returns a completion promise.
++    // Keep streaming/backpressure and the hash over the original archive.
++    const extraction = (0, _tar().extract)({
++        input: _stream().Readable.toWeb(transformStream),
+         cwd,
+         filter,
+         onentry: (0, _createFileTransform.createEntryResolver)(name),
+         strip: strip ?? 1
+-    }, fileList));
++    }, fileList);
++    await Promise.all([
++        pipeline(stream, transformStream),
++        extraction
++    ]);
+     return hash.digest('hex');
+ }
+ 

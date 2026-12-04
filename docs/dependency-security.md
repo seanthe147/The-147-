@@ -1,6 +1,93 @@
 # Dependency security maintenance
 
-Updated: 2026-11-16. Owner: The 147 project maintainers.
+## December 2026: six-family security remediation
+
+The 35 supplied findings all have fixed upstream releases. The active workspace
+lockfile now resolves these versions throughout the API server, both Expo apps,
+Metro and the mockup toolchain:
+
+| Package and installed replacement | Supplied findings resolved |
+| --- | --- |
+| `cross-spawn` 7.0.6 → **7.1.2** | GHSA-ghv9-86vm-4v8m (critical). Also resolves independently reported GHSA-m6qr-m48x-3xhh. The Windows-specific command escaping is tested directly; a Windows process run is not claimed. |
+| `ws` 6.2.4/6.2.6 → **6.2.7**, 7.5.11/7.5.13 → **7.5.14**, 8.21.0/8.22.0 → **8.23.1** | Six occurrences of GHSA-37g9-w4hg-h9qr; each stays within its consumer's major version. |
+| `tar` 7.5.22 → **8.1.0** | The 20 GHSA IDs below, including the medium finding. |
+| `joi` 17.13.4 → **17.13.9** | GHSA-4528-x5fx-h6hg, GHSA-6h2x-m376-mqjq, GHSA-6w3j-5fw6-r9vr, GHSA-gg4h-3hg2-grpc, GHSA-wr44-6hxh-3jwq. The passkit-generator consumer remains on its existing major version. |
+| `terser` 5.48.0/5.51.2 → **5.51.4** | Two occurrences of GHSA-6jpm-p5cq-9q44. |
+| `node-forge` 1.4.3 → **1.4.4** | GHSA-w73w-hhm4-q25p; direct API and transitive Wallet/Expo copies resolve to the same fixed version. |
+
+The 20 supplied tar findings are GHSA-25mm-r35j-6hgm,
+GHSA-3wwj-8j6r-q339, GHSA-4pf9-5fpx-xmr6,
+GHSA-6wwr-g865-f46r, GHSA-72fp-85cc-g945,
+GHSA-7c32-79xj-j3jp, GHSA-98v3-7xjr-fg83,
+GHSA-9hmx-4f52-v64x, GHSA-ffhw-4r4q-5cwv,
+GHSA-gvrf-jx37-rjv5, GHSA-hqgx-p3r3-2cfg,
+GHSA-jmj2-9c5q-vw73, GHSA-mhqm-9wj8-w7r4,
+GHSA-mpg7-vg3p-wc3m, GHSA-ph3c-p786-j4rp,
+GHSA-qv2w-fc3h-pm27, GHSA-rgjp-p5j7-w36x,
+GHSA-wpwg-r92p-fjjh, GHSA-xm6h-2993-3ch9 and
+GHSA-p96f-8xj2-g85p. The highest minimum patched version among them
+is 8.0.2. All are removed by the installed 8.1.0; none is suppressed.
+
+Sources: [cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr),
+[tar 8.0.2 minimum](https://github.com/advisories/GHSA-7c32-79xj-j3jp),
+[joi](https://github.com/advisories/GHSA-4528-x5fx-h6hg),
+[terser](https://github.com/advisories/GHSA-6jpm-p5cq-9q44),
+[node-forge](https://github.com/advisories/GHSA-w73w-hhm4-q25p).
+The remaining tar and joi ranges were checked against their respective
+individual GitHub advisories and the package manager's advisory report.
+
+### Expo's tar API compatibility
+
+Tar 8 changes stream extraction to `extract({ input: ReadableStream, ... })`
+and requires Node 22. The SDK 54 CLI is the only tar consumer in the active
+lockfile. Its two versions originally resolved tar 7; the kiosk now pins one
+SDK-matched CLI version and uses a narrowly version-scoped pnpm patch to adapt
+its streamed npm-template extraction. The patch preserves streaming,
+hashing, filters, selected files, and template path renaming. It does not
+change the kiosk or customer SDK/React Native runtime or Expo app identity.
+The SDK 54 trial and live build profiles select Node 22.19.0. The customer
+Expo CLI no longer depends on tar. Although a fixture extraction succeeded
+under locally available Node 20.20.0, tar 8 formally supports only Node 22+;
+do not treat that fixture as support for an unpinned Node 20 kiosk build.
+
+The customer and kiosk continue to resolve their own React/native runtimes.
+The existing image-size/Metro and deepmerge patches stay active, as does
+`minimumReleaseAge: 1440`. No new audit exclusions were added. The older
+deepmerge CVE exclusion remains tied to its independently tested local patch.
+
+### Checks for this remediation
+
+- The frozen pnpm install, OpenAPI generation, full workspace type checks,
+  release/privacy/membership fixture checks, Apple/Google Wallet fixtures,
+  kiosk simulation tests and noninteractive customer Expo dependency check passed.
+- The expanded security suite passed 28 tests: active lockfile version guard,
+  Windows escape-unit probe, WebSocket echo/ping and bounded pong behavior in
+  all three major versions, adversarial Joi and tar probes, Terser source-map
+  secrecy, RSA-key rejection, and an offline signed pass fixture, alongside
+  all previous security regressions.
+- Plain `pnpm audit` reported no known vulnerabilities. Its JSON report
+  contained **zero active advisories and zero metadata findings** on this
+  lockfile; this does not erase the version-only scan's independent
+  deepmerge finding on the locally patched version.
+- API bundling, customer web/Android JS exports, kiosk trial web export and
+  kiosk Android JS export with the existing `EAS_BUILD=1` workspace-watch
+  configuration passed, including actual Metro asset processing.
+- A kiosk Android export *without* the configured workspace-watch mode failed
+  before bundling because pnpm's virtual-store entry was outside Metro's
+  watched folders. Repeating it with the build-mode setting succeeded; this
+  was a configuration prerequisite, not evidence of a new package failure.
+  There was no native compilation, APK build, store submission, live payment
+  or physical-terminal test.
+
+For future updates, remove the SDK 54 CLI patch only after its template
+stream consumer natively supports tar 8, and retain a tar version whose Node
+requirement matches the actual kiosk build worker. Do not replace the
+major-scoped WebSocket overrides with a single incompatible global major.
+
+## Earlier remediation (2026-11-16)
+
+Owner: The 147 project maintainers.
 Review local patches and exceptions by 2026-12-16, or when their upstream packages release fixes.
 
 ## Current remediation

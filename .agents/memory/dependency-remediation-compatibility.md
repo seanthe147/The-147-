@@ -34,3 +34,18 @@ Also, filtering source keys alone misses poisoning while cloning a target.
 **How to apply:** Test every distributed runtime entrypoint with hostile values
 on both sides of a merge. Keep version-only scanner exceptions explicitly
 linked to the tested patch and remove both when an upstream fix is available.
+
+An upstream security fix may change the extraction contract even when the
+consuming CLI still declares the older major version. Adapt the consumer's
+streaming boundary rather than retaining a vulnerable archive parser solely
+to preserve its old stream API.
+
+**Why:** The maintained tar release moved from Node streams to web-readable
+input and requires Node 22; the older Expo CLI uses tar as a writable stream
+for template extraction. A version override alone would make that path fail
+even though normal app exports and type checks pass.
+
+**How to apply:** Confirm the real cloud build runtime before selecting the
+archive parser major. Exercise template extraction, checksum, rename/filter,
+selected files and stream-error behavior with a small offline fixture; avoid
+mistaking an Expo export for coverage of the template download path.
