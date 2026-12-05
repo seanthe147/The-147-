@@ -13,8 +13,10 @@
   manages that status in Square KDS, which already updates the tills.
 
 This document is a release handoff, not evidence of a production release.
-The live KDS check below has not been performed. Square Register scanner support
-remains unverified and is a separate hardware pilot; this release does not certify it.
+The live KDS check below has not been performed. The operator has now confirmed
+that the scanner works on the venue's Square Register. This is physical-hardware
+confirmation from the venue, not an automated compatibility certification; the
+scanner model and Register/POS versions have not been recorded.
 
 ### Software preparation acceptance
 

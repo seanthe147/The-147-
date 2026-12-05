@@ -6,8 +6,19 @@ description: Venue hardware confirmed for customer identification planning.
 The user confirmed that the venue uses Square Handheld and Square Register.
 
 The Register uses Square Restaurant POS with a cash drawer and printer, as
-reported by the user. On 30 November 2026 the user confirmed there is no external
-scanner yet. Its generation and POS version have not been established.
+reported by the user. The user subsequently confirmed: "The scanner with register
+is working perfect." This supersedes the earlier report of no external scanner.
+The user clarified that this is "the zebra scanner you recommended." The
+recommended candidate below was the Zebra DS9308 USB kit; the precise model/kit
+has not been independently read from the installed device. Register generation
+and POS version have not been established.
+
+**Why:** This is the user's confirmation from their physical Register, not an
+inference from accessory specifications or a browser simulation.
+
+**How to apply:** Treat the venue's Register scanner setup as user-confirmed
+working. Do not infer a scanner model, automatic discounts or age verification
+from this confirmation.
 
 The user clarified they have not tested the Honeywell Xenon 1900g. Square's UK
 accessory list appears to mark Xenon 1900 USB as Register-compatible, but a
