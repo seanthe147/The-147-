@@ -40,6 +40,7 @@ jobs:
             assert.equal(require("react/package.json").version, "19.1.0");
             assert.equal(require("react-native/package.json").version, "0.81.5");
             assert.equal(require("expo-updates/package.json").version, "29.0.20");
+            assert.equal(require("babel-preset-expo/package.json").version, "54.0.12");
             require("./scripts/validate-trial.cjs").validateTrial(process.env);
             console.log("Confirmed trial kiosk build-7 runtime and isolated API.");
             JS
