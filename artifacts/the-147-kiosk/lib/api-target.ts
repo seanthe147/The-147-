@@ -1,5 +1,11 @@
 export const TRIAL_API_PATH = "/kiosk-trial/api";
 
+export function resolveKioskMode(bundledMode: string | undefined, nativeChannel?: string | null): string | undefined {
+  // Native channel survives an OTA. A misconfigured update must not turn a
+  // trial binary into a live kiosk simply by omitting/changing its JS env.
+  return nativeChannel === "sunmi-trial" ? "trial" : bundledMode;
+}
+
 export function trialApiBase(configuredBase: string | undefined, browserOrigin?: string): string {
   // Validate the configured target even on web: never mask an unsafe build.
   if (!configuredBase) throw new Error("EXPO_PUBLIC_API_BASE_URL is not set");

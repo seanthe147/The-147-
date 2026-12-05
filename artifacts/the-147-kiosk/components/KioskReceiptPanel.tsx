@@ -10,9 +10,13 @@ import Colors from "@/constants/colors";
 type Props = {
   orderId: number; receiptToken?: string; testReceipt?: KioskReceipt;
   onBusyChange: (busy: boolean) => void;
+  /** Reports only authoritative server status (or a labelled simulated test receipt). */
+  onPaymentState?: (state: "paid" | "cancelled") => void;
 };
 
-export function KioskReceiptPanel({ orderId, receiptToken, testReceipt, onBusyChange }: Props) {
+export function KioskReceiptPanel({ orderId, receiptToken, testReceipt, onBusyChange, onPaymentState }: Props) {
+  const onPaymentStateRef = useRef(onPaymentState);
+  onPaymentStateRef.current = onPaymentState;
   const { resetIdle } = useKiosk();
   const [receipt, setReceipt] = useState<KioskReceipt | null>(null);
   const [message, setMessage] = useState(IS_TRIAL ? "Test checkout only — no charge." : "Waiting for payment confirmation…");
@@ -51,13 +55,14 @@ export function KioskReceiptPanel({ orderId, receiptToken, testReceipt, onBusyCh
       resetIdle();
       try {
         let value: KioskReceipt | undefined;
-        if (IS_TRIAL) {
-          if (!testReceipt?.simulated) throw new Error("Test receipt unavailable; no payment was taken.");
+        if (IS_TRIAL && testReceipt?.simulated === true && testReceipt.orderId === orderId) {
+          // Simulated receipt delivered with checkout/recovery (trial only).
           value = testReceipt;
         } else {
           if (!receiptToken) throw new Error("Receipt access unavailable. Please ask staff; do not pay again.");
-          // Keep the kiosk's shared trial-identity/route guard. Generated API
-          // response types are used, but a generic transport cannot bypass it.
+          // kioskFetch enforces the trial identity guard on POST before sending, and
+          // rejects responses lacking the trial header, so simulated data is only
+          // reachable from the verified isolated trial server.
           const response = await kioskFetch("POST", "/api/orders/kiosk-receipt", { orderId, receiptToken });
           if (!active) return;
           if (!response.ok) throw new Error("Could not confirm payment or load the receipt. Please ask staff; do not pay again.");
@@ -65,19 +70,23 @@ export function KioskReceiptPanel({ orderId, receiptToken, testReceipt, onBusyCh
           if (status.status === "cancelled") {
             setMessage("Order cancelled or refunded. No paid receipt will be printed. Please ask staff.");
             onBusyChange(false);
+            onPaymentStateRef.current?.("cancelled");
             return;
           }
           if (status.status === "paid") {
-            if (!status.receipt || status.receipt.simulated || status.receipt.orderId !== orderId) {
+            const r = status.receipt;
+            // Live must never accept a simulated receipt; trial must only accept simulated ones.
+            if (!r || r.orderId !== orderId || r.simulated !== IS_TRIAL) {
               throw new Error("Receipt verification failed. Please ask staff.");
             }
-            value = status.receipt;
+            value = r;
           }
         }
         if (!active) return;
         if (value) {
           setReceipt(value);
           onBusyChange(false);
+          onPaymentStateRef.current?.("paid");
           setMessage(value.simulated ? "Test receipt ready — no real payment." : "Payment confirmed. Receipt ready.");
           if (!IS_TRIAL && supportsSunmiPrinting() && !attempted.current) {
             attempted.current = true;
@@ -89,7 +98,7 @@ export function KioskReceiptPanel({ orderId, receiptToken, testReceipt, onBusyCh
       } catch (error) {
         if (!active) return;
         setMessage(error instanceof Error ? error.message : "Receipt unavailable. Please ask staff.");
-        if (!receiptToken && !IS_TRIAL) {
+        if (!receiptToken) {
           onBusyChange(false);
           return;
         }

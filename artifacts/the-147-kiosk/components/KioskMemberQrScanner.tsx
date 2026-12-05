@@ -35,8 +35,8 @@ export function KioskMemberQrScanner({
       <View style={styles.panel}>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.title}>Scan your member QR</Text>
-            <Text style={styles.subtitle}>Hold your code steady inside the frame.</Text>
+            <Text style={styles.title}>Member check in</Text>
+            <Text style={styles.subtitle}>Hold your member QR code steady inside the frame.</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close QR scanner" onPress={onClose} style={styles.close}>
             <Ionicons name="close" size={30} color={Colors.brand.white} />

@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL:-https://$REPLIT_DEV_DOMAIN/api} REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --localhost --port ${PORT:?PORT is required}",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:trial": "node --experimental-strip-types --test lib/api-target.test.mjs lib/alcohol-badges.test.mjs lib/receipt-format.test.mjs scripts/validate-trial.test.mjs scripts/trial-plugin.test.cjs scripts/metro-isolation.test.cjs",
+    "test:trial": "node --experimental-strip-types --test lib/api-target.test.mjs lib/alcohol-badges.test.mjs lib/receipt-format.test.mjs lib/menu-layout.test.mjs scripts/validate-trial.test.mjs scripts/trial-plugin.test.cjs scripts/metro-isolation.test.cjs scripts/fullscreen-config.test.cjs",
     "check:printer-native": "node scripts/check-printer-native.mjs",
+    "check:teya-compatibility": "node scripts/check-teya-compatibility.mjs",
+    "test:teya-compatibility": "node --test scripts/check-teya-compatibility.test.mjs",
     "trial:web": "node scripts/export-trial-web.mjs",
     "eas-build-pre-install": "node scripts/validate-trial.cjs",
     "update:production": "EAS_SKIP_AUTO_FINGERPRINT=1 eas update --channel production --message",
@@ -48,6 +50,7 @@
     "typescript": "~5.9.2"
   },
   "dependencies": {
-    "expo-camera": "~17.0.10"
+    "expo-camera": "~17.0.10",
+    "expo-navigation-bar": "~5.0.10"
   }
 }

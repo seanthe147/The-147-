@@ -1,10 +1,11 @@
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
+import * as Updates from "expo-updates";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
-import { assertTrialIdentity, resolveApiRoute, trialApiBase, validateApiBase } from "./api-target";
+import { assertTrialIdentity, resolveApiRoute, resolveKioskMode, trialApiBase, validateApiBase } from "./api-target";
 
-export const IS_TRIAL = process.env.EXPO_PUBLIC_KIOSK_MODE === "trial";
-const MODE = process.env.EXPO_PUBLIC_KIOSK_MODE;
+const MODE = resolveKioskMode(process.env.EXPO_PUBLIC_KIOSK_MODE, Platform.OS === "android" ? Updates.channel : null);
+export const IS_TRIAL = MODE === "trial";
 
 export function getApiUrl(): string {
   const apiBase = IS_TRIAL
@@ -86,6 +87,27 @@ async function fetchWithTimeout(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Short, bounded API reachability probe through the same routing/identity guard. Never throws. */
+export async function checkApiHealth(timeoutMs = 4000): Promise<boolean> {
+  try {
+    const base = getApiUrl();
+    const res = await fetchWithTimeout(resolveApiRoute(base, "/api/healthz", MODE), { redirect: "error", cache: "no-store" } as RequestInit, timeoutMs);
+    checkTrialHeader(res);
+    if (!res.ok) return false;
+    if (IS_TRIAL) assertTrialIdentity(await res.json());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Stable identity for persisted kiosk state: mode plus configured API base. */
+export function kioskStorageScope(): string {
+  let base = "unconfigured";
+  try { base = getApiUrl(); } catch {}
+  return `${IS_TRIAL ? "trial" : "live"}:${base}`;
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";

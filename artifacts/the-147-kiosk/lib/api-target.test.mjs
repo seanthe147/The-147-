@@ -1,4 +1,16 @@
-import { trialApiBase } from "./api-target.ts";
+import { trialApiBase, resolveKioskMode } from "./api-target.ts";
+
+test("native trial channel cannot become live through an OTA environment change", () => {
+  for (const bundledMode of ["trial", "live", "", undefined]) {
+    const mode = resolveKioskMode(bundledMode, "sunmi-trial");
+    assert.equal(mode, "trial");
+    assert.throws(() => validateApiBase("https://example.test/api", mode));
+    assert.equal(validateApiBase("https://example.test/kiosk-trial/api", mode), "https://example.test/kiosk-trial/api");
+  }
+  assert.equal(resolveKioskMode("live", "sunmi-live"), "live");
+  assert.equal(resolveKioskMode("trial", null), "trial"); // Web/Expo Go.
+  assert.equal(resolveKioskMode(undefined, null), undefined);
+});
 
 test("browser trial stays on its own origin while native keeps the configured target", () => {
   const configured = "https://dev.example.test/kiosk-trial/api";
@@ -13,7 +25,7 @@ import assert from "node:assert/strict";
 import { validateApiBase, resolveApiRoute, assertTrialIdentity } from "./api-target.ts";
 
 test("trial requests retain their isolated prefix for every kiosk API", () => {
-  for (const route of ["/api/menu", "/api/ordering-status", "/api/orders/kiosk-checkout", "/api/kiosk/redeem-prize-code"]) {
+  for (const route of ["/api/menu", "/api/opening-hours", "/api/ordering-status", "/api/orders/kiosk-checkout", "/api/kiosk/redeem-prize-code"]) {
     assert.equal(resolveApiRoute("https://example.test/kiosk-trial/api/", route, "trial"), `https://example.test/kiosk-trial${route}`);
   }
 });

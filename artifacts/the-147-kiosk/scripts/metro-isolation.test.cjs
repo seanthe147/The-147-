@@ -4,7 +4,7 @@ const path = require("node:path");
 const config = require("../metro.config");
 
 test("kiosk resolves its own React and native runtime, not a sibling app's peers", () => {
-  for (const name of ["react", "react-dom", "react-native", "react-native-web"]) {
+  for (const name of ["react", "react-dom", "react-native", "react-native-web", "@tanstack/react-query"]) {
     const result = config.resolver.resolveRequest({
       resolveRequest: (_context, target, platform) => ({ filePath: target, platform }),
     }, name, "android");

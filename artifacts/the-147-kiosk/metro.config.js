@@ -21,9 +21,10 @@ config.resolver = {
     path.resolve(workspaceRoot, "node_modules"),
   ],
   // The customer app uses a different Expo/React version. Peer dependencies in
-  // pnpm can otherwise resolve a second React instance and crash at useMemo.
+  // pnpm can otherwise resolve a second React or React Query instance, breaking
+  // hooks or separating generated-query hooks from the kiosk's provider.
   resolveRequest(context, moduleName, platform) {
-    const singleton = ["react", "react-dom", "react-native", "react-native-web"]
+    const singleton = ["react", "react-dom", "react-native", "react-native-web", "@tanstack/react-query"]
       .find(name => moduleName === name || moduleName.startsWith(`${name}/`));
     if (singleton) {
       const root = path.dirname(require.resolve(`${singleton}/package.json`, { paths: [projectRoot] }));

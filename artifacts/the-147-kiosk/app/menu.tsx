@@ -1,10 +1,10 @@
 /**
- * Menu screen — two-panel layout for the kiosk iPad.
+ * Menu screen — category list, product grid and live draft basket.
  *
  * Left sidebar: category list loaded from GET /api/menu
  * Right panel: item grid for the selected category
- * Top-right: cart badge → opens KioskCheckoutSheet
- * Bottom-left: back button → returns to attract screen
+ * Basket footer: checkout opens KioskCheckoutSheet.
+ * Header back button returns to attract screen.
  */
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import {
@@ -13,10 +13,10 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Modal,
   ActivityIndicator,
   FlatList,
   Image,
+  useWindowDimensions,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { useQuery } from "@tanstack/react-query";
@@ -26,6 +26,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCart } from "@/contexts/CartContext";
 import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
+import { KioskIdlePrompt } from "@/components/KioskIdlePrompt";
+import { KioskOptionsFrame } from "@/components/KioskOptionsFrame";
+import { getMenuLayout } from "@/lib/menu-layout";
+import { KioskBasket } from "@/components/KioskBasket";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
@@ -120,18 +124,16 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
   const totalMod = Object.values(selections).reduce((s, m) => s + m.price, 0);
 
   return (
-    <Modal visible={!!item} animationType="fade" transparent onRequestClose={onClose}>
-      <Pressable style={modStyles.backdrop} onPress={onClose}>
-        <Pressable style={modStyles.sheet} onPress={(e) => e.stopPropagation()}>
+    <KioskOptionsFrame onClose={onClose}>
           <View style={modStyles.header}>
-            <Text style={modStyles.itemName}>{item.name}</Text>
-            {item.description ? <Text style={modStyles.itemDesc}>{item.description}</Text> : null}
+            <Text style={modStyles.itemName} numberOfLines={2}>{item.name}</Text>
+            {item.description ? <Text style={modStyles.itemDesc} numberOfLines={2}>{item.description}</Text> : null}
             <Pressable testID="modifier-close" onPress={onClose} hitSlop={12} style={modStyles.closeBtn}>
               <Ionicons name="close" size={28} color="rgba(255,255,255,0.5)" />
             </Pressable>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+          <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 24 }}>
             {modifiers.map((list) => (
               <View key={list.id} style={modStyles.listSection}>
                 <Text style={modStyles.listName}>{list.name}</Text>
@@ -143,6 +145,7 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
                   return (
                     <Pressable
                       key={opt.id}
+                      testID={`modifier-option-${opt.id}`}
                       onPress={() => toggle(list, opt)}
                       style={[modStyles.option, sel && modStyles.optionSelected]}
                     >
@@ -163,15 +166,13 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
           </ScrollView>
 
           <View style={modStyles.footer}>
-            <Pressable style={modStyles.addBtn} onPress={handleAdd}>
+            <Pressable testID="modifier-add" style={modStyles.addBtn} onPress={handleAdd}>
               <Text style={modStyles.addBtnText}>
                 Add to order — {formatPrice(item.price + totalMod)}
               </Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </KioskOptionsFrame>
   );
 }
 
@@ -245,11 +246,9 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
   };
 
   return (
-    <Modal visible={!!item} animationType="fade" transparent onRequestClose={handleBack}>
-      <Pressable style={modStyles.backdrop} onPress={handleBack}>
-        <Pressable style={modStyles.sheet} onPress={(e) => e.stopPropagation()}>
+    <KioskOptionsFrame onClose={handleBack}>
           <View style={modStyles.header}>
-            <Text style={modStyles.itemName}>{item.name}</Text>
+            <Text style={modStyles.itemName} numberOfLines={2}>{item.name}</Text>
             {selectedVariant && (
               <Text style={modStyles.itemDesc}>{selectedVariant.variationName}</Text>
             )}
@@ -263,13 +262,14 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
           </View>
 
           {!selectedVariant ? (
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
+            <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
               <Text style={[modStyles.listName, { paddingHorizontal: 8, marginBottom: 4 }]}>
                 Choose your size
               </Text>
               {variants.map((v) => (
                 <Pressable
                   key={v.variationId}
+                  testID={`size-option-${v.variationId}`}
                   onPress={() => handlePickSize(v)}
                   disabled={!!v.soldOut}
                   style={[sizeStyles.option, v.soldOut && sizeStyles.optionSoldOut]}
@@ -291,7 +291,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
             </ScrollView>
           ) : (
             <>
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 24 }}>
                 {(selectedVariant.modifiers ?? []).map((list) => (
                   <View key={list.id} style={modStyles.listSection}>
                     <Text style={modStyles.listName}>{list.name}</Text>
@@ -303,6 +303,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
                       return (
                         <Pressable
                           key={opt.id}
+                          testID={`modifier-option-${opt.id}`}
                           onPress={() => toggleMod(list, opt)}
                           style={[modStyles.option, sel && modStyles.optionSelected]}
                         >
@@ -322,7 +323,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
                 ))}
               </ScrollView>
               <View style={modStyles.footer}>
-                <Pressable style={modStyles.addBtn} onPress={handleAddWithMods}>
+                <Pressable testID="size-modifier-add" style={modStyles.addBtn} onPress={handleAddWithMods}>
                   <Text style={modStyles.addBtnText}>
                     Add to order — {formatPrice(selectedVariant.price + totalMod)}
                   </Text>
@@ -330,9 +331,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
               </View>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </KioskOptionsFrame>
   );
 }
 
@@ -343,9 +342,10 @@ interface ItemCardProps {
   onPress: (item: MenuItem) => void;
   quantity: number;
   categoryClosed?: boolean;
+  narrow?: boolean;
 }
 
-function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
+function ItemCard({ item, onPress, quantity, categoryClosed, narrow }: ItemCardProps) {
   const isGrouped = !!(item.variants && item.variants.length > 1);
   const allSoldOut = isGrouped && item.variants!.every((v) => v.soldOut);
   const soldOut = isGrouped ? allSoldOut : !!item.soldOut;
@@ -370,9 +370,9 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
       ]}
     >
       {item.imageUrl ? (
-        <Image source={{ uri: item.imageUrl }} style={cardStyles.image} resizeMode="cover" />
+        <Image source={{ uri: item.imageUrl }} style={[cardStyles.image, narrow && { height: 88 }]} resizeMode="cover" />
       ) : (
-        <View style={[cardStyles.image, cardStyles.imagePlaceholder]}>
+        <View style={[cardStyles.image, cardStyles.imagePlaceholder, narrow && { height: 88 }]}>
           <Ionicons name="fast-food-outline" size={32} color="rgba(255,255,255,0.3)" />
         </View>
       )}
@@ -381,7 +381,7 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
           <Text style={cardStyles.soldOutBadgeText}>SOLD OUT</Text>
         </View>
       )}
-      <View style={cardStyles.body}>
+      <View style={[cardStyles.body, narrow && { padding: 7 }]}>
         <Text style={cardStyles.name} numberOfLines={2}>{item.name}</Text>
         {isGrouped ? (
           <Text style={cardStyles.variantHint} numberOfLines={1}>
@@ -390,8 +390,8 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
         ) : item.description ? (
           <Text style={cardStyles.desc} numberOfLines={2}>{item.description}</Text>
         ) : null}
-        <View style={cardStyles.footer}>
-          <Text style={[cardStyles.price, blocked && { color: "rgba(255,255,255,0.3)" }]}>
+        <View style={[cardStyles.footer, narrow && { flexWrap: "wrap", gap: 4 }]}>
+          <Text style={[cardStyles.price, narrow && { fontSize: 14 }, blocked && { color: "rgba(255,255,255,0.3)" }]}>
             {priceLabel()}
           </Text>
           {item.is18Plus && <View testID={`age-badge-${item.id}`} style={cardStyles.ageBadge}>
@@ -440,8 +440,8 @@ function ClosedBanner({ icon, title, subtitle, nextOpen, nextOpenLabel }: Closed
 export default function MenuScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { totalItems, addItem, getQuantity, clearCart } = useCart();
-  const { attractVisible, showAttract, resetIdle } = useKiosk();
+  const { addItem, getQuantity, clearCart } = useCart();
+  const { attractVisible, showAttract, resetIdle, idlePromptVisible, idleSecondsRemaining, endIdleSession } = useKiosk();
   useEffect(() => {
     if (attractVisible) router.replace("/");
   }, [attractVisible, router]);
@@ -450,12 +450,16 @@ export default function MenuScreen() {
   const [sizePickerItem, setSizePickerItem] = useState<MenuItem | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
-  // Keep compact, consistent tile widths, including partially filled rows.
-  const columns = Math.max(1, Math.floor((gridWidth - 20) / 232));
-  const tileWidth = Math.max(0, (gridWidth - 32 - (columns - 1) * 12) / columns);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { basketCompact, basketWidth, categoryWidth, columns, tileWidth } =
+    getMenuLayout(windowWidth, windowHeight, gridWidth);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
     queryKey: ["/api/menu"],
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
 
   const { data: orderingStatus } = useQuery<OrderingStatus>({
@@ -539,7 +543,7 @@ export default function MenuScreen() {
     router.replace("/");
   }, [clearCart, showAttract, router]);
 
-  const handleTouch = useCallback(() => resetIdle(), [resetIdle]);
+  const handleTouch = useCallback(() => { if (!idlePromptVisible) resetIdle(); }, [idlePromptVisible, resetIdle]);
 
   // Build the closed banner for the selected category (if any).
   const closedBanner = useMemo((): ClosedBannerProps | null => {
@@ -584,25 +588,7 @@ export default function MenuScreen() {
           <Text style={screenStyles.headerName}>The 147</Text>
         </View>
 
-        <Pressable
-          onPress={() => setCheckoutVisible(true)}
-          style={screenStyles.cartBtn}
-          disabled={totalItems === 0}
-        >
-          <Ionicons
-            name="cart"
-            size={26}
-            color={totalItems > 0 ? Colors.brand.gold : "rgba(255,255,255,0.4)"}
-          />
-          {totalItems > 0 && (
-            <View style={screenStyles.cartBadge}>
-              <Text style={screenStyles.cartBadgeText}>{totalItems}</Text>
-            </View>
-          )}
-          {totalItems > 0 && (
-            <Text style={screenStyles.cartLabel}>View Order</Text>
-          )}
-        </Pressable>
+        <View style={{ minWidth: 80 }} />
       </BlurView>
 
       {/* Body */}
@@ -621,9 +607,10 @@ export default function MenuScreen() {
           </Pressable>
         </View>
       ) : (
+        <View style={{ flex: 1, flexDirection: basketCompact ? "column" : "row" }}>
         <View style={screenStyles.body}>
           {/* Sidebar — frosted glass */}
-          <BlurView intensity={20} tint="dark" style={screenStyles.sidebar}>
+          <BlurView intensity={20} tint="dark" style={[screenStyles.sidebar, { width: categoryWidth }]}>
             <ScrollView showsVerticalScrollIndicator={false}>
               {allCategories.map((cat) => {
                 const active = cat.id === (selectedCategory?.id ?? null);
@@ -661,7 +648,7 @@ export default function MenuScreen() {
           </BlurView>
 
           {/* Item grid */}
-          <View style={screenStyles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+          <View testID="kiosk-product-grid" style={screenStyles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
             {selectedCategory ? (
               <FlatList
                 key={`${selectedCategory.id}-${columns}`}
@@ -674,6 +661,7 @@ export default function MenuScreen() {
                   <View style={{ width: tileWidth }}>
                     <ItemCard
                       item={item}
+                      narrow={tileWidth < 150}
                       onPress={handleItemPress}
                       quantity={
                         item.variants
@@ -715,6 +703,13 @@ export default function MenuScreen() {
             )}
           </View>
         </View>
+        <KioskBasket
+          compact={basketCompact}
+          sideWidth={basketWidth}
+          onInteract={resetIdle}
+          onCheckout={() => setCheckoutVisible(true)}
+        />
+        </View>
       )}
 
       {/* Modifier modal */}
@@ -738,6 +733,14 @@ export default function MenuScreen() {
         visible={checkoutVisible}
         onClose={() => setCheckoutVisible(false)}
       />
+      {!checkoutVisible && (
+        <KioskIdlePrompt
+          visible={idlePromptVisible}
+          secondsRemaining={idleSecondsRemaining}
+          onContinue={resetIdle}
+          onStartOver={endIdleSession}
+        />
+      )}
     </Pressable>
   );
 }
@@ -1096,26 +1099,6 @@ const bannerStyles = StyleSheet.create({
 });
 
 const modStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheet: {
-    backgroundColor: "rgba(12,24,44,0.95)",
-    borderRadius: 24,
-    overflow: "hidden",
-    width: "85%",
-    maxWidth: 560,
-    maxHeight: "82%",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-    shadowColor: "#000",
-    shadowOpacity: 0.6,
-    shadowRadius: 40,
-    elevation: 24,
-  },
   header: {
     padding: 24,
     borderBottomWidth: 1,
