@@ -10,9 +10,14 @@ import {
   useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
+  QueryClient,
   QueryFunction,
   QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -20,17 +25,25 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CloseUnusedKioskAttempt200,
   CustomerAppleWalletPassLink,
   CustomerGoogleWalletPassLink,
+  CustomerLoyaltyEnrollment,
   CustomerTillCode,
   DownloadCustomerAppleWalletPassParams,
   GetMembershipDirectoryPageParams,
   GetMembershipPosCatalog200,
   GetMembershipPosPurchases200,
   GetUpdatedCustomerWalletPassesParams,
+  GetVenueOpeningHours200,
   HealthStatus,
+  KioskAttemptRequest,
+  KioskCheckoutPending,
+  KioskCheckoutRequest,
+  KioskCheckoutResult,
   KioskReceiptRequest,
   KioskReceiptStatus,
+  KioskRecoveryState,
   MembershipActionResult,
   MembershipAutoRenew,
   MembershipBilling,
@@ -42,6 +55,7 @@ import type {
   MembershipPosImport,
   MembershipReactivation,
   OpenCustomerGoogleWalletPassParams,
+  OpeningHoursSettings,
   StaffMembershipChange,
   VipUpgradeCheckoutAction,
   VipUpgradeCheckoutResult,
@@ -76,6 +90,634 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetVenueOpeningHoursUrl = () => {
+
+
+
+
+  return `/api/opening-hours`
+}
+
+/**
+ * @summary Read the public weekly opening-hours schedule
+ */
+export const getVenueOpeningHours = async ( options?: Parameters<typeof customFetch>[1]): Promise<GetVenueOpeningHours200> => {
+
+  return customFetch<GetVenueOpeningHours200>(getGetVenueOpeningHoursUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetVenueOpeningHoursQueryKey = () => {
+    return [
+    `/api/opening-hours`
+    ] as const;
+    }
+
+
+export const getGetVenueOpeningHoursQueryOptions = <TData = Awaited<ReturnType<typeof getVenueOpeningHours>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVenueOpeningHoursQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVenueOpeningHours>>> = ({ signal }) => getVenueOpeningHours({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetVenueOpeningHoursQueryResult = NonNullable<Awaited<ReturnType<typeof getVenueOpeningHours>>>
+export type GetVenueOpeningHoursQueryError = ErrorType<void>
+
+
+export function useGetVenueOpeningHours<TData = Awaited<ReturnType<typeof getVenueOpeningHours>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVenueOpeningHours>>,
+          TError,
+          Awaited<ReturnType<typeof getVenueOpeningHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVenueOpeningHours<TData = Awaited<ReturnType<typeof getVenueOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVenueOpeningHours>>,
+          TError,
+          Awaited<ReturnType<typeof getVenueOpeningHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetVenueOpeningHours<TData = Awaited<ReturnType<typeof getVenueOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read the public weekly opening-hours schedule
+ */
+
+export function useGetVenueOpeningHours<TData = Awaited<ReturnType<typeof getVenueOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getVenueOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetVenueOpeningHoursQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetStaffOpeningHoursUrl = () => {
+
+
+
+
+  return `/api/staff/opening-hours`
+}
+
+/**
+ * @summary Read manager-editable weekly opening-hours groups
+ */
+export const getStaffOpeningHours = async ( options?: Parameters<typeof customFetch>[1]): Promise<OpeningHoursSettings> => {
+
+  return customFetch<OpeningHoursSettings>(getGetStaffOpeningHoursUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStaffOpeningHoursQueryKey = () => {
+    return [
+    `/api/staff/opening-hours`
+    ] as const;
+    }
+
+
+export const getGetStaffOpeningHoursQueryOptions = <TData = Awaited<ReturnType<typeof getStaffOpeningHours>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStaffOpeningHoursQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStaffOpeningHours>>> = ({ signal }) => getStaffOpeningHours({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStaffOpeningHoursQueryResult = NonNullable<Awaited<ReturnType<typeof getStaffOpeningHours>>>
+export type GetStaffOpeningHoursQueryError = ErrorType<void>
+
+
+export function useGetStaffOpeningHours<TData = Awaited<ReturnType<typeof getStaffOpeningHours>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStaffOpeningHours>>,
+          TError,
+          Awaited<ReturnType<typeof getStaffOpeningHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStaffOpeningHours<TData = Awaited<ReturnType<typeof getStaffOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStaffOpeningHours>>,
+          TError,
+          Awaited<ReturnType<typeof getStaffOpeningHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStaffOpeningHours<TData = Awaited<ReturnType<typeof getStaffOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read manager-editable weekly opening-hours groups
+ */
+
+export function useGetStaffOpeningHours<TData = Awaited<ReturnType<typeof getStaffOpeningHours>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffOpeningHours>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStaffOpeningHoursQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateStaffOpeningHoursUrl = () => {
+
+
+
+
+  return `/api/staff/opening-hours`
+}
+
+/**
+ * @summary Update the shared weekly opening-hours groups
+ */
+export const updateStaffOpeningHours = async (openingHoursSettings: OpeningHoursSettings, options?: Parameters<typeof customFetch>[1]): Promise<OpeningHoursSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OpeningHoursSettings>(getUpdateStaffOpeningHoursUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(openingHoursSettings)
+  }
+);}
+
+
+
+
+
+export const getUpdateStaffOpeningHoursMutationKey = () => ['updateStaffOpeningHours'] as const;
+
+export const getUpdateStaffOpeningHoursMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStaffOpeningHours>>, TError,UpdateStaffOpeningHoursMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStaffOpeningHours>>, TError,UpdateStaffOpeningHoursMutationVariables, TContext> => {
+
+const mutationKey = getUpdateStaffOpeningHoursMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStaffOpeningHours>>, UpdateStaffOpeningHoursMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateStaffOpeningHours(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStaffOpeningHoursMutationResult = NonNullable<Awaited<ReturnType<typeof updateStaffOpeningHours>>>
+    export type UpdateStaffOpeningHoursMutationBody = BodyType<OpeningHoursSettings>
+    export type UpdateStaffOpeningHoursMutationError = ErrorType<void>
+    export type UpdateStaffOpeningHoursMutationVariables = {data: BodyType<OpeningHoursSettings>}
+
+    /**
+ * @summary Update the shared weekly opening-hours groups
+ */
+export const useUpdateStaffOpeningHours = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStaffOpeningHours>>, TError,UpdateStaffOpeningHoursMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateStaffOpeningHours>>,
+        TError,
+        UpdateStaffOpeningHoursMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateStaffOpeningHoursMutationOptions(options), queryClient);
+    }
+
+export const getCreateKioskAttemptUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-attempt`
+}
+
+/**
+ * @summary Reserve a single-use checkout capability before any order or payment
+ */
+export const createKioskAttempt = async ( options?: Parameters<typeof customFetch>[1]): Promise<KioskAttemptRequest> => {
+
+  return customFetch<KioskAttemptRequest>(getCreateKioskAttemptUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateKioskAttemptMutationKey = () => ['createKioskAttempt'] as const;
+
+export const getCreateKioskAttemptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext> => {
+
+const mutationKey = getCreateKioskAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createKioskAttempt>>, void> = () => {
+
+
+          return  createKioskAttempt(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateKioskAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof createKioskAttempt>>>
+
+    export type CreateKioskAttemptMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Reserve a single-use checkout capability before any order or payment
+ */
+export const useCreateKioskAttempt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskAttempt>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createKioskAttempt>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateKioskAttemptMutationOptions(options), queryClient);
+    }
+
+export const getRecoverKioskCheckoutUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-recovery`
+}
+
+/**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const recoverKioskCheckout = async (kioskAttemptRequest: KioskAttemptRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskRecoveryState> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KioskRecoveryState>(getRecoverKioskCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskAttemptRequest)
+  }
+);}
+
+
+
+
+
+export const getRecoverKioskCheckoutMutationKey = () => ['recoverKioskCheckout'] as const;
+
+export const getRecoverKioskCheckoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getRecoverKioskCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recoverKioskCheckout>>, RecoverKioskCheckoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recoverKioskCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecoverKioskCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof recoverKioskCheckout>>>
+    export type RecoverKioskCheckoutMutationBody = BodyType<KioskAttemptRequest>
+    export type RecoverKioskCheckoutMutationError = ErrorType<void>
+    export type RecoverKioskCheckoutMutationVariables = {data: BodyType<KioskAttemptRequest>}
+
+    /**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const useRecoverKioskCheckout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recoverKioskCheckout>>, TError,RecoverKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recoverKioskCheckout>>,
+        TError,
+        RecoverKioskCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecoverKioskCheckoutMutationOptions(options), queryClient);
+    }
+
+export const getCloseUnusedKioskAttemptUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-attempt/close`
+}
+
+/**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const closeUnusedKioskAttempt = async (kioskAttemptRequest: KioskAttemptRequest, options?: Parameters<typeof customFetch>[1]): Promise<CloseUnusedKioskAttempt200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CloseUnusedKioskAttempt200>(getCloseUnusedKioskAttemptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskAttemptRequest)
+  }
+);}
+
+
+
+
+
+export const getCloseUnusedKioskAttemptMutationKey = () => ['closeUnusedKioskAttempt'] as const;
+
+export const getCloseUnusedKioskAttemptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext> => {
+
+const mutationKey = getCloseUnusedKioskAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, CloseUnusedKioskAttemptMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  closeUnusedKioskAttempt(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseUnusedKioskAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>>
+    export type CloseUnusedKioskAttemptMutationBody = BodyType<KioskAttemptRequest>
+    export type CloseUnusedKioskAttemptMutationError = ErrorType<void>
+    export type CloseUnusedKioskAttemptMutationVariables = {data: BodyType<KioskAttemptRequest>}
+
+    /**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const useCloseUnusedKioskAttempt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeUnusedKioskAttempt>>, TError,CloseUnusedKioskAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof closeUnusedKioskAttempt>>,
+        TError,
+        CloseUnusedKioskAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseUnusedKioskAttemptMutationOptions(options), queryClient);
+    }
+
+export const getCreateKioskCheckoutUrl = () => {
+
+
+
+
+  return `/api/orders/kiosk-checkout`
+}
+
+/**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const createKioskCheckout = async (kioskCheckoutRequest: KioskCheckoutRequest, options?: Parameters<typeof customFetch>[1]): Promise<KioskCheckoutResult | KioskCheckoutPending> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<KioskCheckoutResult | KioskCheckoutPending>(getCreateKioskCheckoutUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(kioskCheckoutRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateKioskCheckoutMutationKey = () => ['createKioskCheckout'] as const;
+
+export const getCreateKioskCheckoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext> => {
+
+const mutationKey = getCreateKioskCheckoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createKioskCheckout>>, CreateKioskCheckoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createKioskCheckout(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateKioskCheckoutMutationResult = NonNullable<Awaited<ReturnType<typeof createKioskCheckout>>>
+    export type CreateKioskCheckoutMutationBody = BodyType<KioskCheckoutRequest>
+    export type CreateKioskCheckoutMutationError = ErrorType<void>
+    export type CreateKioskCheckoutMutationVariables = {data: BodyType<KioskCheckoutRequest>}
+
+    /**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const useCreateKioskCheckout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createKioskCheckout>>, TError,CreateKioskCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createKioskCheckout>>,
+        TError,
+        CreateKioskCheckoutMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateKioskCheckoutMutationOptions(options), queryClient);
+    }
 
 export const getGetKioskReceiptUrl = () => {
 
@@ -156,13 +798,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useGetKioskReceipt = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getKioskReceipt>>, TError,GetKioskReceiptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof getKioskReceipt>>,
         TError,
         GetKioskReceiptMutationVariables,
         TContext
       > => {
-      return useMutation(getGetKioskReceiptMutationOptions(options));
+      return useMutation(getGetKioskReceiptMutationOptions(options), queryClient);
     }
 
 export const getRegisterCustomerWalletDeviceUrl = (deviceLibraryIdentifier: string,
@@ -249,13 +891,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useRegisterCustomerWalletDevice = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerCustomerWalletDevice>>, TError,RegisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof registerCustomerWalletDevice>>,
         TError,
         RegisterCustomerWalletDeviceMutationVariables,
         TContext
       > => {
-      return useMutation(getRegisterCustomerWalletDeviceMutationOptions(options));
+      return useMutation(getRegisterCustomerWalletDeviceMutationOptions(options), queryClient);
     }
 
 export const getUnregisterCustomerWalletDeviceUrl = (deviceLibraryIdentifier: string,
@@ -327,13 +969,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useUnregisterCustomerWalletDevice = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>, TError,UnregisterCustomerWalletDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof unregisterCustomerWalletDevice>>,
         TError,
         UnregisterCustomerWalletDeviceMutationVariables,
         TContext
       > => {
-      return useMutation(getUnregisterCustomerWalletDeviceMutationOptions(options));
+      return useMutation(getUnregisterCustomerWalletDeviceMutationOptions(options), queryClient);
     }
 
 export const getGetUpdatedCustomerWalletPassesUrl = (deviceLibraryIdentifier: string,
@@ -384,7 +1026,7 @@ export const getGetUpdatedCustomerWalletPassesQueryKey = (deviceLibraryIdentifie
 
 export const getGetUpdatedCustomerWalletPassesQueryOptions = <TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(deviceLibraryIdentifier: string,
     passTypeIdentifier: 'pass.uk.co.the147.customer',
-    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -399,13 +1041,43 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: deviceLibraryIdentifier !== null && deviceLibraryIdentifier !== undefined && passTypeIdentifier !== null && passTypeIdentifier !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: deviceLibraryIdentifier !== null && deviceLibraryIdentifier !== undefined && passTypeIdentifier !== null && passTypeIdentifier !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetUpdatedCustomerWalletPassesQueryResult = NonNullable<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>>
 export type GetUpdatedCustomerWalletPassesQueryError = ErrorType<void>
 
 
+export function useGetUpdatedCustomerWalletPasses<TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(
+ deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params: undefined |  GetUpdatedCustomerWalletPassesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>,
+          TError,
+          Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetUpdatedCustomerWalletPasses<TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(
+ deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>,
+          TError,
+          Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetUpdatedCustomerWalletPasses<TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(
+ deviceLibraryIdentifier: string,
+    passTypeIdentifier: 'pass.uk.co.the147.customer',
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary List changed passes using the unguessable device library identifier
  */
@@ -413,13 +1085,13 @@ export type GetUpdatedCustomerWalletPassesQueryError = ErrorType<void>
 export function useGetUpdatedCustomerWalletPasses<TData = Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError = ErrorType<void>>(
  deviceLibraryIdentifier: string,
     passTypeIdentifier: 'pass.uk.co.the147.customer',
-    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+    params?: GetUpdatedCustomerWalletPassesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getUpdatedCustomerWalletPasses>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetUpdatedCustomerWalletPassesQueryOptions(deviceLibraryIdentifier,passTypeIdentifier,params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -467,7 +1139,7 @@ export const getDownloadUpdatedCustomerWalletPassQueryKey = (passTypeIdentifier:
 
 
 export const getDownloadUpdatedCustomerWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(passTypeIdentifier: 'pass.uk.co.the147.customer',
-    serialNumber: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+    serialNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -482,26 +1154,53 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: passTypeIdentifier !== null && passTypeIdentifier !== undefined && serialNumber !== null && serialNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: passTypeIdentifier !== null && passTypeIdentifier !== undefined && serialNumber !== null && serialNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type DownloadUpdatedCustomerWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>>
 export type DownloadUpdatedCustomerWalletPassQueryError = ErrorType<void>
 
 
+export function useDownloadUpdatedCustomerWalletPass<TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(
+ passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadUpdatedCustomerWalletPass<TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(
+ passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadUpdatedCustomerWalletPass<TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(
+ passTypeIdentifier: 'pass.uk.co.the147.customer',
+    serialNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Download an updated signed pass using pass-scoped ApplePass authorization
  */
 
 export function useDownloadUpdatedCustomerWalletPass<TData = Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError = ErrorType<void>>(
  passTypeIdentifier: 'pass.uk.co.the147.customer',
-    serialNumber: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+    serialNumber: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadUpdatedCustomerWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDownloadUpdatedCustomerWalletPassQueryOptions(passTypeIdentifier,serialNumber,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -591,13 +1290,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  */
 export const useReceiveCustomerWalletLog = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveCustomerWalletLog>>, TError,ReceiveCustomerWalletLogMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof receiveCustomerWalletLog>>,
         TError,
         ReceiveCustomerWalletLogMutationVariables,
         TContext
       > => {
-      return useMutation(getReceiveCustomerWalletLogMutationOptions(options));
+      return useMutation(getReceiveCustomerWalletLogMutationOptions(options), queryClient);
     }
 
 export const getGetCustomerTillCodeUrl = () => {
@@ -630,7 +1329,7 @@ export const getGetCustomerTillCodeQueryKey = () => {
     }
 
 
-export const getGetCustomerTillCodeQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetCustomerTillCodeQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -645,22 +1344,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetCustomerTillCodeQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerTillCode>>>
 export type GetCustomerTillCodeQueryError = ErrorType<void>
 
 
+export function useGetCustomerTillCode<TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerTillCode>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerTillCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCustomerTillCode<TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerTillCode>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerTillCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetCustomerTillCode<TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetCustomerTillCode<TData = Awaited<ReturnType<typeof getCustomerTillCode>>, TError = ErrorType<void>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerTillCode>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetCustomerTillCodeQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -730,13 +1453,87 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useProvisionCustomerTillCode = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof provisionCustomerTillCode>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof provisionCustomerTillCode>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getProvisionCustomerTillCodeMutationOptions(options));
+      return useMutation(getProvisionCustomerTillCodeMutationOptions(options), queryClient);
+    }
+
+export const getEnrollCustomerInLoyaltyUrl = () => {
+
+
+
+
+  return `/api/loyalty/me/enroll`
+}
+
+/**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const enrollCustomerInLoyalty = async ( options?: Parameters<typeof customFetch>[1]): Promise<CustomerLoyaltyEnrollment> => {
+
+  return customFetch<CustomerLoyaltyEnrollment>(getEnrollCustomerInLoyaltyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEnrollCustomerInLoyaltyMutationKey = () => ['enrollCustomerInLoyalty'] as const;
+
+export const getEnrollCustomerInLoyaltyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext> => {
+
+const mutationKey = getEnrollCustomerInLoyaltyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, void> = () => {
+
+
+          return  enrollCustomerInLoyalty(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnrollCustomerInLoyaltyMutationResult = NonNullable<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>>
+
+    export type EnrollCustomerInLoyaltyMutationError = ErrorType<void>
+
+
+    /**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const useEnrollCustomerInLoyalty = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enrollCustomerInLoyalty>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof enrollCustomerInLoyalty>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getEnrollCustomerInLoyaltyMutationOptions(options), queryClient);
     }
 
 export const getCreateCustomerAppleWalletPassLinkUrl = () => {
@@ -798,13 +1595,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useCreateCustomerAppleWalletPassLink = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createCustomerAppleWalletPassLink>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getCreateCustomerAppleWalletPassLinkMutationOptions(options));
+      return useMutation(getCreateCustomerAppleWalletPassLinkMutationOptions(options), queryClient);
     }
 
 export const getCreateCustomerGoogleWalletPassLinkUrl = () => {
@@ -866,13 +1663,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useCreateCustomerGoogleWalletPassLink = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createCustomerGoogleWalletPassLink>>,
         TError,
         void,
         TContext
       > => {
-      return useMutation(getCreateCustomerGoogleWalletPassLinkMutationOptions(options));
+      return useMutation(getCreateCustomerGoogleWalletPassLinkMutationOptions(options), queryClient);
     }
 
 export const getDownloadCustomerAppleWalletPassUrl = (params: DownloadCustomerAppleWalletPassParams,) => {
@@ -912,7 +1709,7 @@ export const getDownloadCustomerAppleWalletPassQueryKey = (params?: DownloadCust
     }
 
 
-export const getDownloadCustomerAppleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(params: DownloadCustomerAppleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getDownloadCustomerAppleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(params: DownloadCustomerAppleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -927,22 +1724,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type DownloadCustomerAppleWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>>
 export type DownloadCustomerAppleWalletPassQueryError = ErrorType<void>
 
 
+export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(
+ params: DownloadCustomerAppleWalletPassParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(
+ params: DownloadCustomerAppleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(
+ params: DownloadCustomerAppleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useDownloadCustomerAppleWalletPass<TData = Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError = ErrorType<void>>(
- params: DownloadCustomerAppleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: DownloadCustomerAppleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadCustomerAppleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDownloadCustomerAppleWalletPassQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -990,7 +1811,7 @@ export const getOpenCustomerGoogleWalletPassQueryKey = (params?: OpenCustomerGoo
     }
 
 
-export const getOpenCustomerGoogleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(params: OpenCustomerGoogleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getOpenCustomerGoogleWalletPassQueryOptions = <TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(params: OpenCustomerGoogleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1005,22 +1826,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type OpenCustomerGoogleWalletPassQueryResult = NonNullable<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>>
 export type OpenCustomerGoogleWalletPassQueryError = ErrorType<void>
 
 
+export function useOpenCustomerGoogleWalletPass<TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(
+ params: OpenCustomerGoogleWalletPassParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenCustomerGoogleWalletPass<TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(
+ params: OpenCustomerGoogleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>,
+          TError,
+          Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useOpenCustomerGoogleWalletPass<TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(
+ params: OpenCustomerGoogleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useOpenCustomerGoogleWalletPass<TData = Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError = ErrorType<void>>(
- params: OpenCustomerGoogleWalletPassParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params: OpenCustomerGoogleWalletPassParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof openCustomerGoogleWalletPass>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getOpenCustomerGoogleWalletPassQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1068,7 +1913,7 @@ export const getGetMembershipDirectoryPageQueryKey = (params?: GetMembershipDire
     }
 
 
-export const getGetMembershipDirectoryPageQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(params?: GetMembershipDirectoryPageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMembershipDirectoryPageQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(params?: GetMembershipDirectoryPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1083,22 +1928,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetMembershipDirectoryPageQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipDirectoryPage>>>
 export type GetMembershipDirectoryPageQueryError = ErrorType<void>
 
 
+export function useGetMembershipDirectoryPage<TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(
+ params: undefined |  GetMembershipDirectoryPageParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipDirectoryPage>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipDirectoryPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipDirectoryPage<TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(
+ params?: GetMembershipDirectoryPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipDirectoryPage>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipDirectoryPage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipDirectoryPage<TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(
+ params?: GetMembershipDirectoryPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetMembershipDirectoryPage<TData = Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError = ErrorType<void>>(
- params?: GetMembershipDirectoryPageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ params?: GetMembershipDirectoryPageParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipDirectoryPage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMembershipDirectoryPageQueryOptions(params,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1182,13 +2051,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useEnableMembershipAutoRenew = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof enableMembershipAutoRenew>>, TError,EnableMembershipAutoRenewMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof enableMembershipAutoRenew>>,
         TError,
         EnableMembershipAutoRenewMutationVariables,
         TContext
       > => {
-      return useMutation(getEnableMembershipAutoRenewMutationOptions(options));
+      return useMutation(getEnableMembershipAutoRenewMutationOptions(options), queryClient);
     }
 
 export const getGetMembershipPosCatalogUrl = () => {
@@ -1221,7 +2090,7 @@ export const getGetMembershipPosCatalogQueryKey = () => {
     }
 
 
-export const getGetMembershipPosCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMembershipPosCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1236,22 +2105,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetMembershipPosCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipPosCatalog>>>
 export type GetMembershipPosCatalogQueryError = ErrorType<void>
 
 
+export function useGetMembershipPosCatalog<TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipPosCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipPosCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipPosCatalog<TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipPosCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipPosCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipPosCatalog<TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetMembershipPosCatalog<TData = Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError = ErrorType<void>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMembershipPosCatalogQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1292,7 +2185,7 @@ export const getGetMembershipPosPurchasesQueryKey = () => {
     }
 
 
-export const getGetMembershipPosPurchasesQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMembershipPosPurchasesQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1307,22 +2200,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetMembershipPosPurchasesQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipPosPurchases>>>
 export type GetMembershipPosPurchasesQueryError = ErrorType<void>
 
 
+export function useGetMembershipPosPurchases<TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipPosPurchases>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipPosPurchases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipPosPurchases<TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipPosPurchases>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipPosPurchases>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipPosPurchases<TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetMembershipPosPurchases<TData = Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError = ErrorType<void>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipPosPurchases>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMembershipPosPurchasesQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1406,13 +2323,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useImportMembershipPosPurchase = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importMembershipPosPurchase>>, TError,ImportMembershipPosPurchaseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof importMembershipPosPurchase>>,
         TError,
         ImportMembershipPosPurchaseMutationVariables,
         TContext
       > => {
-      return useMutation(getImportMembershipPosPurchaseMutationOptions(options));
+      return useMutation(getImportMembershipPosPurchaseMutationOptions(options), queryClient);
     }
 
 export const getRetryMembershipPosPurchaseUrl = (id: string,) => {
@@ -1474,13 +2391,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useRetryMembershipPosPurchase = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryMembershipPosPurchase>>, TError,RetryMembershipPosPurchaseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof retryMembershipPosPurchase>>,
         TError,
         RetryMembershipPosPurchaseMutationVariables,
         TContext
       > => {
-      return useMutation(getRetryMembershipPosPurchaseMutationOptions(options));
+      return useMutation(getRetryMembershipPosPurchaseMutationOptions(options), queryClient);
     }
 
 export const getGetStaffMembershipBillingUrl = (id: number,) => {
@@ -1513,7 +2430,7 @@ export const getGetStaffMembershipBillingQueryKey = (id: number,) => {
     }
 
 
-export const getGetStaffMembershipBillingQueryOptions = <TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetStaffMembershipBillingQueryOptions = <TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1528,22 +2445,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetStaffMembershipBillingQueryResult = NonNullable<Awaited<ReturnType<typeof getStaffMembershipBilling>>>
 export type GetStaffMembershipBillingQueryError = ErrorType<void>
 
 
+export function useGetStaffMembershipBilling<TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStaffMembershipBilling>>,
+          TError,
+          Awaited<ReturnType<typeof getStaffMembershipBilling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStaffMembershipBilling<TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStaffMembershipBilling>>,
+          TError,
+          Awaited<ReturnType<typeof getStaffMembershipBilling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetStaffMembershipBilling<TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetStaffMembershipBilling<TData = Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError = ErrorType<void>>(
- id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStaffMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetStaffMembershipBillingQueryOptions(id,options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1628,13 +2569,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useChangeStaffMembershipPlan = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeStaffMembershipPlan>>, TError,ChangeStaffMembershipPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeStaffMembershipPlan>>,
         TError,
         ChangeStaffMembershipPlanMutationVariables,
         TContext
       > => {
-      return useMutation(getChangeStaffMembershipPlanMutationOptions(options));
+      return useMutation(getChangeStaffMembershipPlanMutationOptions(options), queryClient);
     }
 
 export const getCancelStaffMembershipBillingUrl = (id: number,) => {
@@ -1711,13 +2652,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useCancelStaffMembershipBilling = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelStaffMembershipBilling>>, TError,CancelStaffMembershipBillingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelStaffMembershipBilling>>,
         TError,
         CancelStaffMembershipBillingMutationVariables,
         TContext
       > => {
-      return useMutation(getCancelStaffMembershipBillingMutationOptions(options));
+      return useMutation(getCancelStaffMembershipBillingMutationOptions(options), queryClient);
     }
 
 export const getReplaceMembershipCardUrl = () => {
@@ -1793,13 +2734,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useReplaceMembershipCard = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceMembershipCard>>, TError,ReplaceMembershipCardMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof replaceMembershipCard>>,
         TError,
         ReplaceMembershipCardMutationVariables,
         TContext
       > => {
-      return useMutation(getReplaceMembershipCardMutationOptions(options));
+      return useMutation(getReplaceMembershipCardMutationOptions(options), queryClient);
     }
 
 export const getGetMembershipBillingUrl = () => {
@@ -1832,7 +2773,7 @@ export const getGetMembershipBillingQueryKey = () => {
     }
 
 
-export const getGetMembershipBillingQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetMembershipBillingQueryOptions = <TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -1847,22 +2788,46 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type GetMembershipBillingQueryResult = NonNullable<Awaited<ReturnType<typeof getMembershipBilling>>>
 export type GetMembershipBillingQueryError = ErrorType<unknown>
 
 
+export function useGetMembershipBilling<TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipBilling>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipBilling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipBilling<TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMembershipBilling>>,
+          TError,
+          Awaited<ReturnType<typeof getMembershipBilling>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMembershipBilling<TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetMembershipBilling<TData = Awaited<ReturnType<typeof getMembershipBilling>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMembershipBilling>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMembershipBillingQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -1946,13 +2911,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useManageVipUpgradeCheckout = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof manageVipUpgradeCheckout>>, TError,ManageVipUpgradeCheckoutMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof manageVipUpgradeCheckout>>,
         TError,
         ManageVipUpgradeCheckoutMutationVariables,
         TContext
       > => {
-      return useMutation(getManageVipUpgradeCheckoutMutationOptions(options));
+      return useMutation(getManageVipUpgradeCheckoutMutationOptions(options), queryClient);
     }
 
 export const getReactivateMembershipUrl = () => {
@@ -2028,13 +2993,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useReactivateMembership = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reactivateMembership>>, TError,ReactivateMembershipMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof reactivateMembership>>,
         TError,
         ReactivateMembershipMutationVariables,
         TContext
       > => {
-      return useMutation(getReactivateMembershipMutationOptions(options));
+      return useMutation(getReactivateMembershipMutationOptions(options), queryClient);
     }
 
 export const getChangeMembershipPlanUrl = () => {
@@ -2110,13 +3075,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useChangeMembershipPlan = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMembershipPlan>>, TError,ChangeMembershipPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof changeMembershipPlan>>,
         TError,
         ChangeMembershipPlanMutationVariables,
         TContext
       > => {
-      return useMutation(getChangeMembershipPlanMutationOptions(options));
+      return useMutation(getChangeMembershipPlanMutationOptions(options), queryClient);
     }
 
 export const getCancelMembershipBillingUrl = () => {
@@ -2192,13 +3157,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useCancelMembershipBilling = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelMembershipBilling>>, TError,CancelMembershipBillingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof cancelMembershipBilling>>,
         TError,
         CancelMembershipBillingMutationVariables,
         TContext
       > => {
-      return useMutation(getCancelMembershipBillingMutationOptions(options));
+      return useMutation(getCancelMembershipBillingMutationOptions(options), queryClient);
     }
 
 export const getUndoScheduledMembershipCancellationUrl = () => {
@@ -2274,13 +3239,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useUndoScheduledMembershipCancellation = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoScheduledMembershipCancellation>>, TError,UndoScheduledMembershipCancellationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof undoScheduledMembershipCancellation>>,
         TError,
         UndoScheduledMembershipCancellationMutationVariables,
         TContext
       > => {
-      return useMutation(getUndoScheduledMembershipCancellationMutationOptions(options));
+      return useMutation(getUndoScheduledMembershipCancellationMutationOptions(options), queryClient);
     }
 
 export const getReviewMembershipMigrationUrl = (id: number,) => {
@@ -2357,13 +3322,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export const useReviewMembershipMigration = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewMembershipMigration>>, TError,ReviewMembershipMigrationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
+ , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof reviewMembershipMigration>>,
         TError,
         ReviewMembershipMigrationMutationVariables,
         TContext
       > => {
-      return useMutation(getReviewMembershipMigrationMutationOptions(options));
+      return useMutation(getReviewMembershipMigrationMutationOptions(options), queryClient);
     }
 
 export const getHealthCheckUrl = () => {
@@ -2400,7 +3365,7 @@ export const getHealthCheckQueryKey = () => {
     }
 
 
-export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getHealthCheckQueryOptions = <TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2415,25 +3380,49 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: QueryKey }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healthCheck>>>
 export type HealthCheckQueryError = ErrorType<unknown>
 
 
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof healthCheck>>,
+          TError,
+          Awaited<ReturnType<typeof healthCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * @summary Health check
  */
 
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
 
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

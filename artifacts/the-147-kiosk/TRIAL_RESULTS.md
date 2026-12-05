@@ -1,5 +1,53 @@
 # Sunmi TS2 trial results
 
+## Device acceptance failed — 5 December 2026
+
+The owner installed build 7 and reports that it closes after the logo. The
+native startup failure is **not yet repaired on the device**, despite successful
+compilation and package inspection. The APK is not accepted as working.
+
+### Crash cause established from the supplied log
+
+- Android reports `JavascriptException: TypeError: undefined is not a function`
+  during the first `AttractScreen` render.
+- The exact release ref's generated shared API client does not export
+  `useGetVenueOpeningHours`, which the new screen calls.
+- Substituting that exact older client source in an in-memory typecheck
+  reproduces `TS2305` for that hook and its opening-hours response type.
+- The failed APK contains the call but no definition for that hook. A corrected
+  Android Hermes export contains both the hook and request-function definitions.
+- Corrected workspace: kiosk typecheck passed; 26 trial tests passed, including
+  regression coverage for detecting stale/missing shared release source.
+- The new source verifier rejects the failed release ref's stale generated
+  client, and future cloud builds run the typecheck before native compilation.
+
+No native runtime/dependency change was needed. Trial-only OTA publication needs
+separate approval; no correction has been sent and physical recovery remains
+unverified.
+
+The compiled bundle contains the intended isolated trial API, React 19.1.0 and
+its matching renderer. The actual APK contains the update/navigation modules.
+Dependency diagnostics pass SDK package alignment but flag duplicate installed
+React peers and the intentionally narrowed local Metro watch folders; those
+findings alone do not identify this device crash.
+
+The connected Observe error-report query is unavailable without an EAS
+subscription; the owner instead supplied the Android crash stack. No subscription,
+additional build, simulator session, OTA publication or data deletion was initiated.
+
+## Replacement APK finished — 5 December 2026
+
+Version **1.0.3 / Android code 7** finished building and its downloaded APK
+passed native manifest/resource inspection: correct package/runtime,
+trial-only update channel, enabled startup checks, hidden navigation and
+transient swipe behavior. Actual minSdk is 24; compile/target SDK is 36.
+The APK includes 32-bit and 64-bit ARM libraries.
+
+See [REPLACEMENT_APK.md](./REPLACEMENT_APK.md) for the verified source, download,
+hash and checks. Earlier entries below describe the state at their recorded
+stage, including when this replacement was not yet built. **Physical device
+acceptance, native crash resolution and end-to-end OTA delivery remain unverified.**
+
 ## Installed APK errors investigated — 5 December 2026
 
 - The owner reported one crash while opening product options, options not

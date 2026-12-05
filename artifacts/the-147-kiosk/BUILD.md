@@ -1,5 +1,31 @@
 # The 147 Kiosk — builds and Sunmi TS2 trial
 
+**Build-7 launch failure reported on 5 December 2026:** the owner installed the
+replacement and reports that it closes after the logo. Its successful compile
+and package checks did not prove startup. Treat it as a failed device acceptance,
+not a working download. The supplied Android crash log and exact cloud source
+identify a missing shared API-client export used by the welcome screen. The
+corrected Android JavaScript bundle is locally verified, not yet published or
+accepted on the Sunmi. Preserve installed app data.
+
+### Verify shared source before requesting another release
+
+`pnpm --filter @workspace/the-147-kiosk run check:release-inputs` emits the kiosk's
+Git blob hashes, including transitive workspace source, install manifests and
+patches. To check a release ref, save its complete recursive GitHub Git-tree
+response and run:
+
+```sh
+node artifacts/the-147-kiosk/scripts/check-release-inputs.mjs path/to/remote-tree.json
+```
+
+Any missing/different input or truncated tree fails the check. In particular,
+include `lib/api-client-react`'s generated API and schema files when preparing
+the cloud ref. Matching only the kiosk directory and dependency manifests is
+insufficient. Run the kiosk typecheck against the **actual release source**;
+Metro/Hermes can bundle a call to a missing export without rejecting it.
+The cloud post-install hook now checks types before native compilation too.
+
 ## Installed trial errors — replacement APK required
 
 **Do not use the old version 1.0.2 / code 6 trial APK for current checkout.**
@@ -7,9 +33,10 @@ Its verified source submits checkout without the token now required by the
 trial server. The server must continue rejecting that request; do not remove
 the protection or redirect the APK to live checkout.
 
-The prepared replacement source is **1.0.3 / Android code 7 / runtime 1.0.3**,
+The verified replacement APK is **1.0.3 / Android code 7 / runtime 1.0.3**,
 with the existing protected checkout provider and bounded native options
-windows. It has **not** been compiled into an APK. On the owner's request, this
+windows. It finished compiling on 5 December 2026; the download and package
+checks are recorded in [REPLACEMENT_APK.md](./REPLACEMENT_APK.md). On the owner's request, this
 replacement enables OTA checks on the isolated `sunmi-trial` channel.
 The older installed APK still has OTA disabled and must be replaced once.
 Opening-options crash resolution still requires native/device evidence.

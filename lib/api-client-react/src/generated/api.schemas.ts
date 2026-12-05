@@ -5,6 +5,120 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface OpeningHoursSettings {
+  /** @maxLength 80 */
+  mondayThursday: string;
+  /** @maxLength 80 */
+  fridaySaturday: string;
+  /** @maxLength 80 */
+  sunday: string;
+}
+
+export interface KioskAttemptRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  attemptToken: string;
+}
+
+export interface KioskCheckoutPending {
+  recoveryRequired: boolean;
+  state?: string;
+  message?: string;
+}
+
+export type KioskRecoveryStateState = typeof KioskRecoveryStateState[keyof typeof KioskRecoveryStateState];
+
+
+export const KioskRecoveryStateState = {
+  ready: 'ready',
+  processing: 'processing',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  uncertain: 'uncertain',
+  closed: 'closed',
+} as const;
+
+export type KioskRecoveryStatePaymentStatus = typeof KioskRecoveryStatePaymentStatus[keyof typeof KioskRecoveryStatePaymentStatus];
+
+
+export const KioskRecoveryStatePaymentStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  cancelled: 'cancelled',
+} as const;
+
+export type KioskCheckoutResultFulfilment = typeof KioskCheckoutResultFulfilment[keyof typeof KioskCheckoutResultFulfilment];
+
+
+export const KioskCheckoutResultFulfilment = {
+  table: 'table',
+  collect: 'collect',
+} as const;
+
+export interface KioskCheckoutResult {
+  appOrderId: number;
+  ticketNumber: number;
+  terminalCheckoutPushed: boolean;
+  terminalProvider: string;
+  receiptToken: string;
+  fulfilment: KioskCheckoutResultFulfilment;
+  tableNote: string;
+  memberDiscountApplied: boolean;
+  memberDiscountPercent?: number;
+}
+
+export interface KioskRecoveryState {
+  state: KioskRecoveryStateState;
+  paymentStatus: KioskRecoveryStatePaymentStatus;
+  message: string;
+  checkout?: KioskCheckoutResult;
+}
+
+/**
+ * Defaults to table for older kiosks; collect never requires a table number.
+ */
+export type KioskCheckoutRequestFulfilment = typeof KioskCheckoutRequestFulfilment[keyof typeof KioskCheckoutRequestFulfilment];
+
+
+export const KioskCheckoutRequestFulfilment = {
+  table: 'table',
+  collect: 'collect',
+} as const;
+
+export type KioskCheckoutRequestItemsItemModifiersItem = {
+  catalogObjectId: string;
+  name: string;
+  /** @minimum 0 */
+  price: number;
+};
+
+export type KioskCheckoutRequestItemsItem = {
+  variationId: string;
+  itemId?: string;
+  name: string;
+  /** @minimum 0 */
+  price: number;
+  /**
+     * @minimum 1
+     * @maximum 99
+     */
+  quantity: number;
+  modifiers?: KioskCheckoutRequestItemsItemModifiersItem[];
+};
+
+export interface KioskCheckoutRequest {
+  /** @pattern ^[a-f0-9]{64}$ */
+  attemptToken: string;
+  /** @minLength 2 */
+  customerName: string;
+  /** Defaults to table for older kiosks; collect never requires a table number. */
+  fulfilment?: KioskCheckoutRequestFulfilment;
+  /** Required for table service only */
+  tableNumber?: string;
+  memberReference?: string;
+  /** @minItems 1 */
+  items: KioskCheckoutRequestItemsItem[];
+}
+
 export interface KioskReceiptRequest {
   /** @minimum 1 */
   orderId: number;
@@ -72,6 +186,20 @@ export interface CustomerTillCode {
   /** @nullable */
   reference: string | null;
   verificationRequired?: boolean;
+}
+
+export type CustomerLoyaltyEnrollmentAccount = {
+  id: string;
+  balance: number;
+  lifetime_points: number;
+  /** @nullable */
+  enrolled_at?: string | null;
+  /** @nullable */
+  phone?: string | null;
+};
+
+export interface CustomerLoyaltyEnrollment {
+  account: CustomerLoyaltyEnrollmentAccount;
 }
 
 export interface CustomerAppleWalletPassLink {
@@ -359,6 +487,33 @@ export interface MembershipActionResult {
 export interface HealthStatus {
   status: string;
 }
+
+export type GetVenueOpeningHours200DaysItemDay = typeof GetVenueOpeningHours200DaysItemDay[keyof typeof GetVenueOpeningHours200DaysItemDay];
+
+
+export const GetVenueOpeningHours200DaysItemDay = {
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+export type GetVenueOpeningHours200DaysItem = {
+  day: GetVenueOpeningHours200DaysItemDay;
+  /** @maxLength 80 */
+  hours: string;
+};
+
+export type GetVenueOpeningHours200 = {
+  days: GetVenueOpeningHours200DaysItem[];
+};
+
+export type CloseUnusedKioskAttempt200 = {
+  closed: boolean;
+};
 
 export type GetUpdatedCustomerWalletPassesParams = {
 /**
