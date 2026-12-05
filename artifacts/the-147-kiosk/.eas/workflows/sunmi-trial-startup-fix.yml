@@ -1,13 +1,14 @@
 name: Repair Sunmi trial startup
 
 # Manual only: no push/merge trigger, native build, store submission or live update.
+# Expo's linked app base directory is artifacts/the-147-kiosk.
 defaults:
   image: ubuntu-24.04-jdk-17-ndk-r27b
   tools:
     node: 22.19.0
     pnpm: 10.26.1
   run:
-    working_directory: /home/expo/workingdir/build/artifacts/the-147-kiosk
+    working_directory: .
 
 jobs:
   publish_trial_fix:
