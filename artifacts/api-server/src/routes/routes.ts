@@ -6939,11 +6939,11 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   const kioskRecovery = registerKioskCheckoutRecovery(app, {
     store: kioskAttemptStore,
     getOrder: id => storage.getAppOrder(id),
-    limited: req => !checkRateLimit(`kiosk-recovery:${req.ip || req.socket.remoteAddress || "unknown"}`, 90, 60_000).allowed,
+    limited: req => !checkRateLimit(`kiosk-recovery:${getClientIp(req)}`, 90, 60_000).allowed,
     warn: message => logger.warn(message),
   });
   app.post("/api/orders/kiosk-checkout", kioskRecovery.guard, async (req, res) => {
-    const ip = (req.ip || req.socket.remoteAddress || "unknown").toString();
+    const ip = getClientIp(req);
     const rl = checkRateLimit(`kiosk-checkout:${ip}`, 10, 60_000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter));
@@ -10172,7 +10172,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   }
   registerKioskCustomerRoute(app, {
     resolve: reference => resolveKioskCustomer(reference, kioskCustomerDependencies),
-    rateLimited: req => !checkRateLimit(`kiosk-customer:${req.ip || req.socket.remoteAddress || "unknown"}`, 12, 60_000).allowed,
+    rateLimited: req => !checkRateLimit(`kiosk-customer:${getClientIp(req)}`, 12, 60_000).allowed,
     warn: () => logger.warn("Kiosk customer eligibility lookup failed"),
   });
 
@@ -10644,16 +10644,26 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // Kiosk prize code redemption — no staff session required.
   // Security: the 6-char code is the credential; staff must have entered kiosk PIN to reach this UI.
   app.post("/api/kiosk/redeem-prize-code", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const rl = checkRateLimit(`kiosk-prize:${getClientIp(req)}`, 10, 60_000);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfter));
+      return res.status(429).json({ message: "Too many code attempts. Please wait a moment and try again." });
+    }
     const { code } = req.body as { code?: string };
-    if (!code || typeof code !== "string") return res.status(400).json({ message: "code is required" });
+    const normalized = typeof code === "string" ? code.trim() : "";
+    if (normalized.length < 4 || normalized.length > 32) {
+      return res.status(400).json({ message: "Enter a valid prize code" });
+    }
     try {
-      const result = await storage.redeemGamePlayByCode(code, 0);
+      const result = await storage.redeemGamePlayByCode(normalized, 0);
       if (!result) return res.status(404).json({ message: "Code not found — check the code and try again" });
       res.json({ success: true, customerName: result.customerName, prizeName: result.prizeName });
     } catch (err: any) {
       if ((err as any).alreadyClaimed) return res.status(409).json({ message: "This code has already been redeemed" });
       if ((err as any).expired) return res.status(410).json({ message: "This prize code has expired" });
-      res.status(500).json({ message: err.message });
+      logger.warn("Kiosk prize code redemption failed");
+      res.status(500).json({ message: "Could not verify prize code right now. Please ask staff." });
     }
   });
 

@@ -7,6 +7,7 @@ const SENSITIVE_FIELDS = new Set([
   "passwordHash", "pinHash", "pinSalt", "token", "authorization",
   "customerName", "customerEmail", "customerPhone", "email", "phone",
   "name", "code", "otp", "attemptToken", "receiptToken", "confirmationToken",
+  "reference", "memberReference",
 ]);
 
 function redactSensitive(obj: unknown, depth = 0): unknown {
