@@ -42,15 +42,29 @@ try {
   assert(water, "A live menu item is needed for this isolated simulated checkout");
 
   await page.goto(`${origin}/kiosk-trial/app/`);
+  await activate(page.getByTestId("opening-hours-open"));
+  await page.getByText("Opening Hours", { exact: true }).waitFor();
+  const hoursResponse = await page.request.get(`${origin}/kiosk-trial/api/opening-hours`);
+  assert.equal(hoursResponse.status(), 200);
+  const sharedHoursResponse = await page.request.get(`${origin}/api/opening-hours`);
+  assert.equal(sharedHoursResponse.status(), 200);
+  const hours = await hoursResponse.json();
+  assert.deepEqual(hours, await sharedHoursResponse.json());
+  for (const day of hours.days) {
+    const row = page.getByTestId(`opening-hours-${day.day}`);
+    await row.waitFor();
+    assert((await row.innerText()).includes(day.hours));
+  }
+  await page.screenshot({ path: path.join(output, "opening-hours.png") });
+  await activate(page.getByTestId("opening-hours-close"));
   await page.getByText("Tap to Start Your Order", { exact: true }).click({ force: true });
   await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
   await page.getByText("Soft Drinks", { exact: true }).first().click({ force: true });
   await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
-  await page.getByText("View Order", { exact: true }).waitFor();
-  await activate(page.getByText("View Order", { exact: true }).last());
+  await activate(page.getByTestId("kiosk-checkout-open"));
   await activate(page.getByText("Continue", { exact: true }).last());
   await page.getByPlaceholder("First name").fill("Trial Member");
-  await activate(page.getByRole("button", { name: "Scan member QR" }));
+  await activate(page.getByTestId("member-check-in"));
   const lookupResponse = page.waitForResponse(response =>
     response.url().endsWith("/api/orders/kiosk-member-discount") && response.request().method() === "POST");
   await activate(page.getByTestId("trial-member-qr"));
@@ -75,15 +89,44 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(unsafeRequests, []);
   await page.screenshot({ path: path.join(output, "member-qr-simulated-checkout.png") });
+  await activate(page.getByText("Done", { exact: true }));
+  await page.getByText("Tap to Start Your Order", { exact: true }).waitFor();
+  await activate(page.getByText("Tap to Start Your Order", { exact: true }));
+  await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
+  await activate(page.getByText("Soft Drinks", { exact: true }).first());
+  await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
+  await activate(page.getByTestId("kiosk-checkout-open"));
+  await page.waitForTimeout(31_000);
+  assert.equal(await page.getByText("Would you like to continue?", { exact: true }).count(), 0);
+  await page.waitForTimeout(5_000);
+  await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
+  await activate(page.getByTestId("idle-continue"));
+  await page.getByText("Your order", { exact: true }).waitFor();
+  await page.waitForTimeout(36_000);
+  await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(11_000);
+  await page.getByText("Tap to Start Your Order", { exact: true }).waitFor({ timeout: 5000 });
+  await activate(page.getByText("Tap to Start Your Order", { exact: true }));
+  await page.getByText("Beer", { exact: true }).first().waitFor({ timeout: 20_000 });
+  await activate(page.getByText("Soft Drinks", { exact: true }).first());
+  await page.getByTestId(`product-tile-${water.id}`).click({ force: true });
+  await activate(page.getByTestId("kiosk-checkout-open"));
+  await page.waitForTimeout(36_000);
+  await page.getByText("Would you like to continue?", { exact: true }).waitFor({ timeout: 5000 });
+  await activate(page.getByTestId("idle-start-over"));
+  await page.getByText("Tap to Start Your Order", { exact: true }).waitFor({ timeout: 5000 });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(unsafeRequests, []);
   writeFileSync(path.join(output, "member-qr-browser-results.json"), JSON.stringify({
     result: "passed",
     simulated: true,
     memberDiscountPercent: order.memberDiscountPercent,
     totalPence: order.totalPence,
+    idlePrompt: "35-second warning; Continue kept the cart; no response timed out at 45 seconds; Start over cleared the cart",
     errors,
     unsafeRequests,
   }, null, 2));
-  console.log(`Passed: trial member QR applied 10% to live menu item ${water.name}; no live checkout or unprefixed API request.`);
+  console.log(`Passed: opening hours loaded; Member check in applied 10% to ${water.name}; Continue, Start over and the 45-second timeout passed; no live checkout or unprefixed API request.`);
 } catch (error) {
   await page.screenshot({ path: path.join(output, "member-qr-browser-failure.png") }).catch(() => {});
   console.error(`${error.stack}\nBrowser errors: ${JSON.stringify(errors)}\nUnsafe requests: ${JSON.stringify(unsafeRequests)}`);

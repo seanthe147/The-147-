@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  getMenuFromSquare,
+  invalidateMenuCache,
+  MENU_CACHE_TTL_MS,
   getMemberDiscountExcludedItemIds,
   isActiveMenuCatalogObject,
   isMemberDiscountExcludedItem,
@@ -37,6 +40,72 @@ test("keeps a variation available when Square has not marked it sold out", () =>
     ),
     false,
   );
+});
+
+test("scheduled Square restocks stop being sold out at the reset time", () => {
+  const resetAt = "2026-12-02T12:00:00Z";
+  const variation = (until?: string) => ({
+    item_variation_data: {
+      location_overrides: [{ location_id: "THE-147", sold_out: true, sold_out_valid_until: until }],
+    },
+  });
+  const resetMs = Date.parse(resetAt);
+  assert.equal(isVariationSoldOutAtLocation(variation(resetAt), "THE-147", resetMs - 1), true);
+  assert.equal(isVariationSoldOutAtLocation(variation(resetAt), "THE-147", resetMs), false);
+  assert.equal(isVariationSoldOutAtLocation(variation(resetAt), "THE-147", resetMs + 1), false);
+  assert.equal(isVariationSoldOutAtLocation(variation(), "THE-147", resetMs), true);
+  assert.equal(isVariationSoldOutAtLocation(variation("invalid"), "THE-147", resetMs), true);
+});
+
+test("successive Order polls see in-stock, sold-out and restocked Square states", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalLocation = process.env.SQUARE_LOC_ID;
+  process.env.SQUARE_LOC_ID = "fixture-location";
+  let now = Date.now(), soldOut = false, lists = 0;
+  t.mock.method(Date, "now", () => now);
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("/catalog/list")) {
+      lists++;
+      return Response.json({ objects: [{
+        id: "fixture-item", type: "ITEM",
+        item_data: {
+          name: "Fixture item", categories: [{ id: "fixture-category" }],
+          variations: [{
+            id: "fixture-variation", type: "ITEM_VARIATION",
+            item_variation_data: {
+              name: "Regular", price_money: { amount: 500, currency: "GBP" },
+              location_overrides: [{ location_id: "fixture-location", sold_out: soldOut }],
+            },
+          }],
+        },
+      }] });
+    }
+    return Response.json({ objects: [{
+      id: "fixture-category", type: "CATEGORY", category_data: { name: "Fixture category" },
+    }] });
+  };
+  try {
+    invalidateMenuCache();
+    const read = async () => !!(await getMenuFromSquare())[0].items[0].soldOut;
+    assert.equal(await read(), false);
+    soldOut = true;
+    await Promise.all([read(), read()]);
+    assert.equal(lists, 1, "coalesced cache must still limit provider load");
+    now += 15_000;
+    assert.ok(MENU_CACHE_TTL_MS < 15_000);
+    assert.equal(await read(), true, "the next Order poll must not reuse the old stock state");
+    soldOut = false;
+    now += 15_000;
+    assert.equal(await read(), false, "restocked items must return to in stock");
+    soldOut = true;
+    invalidateMenuCache();
+    assert.equal(await read(), true, "webhook invalidation must bypass the remaining TTL");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalLocation === undefined) delete process.env.SQUARE_LOC_ID;
+    else process.env.SQUARE_LOC_ID = originalLocation;
+    invalidateMenuCache();
+  }
 });
 
 test("prefers an app-configured category over an earlier Square category", () => {

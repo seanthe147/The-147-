@@ -11,6 +11,162 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /opening-hours:
+    get:
+      operationId: getVenueOpeningHours
+      summary: Read the public weekly opening-hours schedule
+      responses:
+        "200":
+          description: The current shared weekly schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days]
+                properties:
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [day, hours]
+                      properties:
+                        day:
+                          type: string
+                          enum: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday]
+                        hours:
+                          type: string
+                          maxLength: 80
+        "503": { description: Opening hours are temporarily unavailable }
+  /staff/opening-hours:
+    get:
+      operationId: getStaffOpeningHours
+      summary: Read manager-editable weekly opening-hours groups
+      responses:
+        "200":
+          description: The shared weekly schedule editor values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningHoursSettings"
+        "403": { description: Manager access required }
+        "503": { description: Opening hours are temporarily unavailable }
+    put:
+      operationId: updateStaffOpeningHours
+      summary: Update the shared weekly opening-hours groups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningHoursSettings"
+      responses:
+        "200":
+          description: Updated shared schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningHoursSettings"
+        "400": { description: Invalid opening-hours values }
+        "403": { description: Manager access required }
+  /orders/kiosk-attempt:
+    post:
+      operationId: createKioskAttempt
+      summary: Reserve a single-use checkout capability before any order or payment
+      responses:
+        "200":
+          description: Persist this token before submitting checkout
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+        "429": { description: Too many requests }
+        "503": { description: No payment requested }
+  /orders/kiosk-recovery:
+    post:
+      operationId: recoverKioskCheckout
+      summary: Read the original attempt without submitting orders or payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+      responses:
+        "200":
+          description: Current durable attempt and order payment state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskRecoveryState" }
+        "400": { description: Invalid token }
+        "404": { description: Unknown attempt requires staff review }
+        "429": { description: Too many requests }
+        "503": { description: Cannot verify outcome yet }
+  /orders/kiosk-attempt/close:
+    post:
+      operationId: closeUnusedKioskAttempt
+      summary: Atomically close only an unused or safely rejected attempt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskAttemptRequest" }
+      responses:
+        "200":
+          description: No financial action was started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closed]
+                properties:
+                  closed: { type: boolean }
+        "400": { description: Invalid token }
+        "409": { description: A submitted attempt cannot be abandoned }
+        "429": { description: Too many requests }
+        "503": { description: Cannot verify closure yet }
+  /orders/kiosk-customer:
+    post:
+      operationId: checkKioskCustomer
+      summary: Verify an existing customer QR without exposing account details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskCustomerScan" }
+      responses:
+        "200":
+          description: Eligible QR holder; checkout must revalidate before linking an order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskCustomerCheck" }
+        "400": { description: Invalid QR }
+        "404": { description: Customer QR is not currently eligible }
+        "429": { description: Too many scans }
+        "503": { description: Customer eligibility could not be checked }
+  /orders/kiosk-checkout:
+    post:
+      operationId: createKioskCheckout
+      summary: Submit a kiosk order for table service or collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskCheckoutRequest" }
+      responses:
+        "200":
+          description: Order accepted and payment requested; not payment confirmation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskCheckoutResult" }
+        "202":
+          description: Recover the same attempt; do not request another payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskCheckoutPending"
+        "400": { description: "Invalid basket, name or fulfilment" }
+        "409": { description: Customer QR or benefits could not be confirmed }
+        "429": { description: Too many requests }
+        "428": { description: A protected checkout capability is required }
+        "503": { description: Ordering or terminal unavailable }
   /orders/kiosk-receipt:
     post:
       operationId: getKioskReceipt
@@ -135,6 +291,20 @@ paths:
         "403": { description: Verified account and enabled rollout required }
         "409": { description: Customer link or reference needs staff review }
         "503": { description: Square temporarily unavailable }
+  /loyalty/me/enroll:
+    post:
+      operationId: enrollCustomerInLoyalty
+      summary: Join the active Square Loyalty programme for the signed-in customer
+      responses:
+        "200":
+          description: Existing or newly created loyalty account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerLoyaltyEnrollment" }
+        "400": { description: A valid phone number or active loyalty programme is required }
+        "401": { description: Sign in required }
+        "404": { description: Customer account not found }
+        "503": { description: Square Loyalty is not configured }
   /customers/me/apple-wallet-pass-link:
     post:
       operationId: createCustomerAppleWalletPassLink
@@ -478,6 +648,99 @@ components:
       required: true
       schema: { type: string, pattern: "^[a-f0-9]{64}$" }
   schemas:
+    OpeningHoursSettings:
+      type: object
+      additionalProperties: false
+      required: [mondayThursday, fridaySaturday, sunday]
+      properties:
+        mondayThursday: { type: string, maxLength: 80 }
+        fridaySaturday: { type: string, maxLength: 80 }
+        sunday: { type: string, maxLength: 80 }
+    KioskAttemptRequest:
+      type: object
+      required: [attemptToken]
+      properties:
+        attemptToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+    KioskCheckoutPending:
+      type: object
+      required: [recoveryRequired]
+      properties:
+        recoveryRequired: { type: boolean }
+        state: { type: string }
+        message: { type: string }
+    KioskRecoveryState:
+      type: object
+      required: [state, paymentStatus, message]
+      properties:
+        state: { type: string, enum: [ready, processing, accepted, rejected, uncertain, closed] }
+        paymentStatus: { type: string, enum: [pending, paid, cancelled] }
+        message: { type: string }
+        checkout: { $ref: "#/components/schemas/KioskCheckoutResult" }
+    KioskCustomerScan:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    KioskCustomerCheck:
+      type: object
+      required: [eligible, discountPercent, loyaltyEligible]
+      properties:
+        eligible: { type: boolean }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+        loyaltyEligible:
+          type: boolean
+          description: Already enrolled in the active Rewards programme; not a promise of points or enrollment consent
+    KioskCheckoutRequest:
+      type: object
+      required: [items, customerName, attemptToken]
+      properties:
+        attemptToken: { type: string, pattern: "^[a-f0-9]{64}$" }
+        customerName: { type: string, minLength: 2 }
+        fulfilment:
+          type: string
+          enum: [table, collect]
+          description: Defaults to table for older kiosks; collect never requires a table number.
+        tableNumber: { type: string, description: Required for table service only }
+        memberReference:
+          type: string
+          description: Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [variationId, name, price, quantity]
+            properties:
+              variationId: { type: string }
+              itemId: { type: string }
+              name: { type: string }
+              price: { type: integer, minimum: 0 }
+              quantity: { type: integer, minimum: 1, maximum: 99 }
+              modifiers:
+                type: array
+                items:
+                  type: object
+                  required: [catalogObjectId, name, price]
+                  properties:
+                    catalogObjectId: { type: string }
+                    name: { type: string }
+                    price: { type: integer, minimum: 0 }
+    KioskCheckoutResult:
+      type: object
+      required: [appOrderId, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken, fulfilment, tableNote, memberDiscountApplied]
+      properties:
+        appOrderId: { type: integer }
+        ticketNumber: { type: integer }
+        terminalCheckoutPushed: { type: boolean }
+        terminalProvider: { type: string }
+        receiptToken: { type: string }
+        fulfilment: { type: string, enum: [table, collect] }
+        tableNote: { type: string }
+        memberDiscountApplied: { type: boolean }
+        memberDiscountPercent: { type: number }
+        customerLinked: { type: boolean }
+        loyaltyEligible: { type: boolean }
+        memberDiscountEligible: { type: boolean }
     KioskReceiptRequest:
       type: object
       required: [orderId, receiptToken]
@@ -541,6 +804,19 @@ components:
         eligible: { type: boolean }
         reference: { type: ["string", "null"] }
         verificationRequired: { type: boolean }
+    CustomerLoyaltyEnrollment:
+      type: object
+      required: [account]
+      properties:
+        account:
+          type: object
+          required: [id, balance, lifetime_points]
+          properties:
+            id: { type: string }
+            balance: { type: integer }
+            lifetime_points: { type: integer }
+            enrolled_at: { type: ["string", "null"], format: date-time }
+            phone: { type: ["string", "null"] }
     CustomerAppleWalletPassLink:
       type: object
       required: [path, expiresAt]

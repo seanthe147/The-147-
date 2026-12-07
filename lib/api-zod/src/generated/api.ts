@@ -9,6 +9,201 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Read the public weekly opening-hours schedule
+ */
+export const getVenueOpeningHoursResponseDaysItemHoursMax = 80;
+
+
+
+export const GetVenueOpeningHoursResponse = zod.object({
+  "days": zod.array(zod.object({
+  "day": zod.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']),
+  "hours": zod.string().max(getVenueOpeningHoursResponseDaysItemHoursMax)
+}))
+})
+
+
+/**
+ * @summary Read manager-editable weekly opening-hours groups
+ */
+export const getStaffOpeningHoursResponseMondayThursdayMax = 80;
+
+export const getStaffOpeningHoursResponseFridaySaturdayMax = 80;
+
+export const getStaffOpeningHoursResponseSundayMax = 80;
+
+
+
+export const GetStaffOpeningHoursResponse = zod.object({
+  "mondayThursday": zod.string().max(getStaffOpeningHoursResponseMondayThursdayMax),
+  "fridaySaturday": zod.string().max(getStaffOpeningHoursResponseFridaySaturdayMax),
+  "sunday": zod.string().max(getStaffOpeningHoursResponseSundayMax)
+})
+
+
+/**
+ * @summary Update the shared weekly opening-hours groups
+ */
+export const updateStaffOpeningHoursBodyMondayThursdayMax = 80;
+
+export const updateStaffOpeningHoursBodyFridaySaturdayMax = 80;
+
+export const updateStaffOpeningHoursBodySundayMax = 80;
+
+
+
+export const UpdateStaffOpeningHoursBody = zod.object({
+  "mondayThursday": zod.string().max(updateStaffOpeningHoursBodyMondayThursdayMax),
+  "fridaySaturday": zod.string().max(updateStaffOpeningHoursBodyFridaySaturdayMax),
+  "sunday": zod.string().max(updateStaffOpeningHoursBodySundayMax)
+})
+
+export const updateStaffOpeningHoursResponseMondayThursdayMax = 80;
+
+export const updateStaffOpeningHoursResponseFridaySaturdayMax = 80;
+
+export const updateStaffOpeningHoursResponseSundayMax = 80;
+
+
+
+export const UpdateStaffOpeningHoursResponse = zod.object({
+  "mondayThursday": zod.string().max(updateStaffOpeningHoursResponseMondayThursdayMax),
+  "fridaySaturday": zod.string().max(updateStaffOpeningHoursResponseFridaySaturdayMax),
+  "sunday": zod.string().max(updateStaffOpeningHoursResponseSundayMax)
+})
+
+
+/**
+ * @summary Reserve a single-use checkout capability before any order or payment
+ */
+export const createKioskAttemptResponseAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const CreateKioskAttemptResponse = zod.object({
+  "attemptToken": zod.string().regex(createKioskAttemptResponseAttemptTokenRegExp)
+})
+
+
+/**
+ * @summary Read the original attempt without submitting orders or payments
+ */
+export const recoverKioskCheckoutBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const RecoverKioskCheckoutBody = zod.object({
+  "attemptToken": zod.string().regex(recoverKioskCheckoutBodyAttemptTokenRegExp)
+})
+
+export const RecoverKioskCheckoutResponse = zod.object({
+  "state": zod.enum(['ready', 'processing', 'accepted', 'rejected', 'uncertain', 'closed']),
+  "paymentStatus": zod.enum(['pending', 'paid', 'cancelled']),
+  "message": zod.string(),
+  "checkout": zod.object({
+  "appOrderId": zod.int(),
+  "ticketNumber": zod.int(),
+  "terminalCheckoutPushed": zod.boolean(),
+  "terminalProvider": zod.string(),
+  "receiptToken": zod.string(),
+  "fulfilment": zod.enum(['table', 'collect']),
+  "tableNote": zod.string(),
+  "memberDiscountApplied": zod.boolean(),
+  "memberDiscountPercent": zod.number().optional(),
+  "customerLinked": zod.boolean().optional(),
+  "loyaltyEligible": zod.boolean().optional(),
+  "memberDiscountEligible": zod.boolean().optional()
+}).optional()
+})
+
+
+/**
+ * @summary Atomically close only an unused or safely rejected attempt
+ */
+export const closeUnusedKioskAttemptBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+
+
+export const CloseUnusedKioskAttemptBody = zod.object({
+  "attemptToken": zod.string().regex(closeUnusedKioskAttemptBodyAttemptTokenRegExp)
+})
+
+export const CloseUnusedKioskAttemptResponse = zod.object({
+  "closed": zod.boolean()
+})
+
+
+/**
+ * @summary Verify an existing customer QR without exposing account details
+ */
+export const checkKioskCustomerBodyReferenceRegExp = new RegExp('^[A-Za-z0-9_-]{8,64}$');
+
+
+export const CheckKioskCustomerBody = zod.object({
+  "reference": zod.string().regex(checkKioskCustomerBodyReferenceRegExp)
+})
+
+export const checkKioskCustomerResponseDiscountPercentMin = 0;
+export const checkKioskCustomerResponseDiscountPercentMax = 100;
+
+
+
+export const CheckKioskCustomerResponse = zod.object({
+  "eligible": zod.boolean(),
+  "discountPercent": zod.number().min(checkKioskCustomerResponseDiscountPercentMin).max(checkKioskCustomerResponseDiscountPercentMax),
+  "loyaltyEligible": zod.boolean().describe('Already enrolled in the active Rewards programme; not a promise of points or enrollment consent')
+})
+
+
+/**
+ * @summary Submit a kiosk order for table service or collection
+ */
+export const createKioskCheckoutBodyAttemptTokenRegExp = new RegExp('^[a-f0-9]{64}$');
+export const createKioskCheckoutBodyCustomerNameMin = 2;
+
+export const createKioskCheckoutBodyItemsItemPriceMin = 0;
+
+export const createKioskCheckoutBodyItemsItemQuantityMax = 99;
+
+export const createKioskCheckoutBodyItemsItemModifiersItemPriceMin = 0;
+
+
+
+
+export const CreateKioskCheckoutBody = zod.object({
+  "attemptToken": zod.string().regex(createKioskCheckoutBodyAttemptTokenRegExp),
+  "customerName": zod.string().min(createKioskCheckoutBodyCustomerNameMin),
+  "fulfilment": zod.enum(['table', 'collect']).optional().describe('Defaults to table for older kiosks; collect never requires a table number.'),
+  "tableNumber": zod.string().optional().describe('Required for table service only'),
+  "memberReference": zod.string().optional().describe('Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server'),
+  "items": zod.array(zod.object({
+  "variationId": zod.string(),
+  "itemId": zod.string().optional(),
+  "name": zod.string(),
+  "price": zod.int().min(createKioskCheckoutBodyItemsItemPriceMin),
+  "quantity": zod.int().min(1).max(createKioskCheckoutBodyItemsItemQuantityMax),
+  "modifiers": zod.array(zod.object({
+  "catalogObjectId": zod.string(),
+  "name": zod.string(),
+  "price": zod.int().min(createKioskCheckoutBodyItemsItemModifiersItemPriceMin)
+})).optional()
+})).min(1)
+})
+
+export const CreateKioskCheckoutResponse = zod.object({
+  "appOrderId": zod.int(),
+  "ticketNumber": zod.int(),
+  "terminalCheckoutPushed": zod.boolean(),
+  "terminalProvider": zod.string(),
+  "receiptToken": zod.string(),
+  "fulfilment": zod.enum(['table', 'collect']),
+  "tableNote": zod.string(),
+  "memberDiscountApplied": zod.boolean(),
+  "memberDiscountPercent": zod.number().optional(),
+  "customerLinked": zod.boolean().optional(),
+  "loyaltyEligible": zod.boolean().optional(),
+  "memberDiscountEligible": zod.boolean().optional()
+})
+
+
+/**
  * @summary Read payment status and receipt using an order-scoped secret
  */
 
@@ -153,6 +348,20 @@ export const ProvisionCustomerTillCodeResponse = zod.object({
   "eligible": zod.boolean(),
   "reference": zod.string().nullable(),
   "verificationRequired": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Join the active Square Loyalty programme for the signed-in customer
+ */
+export const EnrollCustomerInLoyaltyResponse = zod.object({
+  "account": zod.object({
+  "id": zod.string(),
+  "balance": zod.int(),
+  "lifetime_points": zod.int(),
+  "enrolled_at": zod.coerce.date().nullish(),
+  "phone": zod.string().nullish()
+})
 })
 
 

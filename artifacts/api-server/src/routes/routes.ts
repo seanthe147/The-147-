@@ -1,8 +1,13 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "node:http";
 import { logger } from "../lib/logger";
+import { publicSitemap } from "../public-pages";
 import { registerKioskReceiptRoute } from "../kiosk-receipts";
+import { registerKioskCheckoutRecovery } from "../kiosk-checkout-recovery";
+import { kioskAttemptStore } from "../kiosk-checkout-attempt-store";
 import { registerKioskMemberDiscountRoute, resolveKioskMemberDiscount, validKioskMemberQr } from "../kiosk-member-discount";
+import { registerKioskCustomerRoute, resolveKioskCustomer, type KioskCustomerDependencies } from "../kiosk-customer";
+import { accruePaidKioskRewards } from "../kiosk-loyalty";
 import { parseTillPilot } from "../customer-till-code-core";
 import { randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
 import * as fs from "node:fs";
@@ -30,6 +35,7 @@ import { queueWalletMembershipRefresh } from "../wallet/update-store";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
 import { membershipPlanChanges, membershipPlanCreation, membershipMemberChanges, protectedMembership, changesProtectedBilling, validMemberPeriod } from "../membership-admin-policy";
 import { prepareMembershipSaleRates } from "../membership-plan-admin";
+import { publicMembershipPlans, renderPublicMembershipPlans, membershipPlanJson } from "../public-membership";
 import { addCalendarMonths, billingPeriodEnd, minimumTermMonths, snookerRateDiscountPercent, squareCadenceForPlan, validDate, variationForFrequency } from "../membership-billing-policy";
 import * as teya from "../teya";
 import { buildReorderPayload, type ReorderMenuItem, type ReorderRawItem } from "../reorder-matching";
@@ -52,6 +58,7 @@ import { stockFinancials } from "../stock-finance";
 import { registerStockInvoicePrices } from "../stock-invoice-prices";
 import { availableKegPacks } from "../stock-keg-packs";
 import { registerStockRepair } from "../stock-repair";
+import { parseKioskFulfilment } from "../kiosk-fulfilment";
 import { alcoholIdentityMismatch } from "../stock-repair-plan";
 
 // ── Square POS → Live Tables sync helpers ───────────────────────────────────
@@ -2649,6 +2656,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Lets the owner edit hero text on each /test-site page from the staff portal.
   // Overrides are stored in site_settings (key = "web:<page>:<block>") and
   // substituted into the HTML at render time. Defaults remain in the templates.
+  app.get("/api/opening-hours", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const { getPublicOpeningHours } = await import("../web-content.js");
+      res.json(await getPublicOpeningHours());
+    } catch (err) {
+      console.error("Failed to load public opening hours:", err);
+      res.status(503).json({ message: "Opening hours are temporarily unavailable." });
+    }
+  });
+
+  // Managers can edit the three shared schedule groups without granting
+  // access to the owner-only website content editor.
+  app.get("/api/staff/opening-hours", staffAuth, managerAuth, async (_req, res) => {
+    try {
+      const { getOpeningHoursSettings } = await import("../web-content.js");
+      res.json(await getOpeningHoursSettings());
+    } catch (err) {
+      console.error("Failed to load staff opening hours:", err);
+      res.status(503).json({ message: "Opening hours are temporarily unavailable." });
+    }
+  });
+
+  app.put("/api/staff/opening-hours", staffAuth, managerAuth, async (req, res) => {
+    try {
+      const { saveOpeningHoursSettings } = await import("../web-content.js");
+      res.json(await saveOpeningHoursSettings(req.body));
+    } catch (err: any) {
+      const message = err?.message || "Failed to save opening hours";
+      const invalid = message === "Opening hours must be an object" ||
+        message === "Enter opening hours as plain text, up to 80 characters";
+      console.error("Failed to save staff opening hours:", err);
+      res.status(invalid ? 400 : 500).json({
+        message: invalid ? message : "Opening hours could not be saved. Please try again.",
+      });
+    }
+  });
+
   app.get("/api/staff/web-content", staffAuth, ownerAuth, async (_req, res) => {
     try {
       const { getEditorPayload } = await import("../web-content.js");
@@ -4433,6 +4478,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       return res.sendStatus(200);
     }
 
+    if (eventType === "inventory.count.updated") {
+      // Tracked stock can change without a catalog-version event. The next
+      // menu read must recheck Square's location-specific sold-out state.
+      square.invalidateMenuCache();
+      return res.sendStatus(200);
+    }
+
     // ── subscription.updated / subscription.activated ───────────────────────
     // NOTE: We intentionally do NOT promote local status to "active" here.
     // Activation is handled exclusively by the invoice.payment_made event once
@@ -4727,6 +4779,14 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         if (orderId) {
           const full = await square.getOrder(orderId).catch(() => null);
           if (full) await syncSquareOrderToSession(full);
+          if (full?.state === "COMPLETED") {
+            // Orders with fulfillment can complete after payment. Square's
+            // order-based Loyalty calculation requires a COMPLETED order.
+            const kioskOrder = await storage.getOrderBySquareOrderId(orderId);
+            if (kioskOrder?.paymentMethod === "counter" && kioskOrder.customerId) {
+              void accrueKioskOrderRewards(kioskOrder.id);
+            }
+          }
         }
       } catch (err) {
         console.error("[WEBHOOK] table-session sync error:", err);
@@ -4765,7 +4825,6 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             console.warn(`[WEBHOOK] terminal.checkout.updated COMPLETED for unknown app_order #${appOrderId}`);
             return res.sendStatus(200);
           }
-          if (order.status === "paid") return res.sendStatus(200);
           if (order.paymentMethod !== "counter") {
             console.warn(`[WEBHOOK] terminal.checkout.updated for app_order #${appOrderId} with paymentMethod=${order.paymentMethod} — ignoring (not a counter-pay order)`);
             return res.sendStatus(200);
@@ -4781,6 +4840,9 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               });
             } catch {}
           }
+          // COMPLETED is authoritative even if payment.updated arrived first.
+          // Repeated completion notifications retry only idempotent points credit.
+          void accrueKioskOrderRewards(appOrderId);
         } else {
           console.log(`[WEBHOOK] terminal.checkout.updated #${appOrderId}: status=${checkoutStatus}`);
         }
@@ -4944,7 +5006,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               // so we never need to hard-code points-per-pound here.
               // Non-blocking: a failed accrual must not prevent the order from
               // being marked paid.
-              if (appOrder.customerEmail && square.isConfigured()) {
+              if (appOrder.customerEmail && square.isConfigured() &&
+                  !(appOrder.paymentMethod === "counter" && appOrder.customerId)) {
                 (async () => {
                   try {
                     const loyaltyCust = await storage.getCustomerByEmail(appOrder.customerEmail!);
@@ -4998,8 +5061,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                 })();
               }
             }
-            return res.sendStatus(200);
           }
+          if (appOrder?.paymentMethod === "counter" && appOrder.customerId) {
+            // Run outside pending→paid: terminal/SSE may already have marked it
+            // paid, and duplicate payment events can recover a failed credit.
+            void accrueKioskOrderRewards(appOrder.id);
+          }
+          if (appOrder) return res.sendStatus(200);
         } catch (err: any) {
           console.error("[WEBHOOK] App order status update failed:", err.message);
         }
@@ -6868,27 +6936,33 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // payment.updated webhook (which atomically flips status pending→paid via
   // the existing handler around line 4030). Manager Mark Paid action
   // remains as a manual fallback for cases where the webhook is missed.
-  app.post("/api/orders/kiosk-checkout", async (req, res) => {
+  const kioskRecovery = registerKioskCheckoutRecovery(app, {
+    store: kioskAttemptStore,
+    getOrder: id => storage.getAppOrder(id),
+    limited: req => !checkRateLimit(`kiosk-recovery:${req.ip || req.socket.remoteAddress || "unknown"}`, 90, 60_000).allowed,
+    warn: message => logger.warn(message),
+  });
+  app.post("/api/orders/kiosk-checkout", kioskRecovery.guard, async (req, res) => {
     const ip = (req.ip || req.socket.remoteAddress || "unknown").toString();
     const rl = checkRateLimit(`kiosk-checkout:${ip}`, 10, 60_000);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.retryAfter));
       return res.status(429).json({ message: "Too many orders, please slow down." });
     }
-    const { items, customerName, tableNumber, memberReference } = req.body ?? {};
+    const { items, customerName, tableNumber, memberReference, fulfilment } = req.body ?? {};
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ message: "Cart is empty" });
     }
     const name = typeof customerName === "string" ? customerName.trim() : "";
-    const table = typeof tableNumber === "string" ? tableNumber.trim() : "";
+    const fulfilmentDetails = parseKioskFulfilment(fulfilment, tableNumber);
     if (memberReference !== undefined && !validKioskMemberQr(memberReference)) {
       return res.status(400).json({ message: "Scan a valid member QR code." });
     }
     if (name.length < 2) {
       return res.status(400).json({ message: "Name is required" });
     }
-    if (!/^\d{1,3}$/.test(table)) {
-      return res.status(400).json({ message: "Table number is required" });
+    if (!fulfilmentDetails.ok) {
+      return res.status(400).json({ message: fulfilmentDetails.message });
     }
     try {
       // Kiosk-specific kill switch (independent of the global ordering toggle).
@@ -6999,21 +7073,19 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         });
       }
 
-      // Optional phone number — passed straight to Square so its loyalty
-      // engine matches the customer and awards points when payment is taken
-      // at the till. Member discounts still flow through the normal logged-in
-      // app checkout (the kiosk is a guest device with no app session).
+      // Revalidate the existing QR before creating any order. Customer identity
+      // must not depend on a positive membership discount or a client-supplied ID.
       const customer: { name: string } = { name };
-      const memberDiscount = memberReference
-        ? await resolveKioskMemberDiscount(memberReference, kioskMemberDiscountDependencies)
+      const kioskCustomer = memberReference
+        ? await resolveKioskCustomer(memberReference, kioskCustomerDependencies)
         : null;
-      if (memberReference && !memberDiscount) {
+      if (memberReference && !kioskCustomer) {
         return res.status(409).json({
-          message: "We couldn’t confirm that member discount. Please scan again or ask staff for help.",
+          message: "We couldn’t confirm that customer QR and its benefits. Please scan again or ask staff for help.",
         });
       }
       const ticketNumber = await storage.allocateKioskTicketNumber();
-      const tableNote = `Table ${table}`;
+      const tableNote = fulfilmentDetails.tableNote;
 
       // Create the Square Order — this is what makes it appear in the
       // Square POS Open Tickets screen for staff to charge. Square computes
@@ -7025,14 +7097,15 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // portal (e.g. to keep the kiosk full-price during a busy event
       // without disabling the deal in Square itself).
       const kioskDealsEnabled = (await storage.getSetting("square_deals_kiosk_enabled")) !== "false";
+      await kioskRecovery.stage(res, "creating_order");
       const { orderId: squareOrderId, totalPence: squareTotalPence, orderDiscounts: appliedSquareDiscounts } =
         await square.createSquareOrderForCheckout(
           squareItems,
           tableNote,
           customer,
-          memberDiscount?.discountPercent,
-          memberDiscount?.discountLabel,
-          memberDiscount?.excludeWithDeals,
+          kioskCustomer?.discountPercent,
+          kioskCustomer?.discountLabel,
+          kioskCustomer?.excludeWithDeals,
           undefined,
           ticketNumber,
           true, // asOpenTicket — kept for API stability. Both branches now
@@ -7045,22 +7118,35 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                 // outside-app orders, so that's where staff find unpaid
                 // kiosk tickets to take counter payment on.
           kioskDealsEnabled,
-          memberDiscount?.squareCustomerId,
+          kioskCustomer?.squareCustomerId,
         );
 
       const receiptToken = randomBytes(32).toString("hex");
       const created = await storage.createAppOrder({
         squareOrderId,
+        customerId: kioskCustomer?.customerId,
+        customerEmail: kioskCustomer?.customerEmail,
         tableNote,
         customerName: name,
         itemsJson: JSON.stringify(sanitisedItems),
         totalPence: squareTotalPence,
-        discountPercent: memberDiscount?.discountPercent,
-        discountLabel: memberDiscount?.discountLabel,
+        discountPercent: kioskCustomer?.discountPercent,
+        discountLabel: kioskCustomer?.discountLabel,
         paymentMethod: "counter",
         ticketNumber,
         confirmationToken: receiptToken,
       });
+      const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
+      const recoveryResult = {
+        appOrderId: created.id, ticketNumber, receiptToken,
+        terminalCheckoutPushed: false, terminalProvider: activeTerminal,
+        fulfilment: fulfilmentDetails.fulfilment, tableNote, memberDiscountApplied,
+        customerLinked: !!kioskCustomer,
+        loyaltyEligible: !!kioskCustomer?.loyaltyAccountId,
+        memberDiscountEligible: (kioskCustomer?.discountPercent ?? 0) > 0,
+        ...(memberDiscountApplied ? { memberDiscountPercent: kioskCustomer?.discountPercent } : {}),
+      };
+      await kioskRecovery.bindOrder(res, recoveryResult);
 
       // Optional: push the checkout to a paired Square Terminal so the
       // customer can tap their card right at the counter without staff
@@ -7090,6 +7176,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             storage.getSetting("teya_terminal_id"),
           ]);
           if (teyaEnabled === "true" && teyaStoreId && teyaTerminalId) {
+            await kioskRecovery.stage(res, "requesting_payment");
             const pr = await teya.createPaymentRequest({
               storeId: teyaStoreId,
               terminalId: teyaTerminalId,
@@ -7133,7 +7220,9 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                       squareOrderId,
                       squareTotalPence,
                       `kiosk-cash-tender-${created.id}-teya`,
+                      kioskCustomer?.squareCustomerId,
                     );
+                    void accrueKioskOrderRewards(created.id);
                   } catch (err: any) {
                     console.warn(`[KIOSK] Order #${created.id} — Square CASH tender push failed (non-fatal):`, err?.message || err);
                   }
@@ -7150,6 +7239,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
                         lines: [
                           `Order #${created.id}`,
                           `Name: ${name}`,
+                          tableNote,
                           `Total: £${(squareTotalPence / 100).toFixed(2)}`,
                           ``,
                           `Thanks — please collect at the counter.`,
@@ -7173,6 +7263,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           const enabled = await storage.getSetting("square_terminal_enabled");
           const deviceId = await storage.getSetting("square_terminal_device_id");
           if (enabled === "true" && deviceId) {
+            await kioskRecovery.stage(res, "requesting_payment");
             const idemRaw = `kiosk-terminal-${created.id}`;
             const checkout = await square.createTerminalCheckout({
               deviceId,
@@ -7180,6 +7271,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               referenceId: String(created.id),
               note: `Kiosk #${ticketNumber} — ${name}`,
               idempotencyKey: createHash("sha256").update(idemRaw).digest("hex").slice(0, 45),
+              ...(kioskCustomer ? { orderId: squareOrderId, customerId: kioskCustomer.squareCustomerId } : {}),
             });
             terminalCheckoutPushed = true;
             terminalProvider = "square";
@@ -7190,28 +7282,22 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         console.warn(`[KIOSK] Order #${created.id} — terminal push failed:`, err?.message || err);
       }
 
-      // OPTION C invariant: an unpaid kiosk order must NEVER end up in the
-      // till's Pickup queue. If the terminal push didn't take (no response,
-      // device offline, etc.) we void the Square order and tell the kiosk
-      // to send the customer to the counter. The local app_order is also
-      // marked cancelled so it doesn't sit on the dashboard either.
+      // A missing terminal response is ambiguous: it may already be taking
+      // payment. Preserve the original order and its recovery capability.
       if (!terminalCheckoutPushed) {
-        try { await square.cancelSquareOrder(squareOrderId); } catch {}
-        try { await storage.updateAppOrderStatus(created.id, "cancelled"); } catch {}
-        console.warn(`[KIOSK] Order #${created.id} cancelled — terminal push didn't land (active=${activeTerminal})`);
-        return res.status(503).json({
-          message: "We couldn't reach the card terminal. Please order at the counter.",
-          terminalUnavailable: true,
+        // A lost provider response is NOT evidence that the terminal rejected
+        // payment. Preserve the order and attempt; never cancel or resend here.
+        logger.warn({ orderId: created.id }, "Kiosk terminal outcome requires reconciliation");
+        return res.status(202).json({
+          recoveryRequired: true,
+          message: "Please ask staff to check this payment. Do not pay again.",
         });
       }
 
       console.log(`[KIOSK] Order #${created.id} ticket #${ticketNumber} (${name}, ${tableNote}, £${(squareTotalPence / 100).toFixed(2)}) → Square ${squareOrderId} [${terminalProvider}-terminal]`);
       res.setHeader("Cache-Control", "no-store");
-      const memberDiscountApplied = appliedSquareDiscounts.some((discount: any) => discount.uid === "MEMBER-DISCOUNT");
       res.json({
-        appOrderId: created.id, ticketNumber, terminalCheckoutPushed, terminalProvider, receiptToken,
-        memberDiscountApplied,
-        ...(memberDiscountApplied ? { memberDiscountPercent: memberDiscount?.discountPercent } : {}),
+        ...recoveryResult, terminalCheckoutPushed, terminalProvider,
       });
     } catch (err: any) {
       console.error("[KIOSK] Checkout failed:", err.message);
@@ -7252,6 +7338,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
             order.totalPence,
             `kiosk-cash-tender-${id}-staff-${actor}`,
           );
+          void accrueKioskOrderRewards(id);
         } catch (err: any) {
           console.warn(`[KIOSK] Order #${id} — Square CASH tender push failed (non-fatal):`, err?.message || err);
         }
@@ -9875,19 +9962,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   });
 
   app.get("/sitemap.xml", (_req, res) => {
-    const origin = getPublicAppOrigin();
-    const today = new Date().toISOString().slice(0, 10);
-    res.type("application/xml").send(
-      `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-      `  <url>\n` +
-      `    <loc>${origin}/membership</loc>\n` +
-      `    <lastmod>${today}</lastmod>\n` +
-      `    <changefreq>weekly</changefreq>\n` +
-      `    <priority>0.9</priority>\n` +
-      `  </url>\n` +
-      `</urlset>\n`
-    );
+    res.type("application/xml").send(publicSitemap(getPublicAppOrigin()));
   });
 
   app.get("/llms.txt", (_req, res) => {
@@ -10048,6 +10123,58 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     },
     syncMembership: syncSquareMembershipForCustomer,
   };
+  const kioskCustomerDependencies: KioskCustomerDependencies = {
+    findTillReference: kioskMemberDiscountDependencies.findTillReference,
+    getCustomer: kioskMemberDiscountDependencies.getCustomer,
+    verifySquareReference: kioskMemberDiscountDependencies.verifySquareReference,
+    getMembership: kioskMemberDiscountDependencies.getMembership,
+    getGroupPlans: async squareCustomerId => {
+      const [plans, groupIds] = await Promise.all([
+        storage.getMembershipPlans(true), square.getCustomerGroupIds(squareCustomerId),
+      ]);
+      return plans.filter(plan => plan.active && !!plan.squareCustomerGroupId && groupIds.includes(plan.squareCustomerGroupId));
+    },
+    getLoyalty: async customer => {
+      const program = await square.getLoyaltyProgram();
+      if (program?.status !== "ACTIVE") return null;
+      const loyalty = await readLoyalty({
+        id: customer.id, email: customer.email, phone: customer.phone ?? null,
+        squareLoyaltyAccountId: customer.squareLoyaltyAccountId ?? null,
+      }, {
+        getSetting: key => storage.getSetting(key),
+        setSetting: (key, value) => storage.setSetting(key, value),
+        setSquareLoyaltyAccountId: (id, accountId) => storage.setSquareLoyaltyAccountId(id, accountId),
+        getLoyaltyAccount: square.getLoyaltyAccount,
+        searchLoyaltyAccount: square.searchLoyaltyAccount,
+        searchSquareCustomerByEmail: square.searchSquareCustomerByEmail,
+        searchLoyaltyAccountByCustomerId: square.searchLoyaltyAccountByCustomerId,
+        searchLoyaltyEvents: square.searchLoyaltyEvents,
+        searchIssuedRewards: square.searchIssuedRewards,
+      });
+      return loyalty.account?.program_id === program.id ? { accountId: loyalty.account.id } : null;
+    },
+  };
+  async function accrueKioskOrderRewards(orderId: number) {
+    if (!square.isConfigured()) return;
+    try {
+      await accruePaidKioskRewards(await storage.getAppOrder(orderId), {
+        resolveAccount: async customerId => {
+          const customer = await storage.getCustomerById(customerId);
+          if (!customer) return null;
+          return (await kioskCustomerDependencies.getLoyalty(customer))?.accountId ?? null;
+        },
+        accumulate: square.accumulateLoyaltyPointsForOrder,
+      });
+    } catch {
+      // No QR, account details, or provider response in logs. Keep payment final.
+      logger.warn({ orderId }, "Kiosk Rewards credit could not be confirmed; a repeated completion event can retry points only");
+    }
+  }
+  registerKioskCustomerRoute(app, {
+    resolve: reference => resolveKioskCustomer(reference, kioskCustomerDependencies),
+    rateLimited: req => !checkRateLimit(`kiosk-customer:${req.ip || req.socket.remoteAddress || "unknown"}`, 12, 60_000).allowed,
+    warn: () => logger.warn("Kiosk customer eligibility lookup failed"),
+  });
 
   const resolveKioskMember = (reference: unknown) =>
     resolveKioskMemberDiscount(reference, kioskMemberDiscountDependencies);
@@ -11998,19 +12125,24 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     res.setHeader("Pragma", "no-cache");
     res.setHeader("Expires", "0");
   };
-  const serveMembershipPage = (req: Request, res: Response) => {
+  const serveMembershipPage = async (req: Request, res: Response) => {
     const pagePath = path.join(__dirname, "../src/templates", "membership-page.html");
     membershipPageHeaders(res);
     try {
       const proto = (req.headers["x-forwarded-proto"] as string | undefined) || "https";
       const host = (req.headers["x-forwarded-host"] as string | undefined) || (req.headers["host"] as string | undefined) || "";
       const siteOrigin = `${proto}://${host}`;
+      const plans = publicMembershipPlans(await storage.getMembershipPlans(true));
       const html = fs.readFileSync(pagePath, "utf-8")
-        .replace(/\{\{CANONICAL_URL\}\}/g, `${siteOrigin}/membership`)
-        .replace(/\{\{SITE_ORIGIN\}\}/g, siteOrigin);
+        .replace(/\{\{PUBLIC_PLANS_HTML\}\}/g, () => renderPublicMembershipPlans(plans))
+        .replace(/\{\{PUBLIC_PLANS_JSON\}\}/g, () => membershipPlanJson(plans))
+        .replace(/\{\{CANONICAL_URL\}\}/g, () => escHtml(`${siteOrigin}/membership`))
+        .replace(/\{\{SITE_ORIGIN\}\}/g, () => escHtml(siteOrigin));
       res.send(html);
     } catch {
-      res.status(500).send("Page unavailable");
+      res.setHeader("X-Robots-Tag", "noindex");
+      res.setHeader("Retry-After", "60");
+      res.status(503).send("Membership details are temporarily unavailable. Please try again shortly.");
     }
   };
   app.get("/membership", serveMembershipPage);
@@ -12106,25 +12238,17 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
   // ── Membership — public plan listing ────────────────────────────────────────
   app.get("/api/membership/plans", async (_req, res) => {
-    const { getPlanBenefits, getPlanBenefitTexts } = await import("@workspace/db");
     const plans = await storage.getMembershipPlans(true);
     // Internal-only plans (Staff, VIP, comped tiers) stay active so the
     // discount logic still recognises them, but must not appear on the
     // customer-facing signup screen.
-    const visible = plans.filter((p: any) => !p.hideFromSignup);
     // Attach the canonical benefits list so HTML templates (marketing page,
     // staff dashboard) render the same wording as the customer app without
     // each duplicating the formatting rules. `benefits` is the simple text
     // list used by the staff dashboard chips; `benefitsDetailed` carries
     // both key+text so the marketing page can map icons by stable key
     // instead of brittle text matching.
-    const enriched = visible.map((p: any) => ({
-      ...p,
-      minimumTermMonths: minimumTermMonths(p),
-      monthlyIntervalDays: p.tier === "blue" || p.tier === "pink" ? 30 : null,
-      benefits: getPlanBenefitTexts(p),
-      benefitsDetailed: getPlanBenefits(p),
-    }));
+    const enriched = publicMembershipPlans(plans);
     res.set("Cache-Control", "no-store");
     res.json(enriched);
   });

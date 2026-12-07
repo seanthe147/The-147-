@@ -646,6 +646,18 @@ export const membershipSquareEvents = pgTable("membership_square_events", {
 
 // ── App orders (from native ordering system) ──────────────────────────────────
 
+// Single-use public kiosk capabilities. Only token hashes are retained.
+// No submitted names, QR references or cart payloads are stored here.
+export const kioskCheckoutAttempts = pgTable("kiosk_checkout_attempts", {
+  tokenHash: text("token_hash").primaryKey(),
+  state: text("state").notNull().default("ready"),
+  phase: text("phase").notNull().default("ready"),
+  requestHash: text("request_hash"),
+  result: jsonb("result"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const appOrders = pgTable("app_orders", {
   id: serial("id").primaryKey(),
   customerId: integer("customer_id"),

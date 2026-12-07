@@ -4,26 +4,62 @@ import { readFile, stat } from "node:fs/promises";
 import pathUtil from "node:path";
 import { fileURLToPath } from "node:url";
 import pino from "pino";
+import { randomBytes, createHash } from "node:crypto";
 import { menu } from "./menu.mjs";
 import { createLiveMenuLoader } from "./live-menu.mjs";
+import { createOpeningHoursLoader } from "./opening-hours.mjs";
 
 export const API_PATH = "/kiosk-trial/api";
 export const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
+export const TRIAL_REWARDS_REFERENCE = "147-TRIAL-REWARDS-123456";
 export const scenarios = [
   "normal", "kitchen-closed", "bar-closed", "ordering-paused",
   "terminal-offline", "server-error", "timeout",
+  "payment-pending", "lost-checkout-reply", "terminal-ambiguous",
 ];
 
-export function createTrialServer({ loadMenu = async () => menu, menuSource = "sample" } = {}) {
+const trialOpeningHours = {
+  days: [
+    { day: "Monday", hours: "10:00am - 12:00am" },
+    { day: "Tuesday", hours: "10:00am - 12:00am" },
+    { day: "Wednesday", hours: "10:00am - 12:00am" },
+    { day: "Thursday", hours: "10:00am - 12:00am" },
+    { day: "Friday", hours: "10:00am - 1:00am" },
+    { day: "Saturday", hours: "10:00am - 1:00am" },
+    { day: "Sunday", hours: "10:00am - 12:00am" },
+  ],
+};
+
+export function createTrialServer({
+  loadMenu = async () => menu,
+  menuSource = "sample",
+  loadOpeningHours = async () => trialOpeningHours,
+} = {}) {
   let scenario = "normal";
   let provider = "square";
   let ticket = 9000;
   let orderCount = 0;
   let redeemed = false;
+  const attempts = new Map();
+  const digest = value => createHash("sha256").update(value).digest("hex");
+  const pendingPayment = () => ["payment-pending", "lost-checkout-reply", "terminal-ambiguous"].includes(scenario);
+  const publicCheckout = result => {
+    if (!result || !pendingPayment()) return result;
+    const { receipt, ...pending } = result;
+    return pending;
+  };
   const sockets = new Set();
   const json = (res, status, body) => {
+    if (res.trialAttempt?.state === "processing") {
+      res.trialAttempt.state = status === 200 ? "accepted" : status === 202 ? "uncertain" : "rejected";
+      if (body.appOrderId) res.trialAttempt.result = body;
+    }
+    if (res.dropCheckoutReply && status === 200 && body.appOrderId) {
+      res.destroy();
+      return;
+    }
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    res.end(JSON.stringify(body));
+    res.end(JSON.stringify(body.appOrderId ? publicCheckout(body) : body));
   };
   const status = () => ({
     enabled: scenario !== "ordering-paused",
@@ -65,7 +101,11 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
           if (!(await stat(file)).isFile()) file = pathUtil.join(root, "index.html");
         } catch {
           if (pathUtil.extname(file)) return json(res, 404, { message: "Trial asset not found" });
-          file = pathUtil.join(root, "index.html");
+          // Static Expo trials cannot reliably hydrate a cold /menu route.
+          // Start at the root; the root payment provider restores any pending
+          // attempt before permitting another checkout.
+          res.writeHead(302, { Location: "/kiosk-trial/app/", "Cache-Control": "no-store" });
+          return res.end();
         }
         const mime = {
           ".html": "text/html; charset=utf-8", ".js": "text/javascript",
@@ -101,7 +141,7 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         }
         scenario = value.scenario;
         provider = value.provider;
-        if (value.reset === true) { orderCount = 0; redeemed = false; }
+        if (value.reset === true) { orderCount = 0; redeemed = false; attempts.clear(); }
         return json(res, 200, state());
       }
       if (!path.startsWith(`${API_PATH}/`)) return json(res, 404, { message: "Trial route not found" });
@@ -113,10 +153,49 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         res.on("close", () => clearTimeout(timer));
         return;
       }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-attempt`) {
+        const attemptToken = randomBytes(32).toString("hex");
+        attempts.set(digest(attemptToken), { state: "ready", result: null, requestHash: null });
+        return json(res, 200, { attemptToken });
+      }
+      if (req.method === "POST" && ["/orders/kiosk-recovery", "/orders/kiosk-attempt/close", "/orders/kiosk-receipt"]
+        .some(route => path === `${API_PATH}${route}`)) {
+        const value = await body(req);
+        if (path.endsWith("/kiosk-receipt")) {
+          const row = [...attempts.values()].find(a => a.result?.appOrderId === value.orderId &&
+            a.result?.receiptToken === value.receiptToken);
+          if (!row) return json(res, 404, { message: "Unknown simulated receipt" });
+          return json(res, 200, pendingPayment() ? { status: "pending" } : { status: "paid", receipt: row.result.receipt });
+        }
+        const row = typeof value.attemptToken === "string" && /^[a-f0-9]{64}$/.test(value.attemptToken)
+          ? attempts.get(digest(value.attemptToken)) : null;
+        if (!row) return json(res, 404, { message: "Unknown simulated attempt. Ask staff." });
+        if (path.endsWith("/close")) {
+          if (!["ready", "rejected", "closed"].includes(row.state)) {
+            return json(res, 409, { message: "Check the original payment. Do not pay again." });
+          }
+          row.state = "closed";
+          return json(res, 200, { closed: true });
+        }
+        return json(res, 200, {
+          state: row.state, paymentStatus: row.result && !pendingPayment() ? "paid" : "pending",
+          ...(row.result ? { checkout: publicCheckout(row.result) } : {}),
+          message: ["ready", "rejected", "closed"].includes(row.state)
+            ? "No card payment was requested. Return to your basket."
+            : "Check the original simulated payment. Do not pay again.",
+        });
+      }
       if (req.method === "GET" && path === `${API_PATH}/menu`) {
         const currentMenu = await catalog(res);
         if (currentMenu) return json(res, 200, currentMenu);
         return;
+      }
+      if (req.method === "GET" && path === `${API_PATH}/opening-hours`) {
+        try {
+          return json(res, 200, await loadOpeningHours());
+        } catch {
+          return json(res, 503, { message: "Opening hours are unavailable in this trial." });
+        }
       }
       if (req.method === "GET" && path === `${API_PATH}/ordering-status`) return json(res, 200, status());
       if (req.method === "POST" && path === `${API_PATH}/kiosk/redeem-prize-code`) {
@@ -124,6 +203,16 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         if (value.code !== "TRIAL147" || redeemed) return json(res, 404, { message: "Trial code not found or already redeemed" });
         redeemed = true;
         return json(res, 200, { prizeName: "Simulated free drink", customerName: null, simulated: true });
+      }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-customer`) {
+        const value = await body(req);
+        if (![TRIAL_MEMBER_REFERENCE, TRIAL_REWARDS_REFERENCE].includes(value.reference)) {
+          return json(res, 404, { message: "Trial accepts simulated customer codes only. No real customer was looked up." });
+        }
+        return json(res, 200, {
+          eligible: true, discountPercent: value.reference === TRIAL_MEMBER_REFERENCE ? 10 : 0,
+          loyaltyEligible: value.reference === TRIAL_REWARDS_REFERENCE, simulated: true,
+        });
       }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-member-discount`) {
         const value = await body(req);
@@ -134,14 +223,34 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
       }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
         const value = await body(req);
+        const attempt = typeof value.attemptToken === "string" ? attempts.get(digest(value.attemptToken)) : null;
+        if (!attempt) return json(res, 428, {
+          message: !value.attemptToken
+            ? "This kiosk trial app needs an update before checkout. Ask staff to install the latest trial APK. No test order was created."
+            : "This test checkout record is no longer available. Ask staff to check the trial session. No new test order was created.",
+        });
+        const requestHash = digest(JSON.stringify(value));
+        if (attempt.state !== "ready") {
+          if (attempt.requestHash && attempt.requestHash !== requestHash) return json(res, 409, { recoveryRequired: true });
+          if (attempt.state === "accepted") return json(res, 200, attempt.result);
+          return json(res, 202, { recoveryRequired: true, state: attempt.state });
+        }
+        attempt.state = "processing";
+        attempt.requestHash = requestHash;
+        res.trialAttempt = attempt;
+        const fulfilment = value.fulfilment === undefined ? "table" : value.fulfilment;
+        const table = typeof value.tableNumber === "string" ? value.tableNumber.trim() : "";
+        if (fulfilment !== "table" && fulfilment !== "collect") {
+          return json(res, 400, { message: "Choose Table service or Collect." });
+        }
         if (!Array.isArray(value.items) || value.items.length === 0 ||
             typeof value.customerName !== "string" || value.customerName.trim().length < 2 ||
-            !/^[1-9]\d{0,2}$/.test(String(value.tableNumber))) {
-          return json(res, 400, { message: "Add items, a test name and a table number" });
+            (fulfilment === "table" && !/^[1-9]\d{0,2}$/.test(table))) {
+          return json(res, 400, { message: "Add items, a test name, and choose Collect or enter a table number" });
         }
         if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
         const memberReference = value.memberReference;
-        if (memberReference !== undefined && memberReference !== TRIAL_MEMBER_REFERENCE) {
+        if (memberReference !== undefined && ![TRIAL_MEMBER_REFERENCE, TRIAL_REWARDS_REFERENCE].includes(memberReference)) {
           return json(res, 409, { message: "We couldn’t confirm that test member. Scan the simulated test code again." });
         }
         const memberDiscountPercent = memberReference === TRIAL_MEMBER_REFERENCE ? 10 : 0;
@@ -187,17 +296,28 @@ export function createTrialServer({ loadMenu = async () => menu, menuSource = "s
         if (scenario === "terminal-offline") return json(res, 503, { terminalUnavailable: true, message: "Simulated terminal unavailable — no charge or real order was created" });
         orderCount++;
         const orderId = ++ticket;
-        // Only counters are kept in RAM. No names, phones or real orders are stored.
-        return json(res, 200, {
+        // Simulation-only capability/results; no names, phones, member codes or real orders.
+        const result = {
           appOrderId: orderId, ticketNumber: ticket, terminalCheckoutPushed: true,
+          receiptToken: randomBytes(32).toString("hex"),
           terminalProvider: provider, simulated: true, totalPence,
+          fulfilment, tableNote: fulfilment === "collect" ? "COLLECT" : `Table ${table}`,
           ...(memberDiscountPercent ? { memberDiscountPercent } : {}),
           memberDiscountApplied: memberDiscountPercent > 0,
+          customerLinked: !!memberReference,
+          loyaltyEligible: memberReference === TRIAL_REWARDS_REFERENCE,
+          memberDiscountEligible: memberDiscountPercent > 0,
           receipt: {
             orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
-            table: `Table ${value.tableNumber}`, totalPence, simulated: true, lines: receiptLines,
+            table: fulfilment === "collect" ? "COLLECT" : `Table ${table}`, totalPence, simulated: true, lines: receiptLines,
           },
-        });
+        };
+        if (scenario === "terminal-ambiguous") {
+          attempt.result = result;
+          return json(res, 202, { recoveryRequired: true, message: "Simulated terminal response lost. Do not pay again." });
+        }
+        res.dropCheckoutReply = scenario === "lost-checkout-reply";
+        return json(res, 200, result);
       }
       return json(res, 404, { message: "Trial route not found; live API fallback is disabled" });
     } catch {
@@ -217,7 +337,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!Number.isInteger(port) || port < 1) throw new Error("PORT must be supplied by the trial workflow");
   const logger = pino();
   const liveMenu = process.env.KIOSK_TRIAL_MENU_SOURCE === "live";
-  const server = createTrialServer(liveMenu ? { loadMenu: createLiveMenuLoader(), menuSource: "live" } : {});
+  const server = createTrialServer({
+    ...(liveMenu ? { loadMenu: createLiveMenuLoader(), menuSource: "live" } : {}),
+    ...(process.env.KIOSK_TRIAL_HOURS_URL
+      ? { loadOpeningHours: createOpeningHoursLoader(process.env.KIOSK_TRIAL_HOURS_URL) }
+      : {}),
+  });
   server.listen(port, "0.0.0.0", () => logger.info({ port, menuSource: liveMenu ? "live" : "sample" }, "Kiosk simulation listening; live ordering and payments disabled"));
   process.on("SIGTERM", () => { server.destroyTrialConnections(); server.close(); });
 }

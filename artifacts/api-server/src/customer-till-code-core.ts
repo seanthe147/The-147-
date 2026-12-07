@@ -2,7 +2,14 @@ import { randomBytes } from "node:crypto";
 
 /** Static identification only: never a payment credential or membership entitlement. */
 export type TillPilot = { customerId: number; squareCustomerId: string; reference: string };
-export type TillCustomer = { id: number; email: string; emailVerified: boolean; squareCustomerId: string | null };
+export type TillCustomer = {
+  id: number;
+  email: string;
+  emailVerified: boolean;
+  squareCustomerId: string | null;
+  phone?: string | null;
+  squareLoyaltyAccountId?: string | null;
+};
 export type SquareTillCustomer = { id: string; email_address?: string; reference_id?: string; version?: number; group_ids?: string[] };
 export type TillDependencies = {
   getCustomer: (id: string) => Promise<SquareTillCustomer>;
@@ -75,25 +82,8 @@ export async function customerTillCode(
 }
 
 export type TillReservation = { customerId: number; squareCustomerId: string; reference: string };
-export type TillTestAccount = { customerId: number; squareCustomerId: string };
-
-/** Operator-approved QR testers only; this never grants a membership or discount. */
-export function parseTillTestAccounts(value: string | undefined): TillTestAccount[] {
-  if (!value) return [];
-  const accounts: unknown = JSON.parse(value);
-  if (!Array.isArray(accounts) || accounts.length > 20 ||
-      accounts.some(account => !account || !Number.isSafeInteger(account.customerId) ||
-        account.customerId < 1 || typeof account.squareCustomerId !== "string" ||
-        !/^[A-Za-z0-9_-]{10,64}$/.test(account.squareCustomerId)) ||
-      new Set(accounts.map(account => account.customerId)).size !== accounts.length ||
-      new Set(accounts.map(account => account.squareCustomerId)).size !== accounts.length) {
-    throw new Error("Invalid QR test account configuration");
-  }
-  return accounts.map(({ customerId, squareCustomerId }) => ({ customerId, squareCustomerId }));
-}
 
 export type GroupTillDependencies = TillDependencies & {
-  testAccounts?: TillTestAccount[];
   findCustomers: (email: string) => Promise<SquareTillCustomer[]>;
   allowedGroups: () => Promise<Array<{ id: string; name: string }>>;
   getReservation: (customerId: number, squareCustomerId: string) => Promise<TillReservation | null>;
@@ -101,22 +91,16 @@ export type GroupTillDependencies = TillDependencies & {
 };
 const validReference = (reference: string) => /^[A-Za-z0-9_-]{8,64}$/.test(reference);
 
-/** VIP/Staff/Platinum and individually approved testers. Reads never create or link records. */
+/** Mapped Square membership groups. Reads never create or link records. */
 export async function groupCustomerTillCode(customer: TillCustomer, provision: boolean, deps: GroupTillDependencies) {
   const disabled = () => {
-    if (provision) throw new TillCodeError(403, "A verified customer account in a mapped Square VIP, Staff or Platinum group, or approved QR test access, is required.");
+    if (provision) throw new TillCodeError(403, "A verified customer account in an active mapped Square membership group is required.");
     return { eligible: false, reference: null, membershipType: null };
   };
   if (!customer.emailVerified) return disabled();
-  const testAccount = deps.testAccounts?.find(account => account.customerId === customer.id);
   let current: SquareTillCustomer;
   if (customer.squareCustomerId) {
     current = await deps.getCustomer(customer.squareCustomerId);
-  } else if (testAccount) {
-    // An individually approved tester has an operator-pinned Square identity.
-    // Verify that profile's exact email below instead of choosing among
-    // duplicate email matches or changing the app account's canonical link.
-    current = await deps.getCustomer(testAccount.squareCustomerId);
   } else {
     const matches = await deps.findCustomers(customer.email.trim().toLowerCase());
     if (!matches.length) return disabled(); // Group members must already exist in Square.
@@ -131,9 +115,7 @@ export async function groupCustomerTillCode(customer: TillCustomer, provision: b
     }
     const groups = await deps.allowedGroups();
     const group = groups.find(group => record.group_ids?.includes(group.id));
-    const approvedTestAccount = testAccount?.squareCustomerId === record.id;
-    // Test access must never display a membership the customer does not actually have.
-    return group ? { membershipType: group.name } : approvedTestAccount ? { membershipType: null } : null;
+    return group ? { membershipType: group.name } : null;
   };
   const access = await verify(current);
   if (!access) return disabled();

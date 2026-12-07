@@ -1817,6 +1817,18 @@ export class DatabaseStorage implements IStorage {
     this._settingsCache.delete(key);
   }
 
+  async setSettings(values: Record<string, string>): Promise<void> {
+    const entries = Object.entries(values);
+    if (!entries.length) return;
+    await db.transaction(async (tx) => {
+      for (const [key, value] of entries) {
+        await tx.insert(siteSettings).values({ key, value, updatedAt: new Date() })
+          .onConflictDoUpdate({ target: siteSettings.key, set: { value, updatedAt: new Date() } });
+      }
+    });
+    for (const [key] of entries) this._settingsCache.delete(key);
+  }
+
   async getAllSettings(): Promise<Record<string, string>> {
     const rows = await db.select().from(siteSettings);
     const result: Record<string, string> = {};
@@ -2758,6 +2770,8 @@ export class DatabaseStorage implements IStorage {
 
   async createAppOrder(data: {
     id?: number;
+    /** Trusted server-resolved identity only; never copy this from request bodies. */
+    customerId?: number;
     squareLinkId?: string;
     squareOrderId?: string;
     tableNote?: string;
@@ -2773,7 +2787,7 @@ export class DatabaseStorage implements IStorage {
     ticketNumber?: number;
     loyaltyRewardId?: string;
   }): Promise<{ id: number }> {
-    const customerId = data.customerEmail ? await this.uniqueCustomerIdForEmail(data.customerEmail) : null;
+    const customerId = data.customerId ?? (data.customerEmail ? await this.uniqueCustomerIdForEmail(data.customerEmail) : null);
     const rows = await db.insert(appOrders).values({
       customerId,
       ...(data.id !== undefined ? { id: data.id } : {}),
@@ -2910,6 +2924,9 @@ export class DatabaseStorage implements IStorage {
       .set({ status: "expired" })
       .where(and(
         eq(appOrders.status, "pending"),
+        // Terminal-backed orders may already have been charged during an
+        // outage. Age alone must never classify them as an unpaid failure.
+        ne(appOrders.paymentMethod, "counter"),
         lte(appOrders.createdAt, cutoff)
       ));
     return (result as any).rowCount ?? 0;

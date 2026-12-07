@@ -6,20 +6,39 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './closeUnusedKioskAttempt200';
 export * from './customerAppleWalletPassLink';
 export * from './customerGoogleWalletPassLink';
+export * from './customerLoyaltyEnrollment';
+export * from './customerLoyaltyEnrollmentAccount';
 export * from './customerTillCode';
 export * from './downloadCustomerAppleWalletPassParams';
 export * from './getMembershipDirectoryPageParams';
 export * from './getMembershipPosCatalog200';
 export * from './getMembershipPosPurchases200';
 export * from './getUpdatedCustomerWalletPassesParams';
+export * from './getVenueOpeningHours200';
+export * from './getVenueOpeningHours200DaysItem';
+export * from './getVenueOpeningHours200DaysItemDay';
 export * from './healthStatus';
+export * from './kioskAttemptRequest';
+export * from './kioskCheckoutPending';
+export * from './kioskCheckoutRequest';
+export * from './kioskCheckoutRequestFulfilment';
+export * from './kioskCheckoutRequestItemsItem';
+export * from './kioskCheckoutRequestItemsItemModifiersItem';
+export * from './kioskCheckoutResult';
+export * from './kioskCheckoutResultFulfilment';
+export * from './kioskCustomerCheck';
+export * from './kioskCustomerScan';
 export * from './kioskReceipt';
 export * from './kioskReceiptLinesItem';
 export * from './kioskReceiptRequest';
 export * from './kioskReceiptStatus';
 export * from './kioskReceiptStatusStatus';
+export * from './kioskRecoveryState';
+export * from './kioskRecoveryStatePaymentStatus';
+export * from './kioskRecoveryStateState';
 export * from './membershipActionResult';
 export * from './membershipAutoRenew';
 export * from './membershipAutoRenewBillingFrequency';
@@ -43,6 +62,7 @@ export * from './membershipReactivationBillingFrequency';
 export * from './membershipReactivationOffer';
 export * from './membershipReactivationOfferFrequency';
 export * from './openCustomerGoogleWalletPassParams';
+export * from './openingHoursSettings';
 export * from './pendingVipUpgrade';
 export * from './staffMembershipChange';
 export * from './staffMembershipChangeBillingFrequency';

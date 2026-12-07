@@ -208,8 +208,8 @@
           <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email" />
 
           <div class="checkbox-row">
-            <input type="checkbox" id="confirm-check" required />
-            <span>I understand that clicking the confirmation link in my email will permanently delete my account and all associated data. This cannot be undone.</span>
+            <input type="checkbox" id="confirm-check" aria-labelledby="confirm-label" required />
+            <span id="confirm-label">I understand that clicking the confirmation link in my email will permanently delete my account and all associated data. This cannot be undone.</span>
           </div>
 
           <button type="submit" id="submit-btn">Send Deletion Confirmation Email</button>

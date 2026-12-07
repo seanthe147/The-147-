@@ -488,7 +488,18 @@ function AcceptedView({ checkout, memberUsed, paymentResolved, receiptBusy, coun
       {checkout.memberDiscountPercent !== undefined && (
         <Text style={s.ok}>{IS_TRIAL ? `${checkout.memberDiscountPercent}% member discount simulated` : `${checkout.memberDiscountPercent}% member discount applied to eligible items`}</Text>
       )}
-      {memberUsed && !checkout.memberDiscountApplied && (
+      {checkout.customerLinked && (
+        <Text testID="checkout-customer-linked" style={s.ok}>{IS_TRIAL
+          ? "Simulated customer linked. No real Rewards points are earned."
+          : "Customer linked to this order."}</Text>
+      )}
+      {!IS_TRIAL && checkout.loyaltyEligible && (
+        <Text style={s.small}>Rewards points depend on the programme’s rules and confirmed payment.</Text>
+      )}
+      {memberUsed && checkout.customerLinked === false && (
+        <Text style={s.small}>Customer linking was not confirmed. Please ask staff.</Text>
+      )}
+      {memberUsed && checkout.memberDiscountEligible && !checkout.memberDiscountApplied && (
         <Text style={s.small}>No items in this order qualified for the member discount.</Text>
       )}
       <Text style={s.ticketLabel}>YOUR ORDER NUMBER</Text>

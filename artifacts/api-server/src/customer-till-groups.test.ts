@@ -2,71 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  groupCustomerTillCode, parseTillTestAccounts, type GroupTillDependencies, type SquareTillCustomer, type TillReservation,
+  groupCustomerTillCode, type GroupTillDependencies, type SquareTillCustomer, type TillReservation,
 } from "./customer-till-code-core.ts";
 
 const customer = { id: 42, email: "cohort@example.test", emailVerified: true, squareCustomerId: "SQUARECUSTOMER42" };
-
-test("QR test configuration is explicit, bounded and rejects ambiguous identities", () => {
-  const account = { customerId: customer.id, squareCustomerId: customer.squareCustomerId };
-  assert.deepEqual(parseTillTestAccounts(undefined), []);
-  assert.deepEqual(parseTillTestAccounts(JSON.stringify([account])), [account]);
-  for (const value of ["{}", "null", "[null]", "invalid", JSON.stringify([account, account]),
-    JSON.stringify([{ ...account, customerId: 0 }]),
-    JSON.stringify([{ ...account, squareCustomerId: "*" }]),
-    JSON.stringify([account, { ...account, customerId: 99 }]),
-    JSON.stringify([account, { ...account, squareCustomerId: "ANOTHERSQUARE42" }]),
-    JSON.stringify(Array.from({ length: 21 }, (_, i) => ({ customerId: i + 1, squareCustomerId: `SQUARECUSTOMER${i}` })))]) {
-    assert.throws(() => parseTillTestAccounts(value));
-  }
-});
-
-test("an approved QR-only tester can set up without being labelled as VIP or Staff", async () => {
-  const f = fixture("public-group");
-  f.deps.testAccounts = [{ customerId: customer.id, squareCustomerId: customer.squareCustomerId }];
-  assert.deepEqual(await groupCustomerTillCode({ ...customer, squareCustomerId: null }, false, f.deps),
-    { eligible: true, reference: null, membershipType: null });
-  const setup = await groupCustomerTillCode({ ...customer, squareCustomerId: null }, true, f.deps);
-  assert.equal(setup.eligible, true);
-  assert.equal(setup.membershipType, null);
-  assert.ok(setup.reference);
-  assert.equal((await groupCustomerTillCode(customer, false, f.deps)).reference, setup.reference);
-});
-
-test("an approved tester uses its pinned exact-email profile without ambiguous email search", async () => {
-  const f = fixture("public-group");
-  f.deps.testAccounts = [{ customerId: customer.id, squareCustomerId: customer.squareCustomerId }];
-  f.deps.findCustomers = async () => { throw new Error("ambiguous email search must not be used for a pinned tester"); };
-  const result = await groupCustomerTillCode({ ...customer, squareCustomerId: null }, false, f.deps);
-  assert.deepEqual(result, { eligible: true, reference: null, membershipType: null });
-  assert.equal((await groupCustomerTillCode({ ...customer, squareCustomerId: null }, true, f.deps)).eligible, true);
-});
-
-test("QR test access requires both pinned identities and verified matching email", async () => {
-  for (const testAccount of [
-    { customerId: 99, squareCustomerId: customer.squareCustomerId },
-    { customerId: customer.id, squareCustomerId: "OTHERSQUARECUSTOMER" },
-  ]) {
-    const f = fixture("public-group");
-    f.deps.testAccounts = [testAccount];
-    assert.equal((await groupCustomerTillCode(customer, false, f.deps)).eligible, false);
-  }
-  const f = fixture("public-group");
-  f.deps.testAccounts = [{ customerId: customer.id, squareCustomerId: customer.squareCustomerId }];
-  assert.equal((await groupCustomerTillCode({ ...customer, emailVerified: false }, false, f.deps)).eligible, false);
-  await assert.rejects(groupCustomerTillCode({ ...customer, email: "other@example.test" }, true, f.deps), /staff review/);
-});
-
-test("removing explicit test access hides QR without affecting group access", async () => {
-  const f = fixture("public-group");
-  f.deps.testAccounts = [{ customerId: customer.id, squareCustomerId: customer.squareCustomerId }];
-  await groupCustomerTillCode(customer, true, f.deps);
-  f.deps.testAccounts = [];
-  assert.equal((await groupCustomerTillCode(customer, false, f.deps)).eligible, false);
-  const vip = fixture("vip-group");
-  vip.deps.testAccounts = [];
-  assert.equal((await groupCustomerTillCode(customer, false, vip.deps)).membershipType, "VIP");
-});
 
 function fixture(group = "vip-group") {
   let remote: SquareTillCustomer = {
@@ -87,6 +26,7 @@ function fixture(group = "vip-group") {
       { id: "vip-group", name: "VIP" },
       { id: "staff-group", name: "Staff" },
       { id: "platinum-group", name: "Platinum" },
+      { id: "blue-group", name: "Blue" },
     ],
     getReservation: async () => saved,
     reserve: async record => {
@@ -103,8 +43,8 @@ function fixture(group = "vip-group") {
   };
 }
 
-test("VIP, Staff and Platinum get setup access; GET never reserves or writes", async () => {
-  for (const [group, name] of [["vip-group", "VIP"], ["staff-group", "Staff"], ["platinum-group", "Platinum"]]) {
+test("any active mapped membership group gets setup access; GET never reserves or writes", async () => {
+  for (const [group, name] of [["vip-group", "VIP"], ["staff-group", "Staff"], ["platinum-group", "Platinum"], ["blue-group", "Blue"]]) {
     const f = fixture(group);
     assert.deepEqual(await groupCustomerTillCode(customer, false, f.deps),
       { eligible: true, reference: null, membershipType: name });
@@ -115,7 +55,7 @@ test("VIP, Staff and Platinum get setup access; GET never reserves or writes", a
 test("public and unverified customers cannot provision codes", async () => {
   for (const f of [fixture("other-group"), fixture("public")]) {
     assert.equal((await groupCustomerTillCode(customer, false, f.deps)).eligible, false);
-    await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP, Staff or Platinum/);
+    await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /active mapped Square membership group/);
     assert.equal(f.writes + f.reservations, 0);
   }
   const f = fixture();
@@ -213,14 +153,18 @@ test("removal from Square group removes app and Wallet eligibility even with an 
   f.remote = { ...f.remote, group_ids: [] };
   assert.deepEqual(await groupCustomerTillCode(customer, false, f.deps),
     { eligible: false, reference: null, membershipType: null });
-  await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /VIP, Staff or Platinum/);
+  await assert.rejects(groupCustomerTillCode(customer, true, f.deps), /active mapped Square membership group/);
 });
-test("production wiring shares eligibility, excludes portal roles and preserves pilot", () => {
+test("production wiring restricts QR to verified members or active Rewards customers", () => {
   const service = readFileSync("src/customer-till-access.ts", "utf8");
-  assert.match(service, /\["vip", "staff", "staff_internal", "platinum"\]/);
+  assert.match(service, /getMembershipSubscriptionByCustomer/);
+  assert.match(service, /readLoyalty/);
+  assert.match(service, /program\?\.status === "ACTIVE"/);
+  assert.match(service, /await verifyCustomerTillEntitlements\(/);
+  assert.match(service, /\.filter\(plan => !!plan\.squareCustomerGroupId\)/);
+  assert.doesNotMatch(service, /CUSTOMER_TILL_TEST_ACCOUNTS|parseTillTestAccounts/);
   assert.match(service, /pilot\?\.customerId === customer\.id/);
-  assert.match(service, /CUSTOMER_TILL_ROLLOUT !== "vip_staff"/);
-  assert.match(service, /mode === "all"/);
+  assert.match(service, /\["all", "vip_staff", "pilot"\]\.includes\(mode\)/);
   assert.match(service, /mode === "off"/);
   assert.doesNotMatch(service, /addCustomerToGroup|removeCustomerFromGroup|staffRole|staffSession/);
   assert.match(readFileSync("src/wallet/customer-pass.ts", "utf8"), /customerTillAccess\(customer, false\)/);

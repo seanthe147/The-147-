@@ -20,6 +20,7 @@
     "test:customer-order-history": "node --experimental-strip-types --test src/customer-order-history.test.ts",
     "test:kds": "node run-staff-kds-test.mjs",
     "test:kiosk-recovery": "node --experimental-strip-types --test src/kiosk-checkout-recovery.test.mjs",
+    "test:kiosk-customer": "node run-kiosk-customer-test.mjs",
     "test:stock": "node --experimental-strip-types --test src/stock-finance.test.ts src/stock-validation.test.ts src/stock-estimate.test.ts src/stock-match-allocation.test.ts src/stock-dashboard.test.ts src/stock-repair-plan.test.ts src/stock-keg-packs.test.ts",
     "test:menu": "node run-square-test.mjs src/square-menu.test.ts",
     "test:latency": "SQUARE_ACCESS_TOKEN=fixture SQUARE_LOC_ID=fixture TICKETSOURCE_API_KEY=fixture node run-square-test.mjs src/latency.test.ts",

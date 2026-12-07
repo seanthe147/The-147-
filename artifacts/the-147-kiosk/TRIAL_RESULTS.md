@@ -1,5 +1,18 @@
 # Sunmi TS2 trial results
 
+## Customer check-in — 7 December 2026
+
+The approved camera-free scanner OTA is published, with cloud source/tests,
+native trial channel and actual Android bundle verified. It still needs Sunmi
+acceptance. See [scanner publication](MEMBER_SCANNER_RESULTS.md).
+
+The owner subsequently requested that all eligible customer QR holders be
+assigned to their transaction, earn applicable Rewards points and receive
+entitled discounts. That broader change is prepared and automatically checked,
+but has not been published to the installed kiosk or production. The trial
+still uses fixed simulated customers only. See
+[customer check-in evidence and limitations](CUSTOMER_QR_CHECK_IN.md).
+
 ## Startup recovered — owner confirmed 7 December 2026
 
 **Latest:** the approved Android repair OTA published successfully. Its actual
@@ -208,7 +221,9 @@ Browser evidence and machine-readable results:
 
 **Scanner clarification, 7 December 2026:** the owner requires the Sunmi hardware
 scanner and confirmed it types into a focused field. A camera-free keyboard/HID
-member screen is prepared locally but is not published or device-accepted.
+member screen passed local checks and received approval for one Android trial
+OTA. That verified-source run succeeded; its published Android bundle and trial
+channel delivery are verified. It is not yet device-accepted.
 See [hardware scanner results](MEMBER_SCANNER_RESULTS.md). Earlier camera-based
 browser evidence does not verify this hardware input path.
 

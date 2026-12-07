@@ -10,8 +10,11 @@ const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", imp
     PORT: process.env.PORT,
     NODE_ENV: "development",
     KIOSK_TRIAL_ENABLED: "1",
-    // Only the public GET menu is read live; all writes stay in this simulation.
+    // Only public GET menu/hours reads leave the simulator; writes stay isolated.
     KIOSK_TRIAL_MENU_SOURCE: "live",
+    ...(process.env.REPLIT_DEV_DOMAIN ? {
+      KIOSK_TRIAL_HOURS_URL: `https://${process.env.REPLIT_DEV_DOMAIN}/api/opening-hours`,
+    } : {}),
   },
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));

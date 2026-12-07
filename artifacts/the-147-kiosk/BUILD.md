@@ -1,10 +1,19 @@
 # The 147 Kiosk — builds and Sunmi TS2 trial
 
-**Member check-in correction, prepared locally on 7 December 2026:** the owner
+**Member check-in correction, published on 7 December 2026:** the owner
 requires the Sunmi scanner, not a camera, and confirmed keyboard-output mode.
-The prepared member screen receives scanner input without launching a camera;
-it has not been published or physically accepted. See
+The member screen receives scanner input without launching a camera. The owner
+approved one Android trial OTA. Its run succeeded and the trial channel's
+actual Android bundle was verified; Sunmi acceptance is still outstanding. See
 [hardware scanner results](MEMBER_SCANNER_RESULTS.md).
+
+**Expanded customer check-in, prepared separately:** all eligible QR holders
+(active members or enrolled Rewards customers) can be linked to the local and
+Square order without requiring a positive member discount. Eligible points
+follow confirmed payment and Square's completed-order programme rules.
+The isolated trial uses fixed simulated customers, never real customer lookup
+or points. This expanded change has not been published as an OTA or deployed
+to production. See [customer check-in](CUSTOMER_QR_CHECK_IN.md).
 
 **Build-7 launch failure reported on 5 December 2026:** the owner installed the
 replacement and reports that it closes after the logo. Its successful compile

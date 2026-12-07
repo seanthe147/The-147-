@@ -35,7 +35,7 @@ export function KioskMemberQrScanner({
     if (result === "ignored") return;
     setDraft("");
     if (result === "invalid") {
-      setMessage("That was not a member QR. Please scan your member QR again.");
+      setMessage("That was not a customer QR. Please scan your customer QR again.");
       input.current?.focus();
     }
   }, [session]);
@@ -51,8 +51,8 @@ export function KioskMemberQrScanner({
       <View style={styles.panel}>
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.title}>Member check in</Text>
-            <Text style={styles.subtitle}>Present your member QR to the Sunmi scanner.</Text>
+            <Text style={styles.title}>Customer check in</Text>
+            <Text style={styles.subtitle}>Present your customer QR to the Sunmi scanner.</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close QR scanner" onPress={close} style={styles.close}>
             <Ionicons name="close" size={30} color={Colors.brand.white} />
@@ -65,7 +65,7 @@ export function KioskMemberQrScanner({
           <TextInput
             ref={input}
             testID="member-scanner-input"
-            accessibilityLabel="Member QR scanner input"
+            accessibilityLabel="Customer QR scanner input"
             value={draft}
             onChangeText={(value) => {
               if (!visible) return;
@@ -92,7 +92,7 @@ export function KioskMemberQrScanner({
             placeholderTextColor={Colors.light.textSecondary}
             style={styles.scannerInput}
           />
-          <Pressable accessibilityRole="button" accessibilityLabel="Focus member scanner input"
+          <Pressable accessibilityRole="button" accessibilityLabel="Focus customer scanner input"
             onPress={() => input.current?.focus()} style={styles.permissionButton}>
             <Text style={styles.permissionButtonText}>{focused ? "Ready to receive scan" : "Tap to receive scan"}</Text>
           </Pressable>
@@ -106,11 +106,16 @@ export function KioskMemberQrScanner({
           <Text style={styles.scannerHint}>Scanner output: keyboard/HID mode. Enter submits automatically; if your scanner has no Enter suffix, tap Check scanned code.</Text>
         </View>
 
-        <Text style={styles.footer}>Your QR identifies your account and can be copied. Scan your own code only. The kiosk checks for an active plan with a food and drink discount.</Text>
+        <Text style={styles.footer}>Your QR identifies your account and can be copied. Scan your own code only. The kiosk verifies your customer link, Rewards enrollment and current member benefits.</Text>
         {IS_TRIAL && (
+          <View style={{ gap: 8 }}>
           <Pressable accessibilityRole="button" testID="trial-member-qr" onPress={() => accept(TRIAL_MEMBER_REFERENCE)} style={styles.trialButton}>
             <Text style={styles.trialButtonText}>Use simulated member QR · 10%</Text>
           </Pressable>
+          <Pressable accessibilityRole="button" testID="trial-rewards-qr" onPress={() => accept("147-TRIAL-REWARDS-123456")} style={styles.trialButton}>
+            <Text style={styles.trialButtonText}>Use simulated Rewards QR · no member discount</Text>
+          </Pressable>
+          </View>
         )}
         {Platform.OS === "web" && (
           <Text style={styles.webHint}>Browser preview can exercise text input, not verify the Sunmi scanner connection. Use the simulated test code for the trial.</Text>

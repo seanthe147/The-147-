@@ -7,6 +7,9 @@ const SQUARE_BASE_URL = process.env.SQUARE_ENVIRONMENT === "production"
   ? "https://connect.squareup.com"
   : "https://connect.squareupsandbox.com";
 const SUBSCRIPTION_ACTIONS_API_VERSION = "2026-09-16";
+// Current documented TerminalCheckout order/customer association. Applied only
+// to the new customer-linked flow, not unrelated callers' API versions.
+const CUSTOMER_TERMINAL_API_VERSION = "2026-11-18";
 
 // SQUARE_LOC_ID takes precedence over SQUARE_LOCATION_ID (which may be set to wrong value)
 function getLocationId(): string {
@@ -1675,6 +1678,9 @@ export interface MenuCategory {
 const menuCache = new Map<string, { data: MenuCategory[]; expiry: number }>();
 const menuPending = new Map<string, Promise<MenuCategory[]>>();
 let menuGeneration = 0;
+// Shorter than the Order tab's 15-second poll so successive polls do not
+// repeatedly receive an old stock snapshot when a Square webhook is delayed.
+export const MENU_CACHE_TTL_MS = 10_000;
 // Shared across cache keys so simultaneous menus cannot multiply provider load.
 const catalogLimit = createLimiter(3);
 
@@ -1689,13 +1695,19 @@ export function isActiveMenuCatalogObject(object: any): boolean {
 export function isVariationSoldOutAtLocation(
   variation: any,
   locationId: string,
+  now = Date.now(),
 ): boolean {
   const locationOverrides =
     variation?.item_variation_data?.location_overrides ?? [];
 
   return locationOverrides.some(
-    (override: any) =>
-      override?.location_id === locationId && override?.sold_out === true,
+    (override: any) => {
+      if (override?.location_id !== locationId || override?.sold_out !== true) return false;
+      // Square can retain sold_out=true alongside its scheduled reset time.
+      // Missing/malformed reset times must not accidentally make an item orderable.
+      const until = Date.parse(override.sold_out_valid_until ?? "");
+      return !Number.isFinite(until) || until > now;
+    },
   );
 }
 
@@ -1728,7 +1740,7 @@ export async function getMenuFromSquare(
   const generation = menuGeneration;
   const pending = refreshMenu(preferredCategoryIds).then(result => {
     if (generation === menuGeneration) {
-      menuCache.set(cacheKey, { data: result, expiry: Date.now() + 60_000 });
+      menuCache.set(cacheKey, { data: result, expiry: Date.now() + MENU_CACHE_TTL_MS });
     }
     return result;
   }).finally(() => {
@@ -2061,7 +2073,8 @@ async function buildSquareOrderBody(
   //   5. truly nothing → "Guest"
   const firstName = customer?.name ? customer.name.trim().split(/\s+/)[0] : "";
   let ticketName: string;
-  if (firstName && tableNote) ticketName = `${firstName} · ${tableNote}`;
+  if (tableNote === "COLLECT") ticketName = `COLLECT · ${firstName || "Guest"}`;
+  else if (firstName && tableNote) ticketName = `${firstName} · ${tableNote}`;
   else if (firstName) ticketName = firstName;
   else if (tableNote) ticketName = tableNote;
   // Pad to 5 digits to match the receipt the customer sees on the
@@ -2401,6 +2414,7 @@ export async function payOrderWithCashTender(
   orderId: string,
   amountPence: number,
   idempotencyKey: string,
+  customerId?: string,
 ): Promise<{ paymentId?: string; alreadyPaid?: boolean }> {
   const locationId = getLocationId();
   if (amountPence <= 0) {
@@ -2411,6 +2425,7 @@ export async function payOrderWithCashTender(
     const data = await squareRequest("POST", "/v2/payments", {
       idempotency_key: idempotencyKey,
       source_id: "CASH",
+      ...(customerId ? { customer_id: customerId } : {}),
       amount_money: { amount: amountPence, currency: "GBP" },
       cash_details: { buyer_supplied_money: { amount: amountPence, currency: "GBP" } },
       order_id: orderId,
@@ -2594,12 +2609,16 @@ export async function createTerminalCheckout(opts: {
   referenceId: string;
   note: string;
   idempotencyKey: string;
+  orderId?: string;
+  customerId?: string;
 }): Promise<{ id: string; status: string }> {
   const data = await squareRequest("POST", "/v2/terminals/checkouts", {
     idempotency_key: opts.idempotencyKey,
     checkout: {
       amount_money: { amount: opts.amountPence, currency: "GBP" },
       reference_id: opts.referenceId.slice(0, 40),
+      ...(opts.orderId ? { order_id: opts.orderId } : {}),
+      ...(opts.customerId ? { customer_id: opts.customerId } : {}),
       note: opts.note.slice(0, 500),
       device_options: {
         device_id: opts.deviceId,
@@ -2607,7 +2626,7 @@ export async function createTerminalCheckout(opts: {
         tip_settings: { allow_tipping: false },
       },
     },
-  });
+  }, opts.orderId || opts.customerId ? CUSTOMER_TERMINAL_API_VERSION : undefined);
   const c = data.checkout || {};
   return { id: c.id, status: c.status || "PENDING" };
 }

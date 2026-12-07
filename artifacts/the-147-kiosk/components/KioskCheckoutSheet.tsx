@@ -23,6 +23,8 @@ import { useKioskPayment, KioskOfflineBanner, type CheckoutPayload } from "@/con
 import { KioskMemberQrScanner } from "./KioskMemberQrScanner";
 import { KioskIdlePrompt } from "./KioskIdlePrompt";
 import { trackKioskEvent } from "@/lib/analytics";
+import { getCheckKioskCustomerUrl, type KioskCustomerScan } from "@workspace/api-client-react";
+import { createCustomerCheckSequence, parseCustomerCheck } from "@/lib/customer-check";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -92,7 +94,10 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const [scannerVisible, setScannerVisible] = useState(false);
   const [checkingMember, setCheckingMember] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const customerChecks = useMemo(() => createCustomerCheckSequence(), []);
+  useEffect(() => () => customerChecks.invalidate(), [customerChecks]);
   const reset = useCallback(() => {
+    customerChecks.invalidate();
     setStep("cart");
     setName("");
     setTableNumber("");
@@ -103,7 +108,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
     setScannerVisible(false);
     setCheckingMember(false);
     setSubmitting(false);
-  }, []);
+  }, [customerChecks]);
 
   useEffect(() => {
     if (!visible) reset();
@@ -112,46 +117,60 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   const canContinue = items.length > 0;
   const canSubmit =
     canContinue &&
+    !checkingMember && !scannerVisible &&
     name.trim().length >= 2 &&
     (fulfilment === "collect" || /^[1-9]\d{0,2}$/.test(tableNumber.trim()));
   const totalQty = useMemo(() => items.reduce((s, i) => s + i.quantity, 0), [items]);
 
   const handleMemberQr = useCallback(async (reference: string) => {
+    const lookup = customerChecks.begin();
     setScannerVisible(false);
     setCheckingMember(true);
+    setMemberReference("");
+    setMemberDiscountPercent(null);
     setMemberMessage("");
     try {
-      const response = await kioskFetch("POST", "/api/orders/kiosk-member-discount", { reference });
+      // Use the generated contract/URL, but retain the kiosk's mandatory trial
+      // identity check before sending a QR. The generic transport lacks that guard.
+      const scan: KioskCustomerScan = { reference };
+      const response = await kioskFetch("POST", getCheckKioskCustomerUrl(), scan);
       const result = await response.json();
-      if (!response.ok || result?.eligible !== true || !Number.isFinite(result.discountPercent)) {
+      if (!customerChecks.isCurrent(lookup)) return;
+      const checked = response.ok ? parseCustomerCheck(result) : null;
+      if (!checked) {
         trackKioskEvent("kiosk_member_login_result", { outcome: response.ok ? "not_eligible" : "request_error" });
         setMemberReference("");
         setMemberDiscountPercent(null);
-        setMemberMessage(result?.message || "We couldn’t verify the member QR. Please ask staff.");
+        setMemberMessage(result?.message || "We couldn’t verify the customer QR. Please ask staff.");
         return;
       }
       setMemberReference(reference);
       trackKioskEvent("kiosk_member_login_result", { outcome: "verified" });
-      setMemberDiscountPercent(result.discountPercent);
+      setMemberDiscountPercent(checked.discountPercent);
+      const discount = checked.discountPercent > 0
+        ? ` · ${checked.discountPercent}% member discount on eligible items` : "";
       setMemberMessage(IS_TRIAL
-        ? `Test member accepted · ${result.discountPercent}% simulated discount`
-        : `${result.discountPercent}% member discount on eligible items`);
+        ? `Simulated customer verified${discount}. No real customer or Rewards points will be used.`
+        : `Customer QR verified and will be linked to this order${discount}.${checked.loyaltyEligible
+            ? " Eligible Rewards points are processed after confirmed payment."
+            : " No active Rewards enrollment found; no points will be earned."}`);
     } catch (error: any) {
+      if (!customerChecks.isCurrent(lookup)) return;
       trackKioskEvent("kiosk_member_login_result", { outcome: "request_error" });
       setMemberReference("");
       setMemberDiscountPercent(null);
-      setMemberMessage(error?.message || "Couldn’t check the member code. Please try again.");
+      setMemberMessage(error?.message || "Couldn’t check the customer code. Please try again.");
     } finally {
-      setCheckingMember(false);
+      if (customerChecks.finish(lookup)) setCheckingMember(false);
     }
-  }, []);
+  }, [customerChecks]);
 
   const renderMemberDiscount = () => (
     <View style={styles.memberCard}>
       <View style={styles.memberCopy}>
-        <Text style={styles.memberTitle}>Member check in</Text>
+        <Text style={styles.memberTitle}>Customer check in</Text>
         <Text style={styles.memberDescription}>
-          Scan your member QR. The kiosk checks your active plan and applies its discount to eligible items.
+          Scan your customer QR to link this order, earn eligible Rewards points after payment and apply any current member discount.
         </Text>
         {!!memberMessage && (
           <Text accessibilityRole="text" style={[
@@ -165,17 +184,25 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
           <Pressable
             accessibilityRole="button"
             testID="member-check-in"
-            accessibilityLabel={memberReference ? "Member check in again" : "Member check in"}
-            onPress={() => { setMemberMessage(""); setScannerVisible(true); }}
+            accessibilityLabel={memberReference ? "Customer check in again" : "Customer check in"}
+            disabled={submitting || paymentActive}
+            onPress={() => {
+              customerChecks.invalidate(); setMemberReference(""); setMemberDiscountPercent(null);
+              setMemberMessage(""); resetIdle(); setScannerVisible(true);
+            }}
             style={({ pressed }) => [styles.memberButton, pressed && { opacity: 0.8 }]}
           >
             <Ionicons name="qr-code-outline" size={22} color={Colors.brand.white} />
-            <Text style={styles.memberButtonText}>{memberReference ? "Check in again" : "Member check in"}</Text>
+            <Text style={styles.memberButtonText}>{memberReference ? "Check in again" : "Customer check in"}</Text>
           </Pressable>
           {memberReference && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => { setMemberReference(""); setMemberDiscountPercent(null); setMemberMessage("Member QR removed."); }}
+              disabled={submitting || paymentActive}
+              onPress={() => {
+                customerChecks.invalidate(); setMemberReference(""); setMemberDiscountPercent(null);
+                setMemberMessage("Customer QR removed. This order will not be linked to that customer.");
+              }}
               style={styles.memberRemove}
             ><Text style={styles.memberRemoveText}>Remove</Text></Pressable>
           )}
@@ -217,7 +244,7 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
   );
 
   const handleSubmit = async () => {
-    if (!canSubmit || submitting || isOffline || paymentActive) return;
+    if (!canSubmit || customerChecks.isPending() || submitting || isOffline || paymentActive) return;
     setSubmitting(true);
     try {
       const payload: CheckoutPayload = {
