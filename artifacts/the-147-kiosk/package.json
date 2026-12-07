@@ -8,6 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:trial": "node --experimental-strip-types --test lib/api-target.test.mjs lib/alcohol-badges.test.mjs lib/receipt-format.test.mjs lib/menu-layout.test.mjs lib/menu-query.test.mjs lib/member-scanner.test.mjs lib/customer-check.test.mjs scripts/validate-trial.test.mjs scripts/trial-plugin.test.cjs scripts/metro-isolation.test.cjs scripts/fullscreen-config.test.cjs scripts/check-release-inputs.test.mjs",
     "check:release-inputs": "node scripts/check-release-inputs.mjs",
+    "check:live-customer-rollout": "node scripts/check-live-customer-rollout.mjs",
+    "test:live-customer-rollout": "node --test scripts/check-live-customer-rollout.test.mjs",
     "check:printer-native": "node scripts/check-printer-native.mjs",
     "check:teya-compatibility": "node scripts/check-teya-compatibility.mjs",
     "test:teya-compatibility": "node --test scripts/check-teya-compatibility.test.mjs",

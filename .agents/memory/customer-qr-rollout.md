@@ -84,7 +84,9 @@ Rewards-only customers and members without a food/drink discount.
 
 **Why:** The owner explicitly requested “all eligible customers” so they can
 earn points and receive any relevant discounts, not merely pass a member
-discount lookup.
+discount lookup. They clarified that customer accounts already display QR
+codes: the missing rollout is kiosk scanning and sale association, not broader
+customer-app QR issuance.
 
 **How to apply:** Keep the approved membership-or-Rewards cohort restriction.
 Resolve transaction ownership on the server independently of discount
