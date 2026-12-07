@@ -12,7 +12,12 @@ bottom bar and completed simulated checkout. They reported slow initial product
 loading, then approved a separate menu-preloading OTA. That Android-only update
 is published and channel/asset verified. The owner subsequently clarified that
 photos still take about 20 seconds. A photo-specific, bounded preloading and
-render-window change is prepared locally, not published or device-accepted.
+render-window change passed 36 tests and Android export, then received separate
+trial OTA approval. It published at 1:22 pm GMT on 7 December; the successful
+cloud run passed all 36 tests, and native channel delivery plus the actual
+Android bundle are verified. On 7 December the owner confirmed **“Photos load
+quicker”** on the Sunmi after the update instructions. This is owner-confirmed
+physical acceptance; no new timing or independent device trace was captured.
 See [OTA repair results](OTA_REPAIR_RESULTS.md).
 
 Initially, the owner installed build 7 and reported that it closed after the
@@ -200,6 +205,12 @@ Browser evidence and machine-readable results:
 `generated-artifacts/kiosk-trial-results/`.
 
 ## Current landscape and session revision
+
+**Scanner clarification, 7 December 2026:** the owner requires the Sunmi hardware
+scanner and confirmed it types into a focused field. A camera-free keyboard/HID
+member screen is prepared locally but is not published or device-accepted.
+See [hardware scanner results](MEMBER_SCANNER_RESULTS.md). Earlier camera-based
+browser evidence does not verify this hardware input path.
 
 - Four product columns and a right-hand live basket passed browser checks at
   both 1920 × 1080 and 1280 × 800 logical viewports.

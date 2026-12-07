@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useRef } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Colors from "@/constants/colors";
 import { IS_TRIAL } from "@/lib/query-client";
+import { createMemberScanSession } from "@/lib/member-scanner";
 
 const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
 
@@ -16,18 +16,34 @@ export function KioskMemberQrScanner({
   onScan: (reference: string) => void;
   onClose: () => void;
 }) {
-  const [permission, requestPermission] = useCameraPermissions();
-  const acceptedScan = useRef(false);
-  useEffect(() => { if (visible) acceptedScan.current = false; }, [visible]);
+  const input = useRef<TextInput>(null);
+  const [draft, setDraft] = useState("");
+  const [message, setMessage] = useState("");
+  const [focused, setFocused] = useState(false);
+  const session = useMemo(() => createMemberScanSession(onScan), [onScan]);
+  useEffect(() => {
+    setDraft("");
+    setMessage("");
+    setFocused(false);
+    if (!visible) { session.close(); return; }
+    session.open();
+    input.current?.focus();
+    return () => session.close();
+  }, [visible, session]);
   const accept = useCallback((reference: string) => {
-    if (acceptedScan.current) return;
-    acceptedScan.current = true;
-    onScan(reference.trim());
-  }, [onScan]);
-  const openSettings = useCallback(() => {
-    if (Platform.OS === "web") return;
-    try { void Linking.openSettings().catch(() => {}); } catch { /* Device settings are optional; staff can still assist. */ }
-  }, []);
+    const result = session.submit(reference);
+    if (result === "ignored") return;
+    setDraft("");
+    if (result === "invalid") {
+      setMessage("That was not a member QR. Please scan your member QR again.");
+      input.current?.focus();
+    }
+  }, [session]);
+  const close = useCallback(() => {
+    session.close();
+    setDraft("");
+    onClose();
+  }, [session, onClose]);
   if (!visible) return null;
 
   return (
@@ -36,44 +52,59 @@ export function KioskMemberQrScanner({
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={styles.title}>Member check in</Text>
-            <Text style={styles.subtitle}>Hold your member QR code steady inside the frame.</Text>
+            <Text style={styles.subtitle}>Present your member QR to the Sunmi scanner.</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close QR scanner" onPress={onClose} style={styles.close}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close QR scanner" onPress={close} style={styles.close}>
             <Ionicons name="close" size={30} color={Colors.brand.white} />
           </Pressable>
         </View>
 
-        {!permission ? (
-          <View style={styles.permissionMessage}>
-            <ActivityIndicator color={Colors.brand.gold} />
-            <Text style={styles.messageText}>Checking camera permission…</Text>
-          </View>
-        ) : permission.granted ? (
-          <CameraView
-            style={styles.camera}
-            facing="back"
-            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onBarcodeScanned={({ data }) => accept(data)}
+        <View style={styles.scannerPanel}>
+          <Ionicons name="scan-outline" size={56} color={Colors.brand.gold} />
+          <Text style={styles.messageText}>Use the scanner, not a camera.</Text>
+          <TextInput
+            ref={input}
+            testID="member-scanner-input"
+            accessibilityLabel="Member QR scanner input"
+            value={draft}
+            onChangeText={(value) => {
+              if (!visible) return;
+              setDraft(value);
+              setMessage("");
+              // Some keyboard-output scanners deliver their suffix in the text;
+              // others send Enter as an editor action. Both share one-shot gating.
+              if (/[\r\n\t]/.test(value)) accept(value);
+            }}
+            onSubmitEditing={({ nativeEvent }) => accept(nativeEvent.text)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            showSoftInputOnFocus={false}
+            submitBehavior="submit"
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            autoComplete="off"
+            importantForAutofill="no"
+            contextMenuHidden
+            secureTextEntry
+            maxLength={256}
+            placeholder="Waiting for scanner input"
+            placeholderTextColor={Colors.light.textSecondary}
+            style={styles.scannerInput}
           />
-        ) : permission.status === "denied" && permission.canAskAgain === false ? (
-          <View style={styles.permissionMessage}>
-            <Ionicons name="camera-outline" size={48} color={Colors.brand.gold} />
-            <Text style={styles.messageText}>Camera access is off. Enable it in device settings, or ask staff for help.</Text>
-            {Platform.OS !== "web" && (
-              <Pressable accessibilityRole="button" onPress={openSettings} style={styles.permissionButton}>
-                <Text style={styles.permissionButtonText}>Open settings</Text>
-              </Pressable>
-            )}
-          </View>
-        ) : (
-          <View style={styles.permissionMessage}>
-            <Ionicons name="scan-outline" size={48} color={Colors.brand.gold} />
-            <Text style={styles.messageText}>Allow camera access to scan your member QR.</Text>
-            <Pressable accessibilityRole="button" onPress={() => void requestPermission()} style={styles.permissionButton}>
-              <Text style={styles.permissionButtonText}>Allow camera</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Focus member scanner input"
+            onPress={() => input.current?.focus()} style={styles.permissionButton}>
+            <Text style={styles.permissionButtonText}>{focused ? "Ready to receive scan" : "Tap to receive scan"}</Text>
+          </Pressable>
+          {!!draft && (
+            <Pressable accessibilityRole="button" testID="submit-member-scan"
+              onPress={() => accept(draft)} style={styles.permissionButton}>
+              <Text style={styles.permissionButtonText}>Check scanned code</Text>
             </Pressable>
-          </View>
-        )}
+          )}
+          {!!message && <Text accessibilityRole="alert" style={styles.messageText}>{message}</Text>}
+          <Text style={styles.scannerHint}>Scanner output: keyboard/HID mode. Enter submits automatically; if your scanner has no Enter suffix, tap Check scanned code.</Text>
+        </View>
 
         <Text style={styles.footer}>Your QR identifies your account and can be copied. Scan your own code only. The kiosk checks for an active plan with a food and drink discount.</Text>
         {IS_TRIAL && (
@@ -82,7 +113,7 @@ export function KioskMemberQrScanner({
           </Pressable>
         )}
         {Platform.OS === "web" && (
-          <Text style={styles.webHint}>Browser camera access may be unavailable in preview. Use the simulated test code or ask staff to test on the kiosk APK.</Text>
+          <Text style={styles.webHint}>Browser preview can exercise text input, not verify the Sunmi scanner connection. Use the simulated test code for the trial.</Text>
         )}
       </View>
     </View>
@@ -115,11 +146,16 @@ const styles = StyleSheet.create({
   title: { color: Colors.brand.white, fontSize: 26, fontWeight: "800" },
   subtitle: { color: "rgba(255,255,255,0.7)", fontSize: 16, marginTop: 4 },
   close: { padding: 8 },
-  camera: { width: "100%", height: 320, borderRadius: 16, overflow: "hidden" },
-  permissionMessage: {
-    minHeight: 260, alignItems: "center", justifyContent: "center", gap: 16,
+  scannerPanel: {
+    minHeight: 240, alignItems: "center", justifyContent: "center", gap: 14,
     borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", borderRadius: 16, padding: 24,
   },
+  scannerInput: {
+    width: "100%", maxWidth: 480, minHeight: 52, borderRadius: 10,
+    backgroundColor: Colors.brand.white, color: Colors.brand.dark,
+    paddingHorizontal: 16, fontSize: 18,
+  },
+  scannerHint: { color: "rgba(255,255,255,0.72)", textAlign: "center", fontSize: 14, lineHeight: 20 },
   messageText: { color: Colors.brand.white, textAlign: "center", fontSize: 18, maxWidth: 480 },
   permissionButton: { backgroundColor: Colors.brand.blue, borderRadius: 12, paddingVertical: 16, paddingHorizontal: 24 },
   permissionButtonText: { color: Colors.brand.white, fontWeight: "800", fontSize: 17 },

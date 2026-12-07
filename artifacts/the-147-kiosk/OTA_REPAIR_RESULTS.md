@@ -112,7 +112,7 @@ The active on-device update ID was not independently captured.
 No reinstall or clearing app data is required.
 No production/customer-app update or backend deployment was performed.
 
-### Photo-specific change prepared locally — not published
+### Photo-specific update published; channel and asset verified
 
 - Sampled 32 unique public Square photos: about 4.49 MB in total, with the
   largest sampled source about 653 KB. This was a workspace measurement, not
@@ -131,7 +131,7 @@ No production/customer-app update or backend deployment was performed.
 - Browser/iOS startup remains data-only. No new native dependency, thumbnail
   proxy, backend change or image-size reduction was introduced.
 
-The photo change needs separate trial OTA approval and physical acceptance.
+The owner approved one Android-only trial OTA for this photo change.
 Local verification passed: kiosk typecheck, all **36 trial tests**, Android
 JavaScript export and a browser welcome-screen sanity check. Tests cover
 first-screen selection, shared cheapest-variant grouping, concurrency limits,
@@ -139,5 +139,45 @@ photo failures, cancellation and the unchanged menu freshness/identity guards.
 It can reduce waiting by preparing visible photos earlier and avoiding excess
 off-screen work; it does not promise faster transfer of every original photo,
 especially if the menu is opened immediately after a cold start.
+
+Published photo release:
+
+- Source branch: `kiosk-trial/photo-preload-a91c782c-6`
+- Source commit: `7e772b63a5b20134b2f1793de4f40e1ce57b8e03`
+- Compared all **98 release inputs**, including the shared API client, against
+  the dedicated cloud source before starting the approved update.
+- Workflow: `01a250a0-9e2b-7d62-8f2d-5575307ef8c7`
+- Started 7 December 2026 at 1:10 pm GMT.
+- One job, type **UPDATE**, targeting Android / `sunmi-trial` / runtime `1.0.3`.
+- Final state: **SUCCESS**, with the exact verified source commit and one
+  Android update. The initial delay without worker logs resolved without
+  another run or code changes.
+- Cloud runtime/identity assertions, release-source typecheck and all **36
+  tests** passed (`36 pass`, `0 fail`) before publication.
+- Published 7 December 2026 at **1:22 pm GMT**.
+- Update group: `8a63cf09-4522-4ddd-9bbf-7d6f2e508cdd`
+- Android update: `01a250ab-7d1a-75aa-84ca-3c8cba0ba8a1`
+- The native `sunmi-trial` channel request returned **HTTP 200** and this exact
+  runtime `1.0.3` update for `com.the147bradford.kiosk`.
+- Downloaded the actual published launch asset using its protocol-provided
+  headers and verified the manifest digest: **3,178,272 bytes**, SHA-256
+  `715aca28c0634dac2da95da743e3279d1ef618ac7e89f57edbb65d32002a9fa1`.
+- Bytecode confirms `preloadKioskPhotos`, `initialMenuPhotoUrls` and the shared
+  `groupByParentId`, with the previous opening-hours startup repair and isolated
+  `/kiosk-trial/api` destination retained.
+- The bounded delivery check completed successfully. No duplicate update run,
+  native build, store submission or production/customer-app update was started.
+
+On 7 December 2026, the owner confirmed **“Photos load quicker”** on the Sunmi
+after the update instructions. This is physical owner acceptance, not an
+independent device trace or a new timed measurement.
+
+For subsequent update activation, while online and idle, fully close the app from
+Android Recent apps and reopen it to start checking/downloading, leave it on
+the welcome screen for about a minute, then fully close/reopen again to load
+the downloaded update. Merely returning to the welcome route or backgrounding
+the app is not the same as a cold launch. Leave the welcome screen showing
+briefly before entering the menu to allow first-screen photo warming.
+Do not uninstall or clear app data.
 
 Keep the Teya native SDK work paused pending provider guidance.

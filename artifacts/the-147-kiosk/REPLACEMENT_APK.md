@@ -19,8 +19,11 @@ See [OTA repair results](OTA_REPAIR_RESULTS.md) for publication and asset-integr
 evidence. Sunmi startup, options, right-hand basket, hidden Android bottom bar
 and simulated checkout are owner-confirmed. A separately approved menu-preloading
 OTA was published on 7 December; its channel delivery and actual Android asset
-are verified. The owner still reports a roughly 20-second photo delay; a separate
-photo-specific change is local only and needs new trial OTA approval.
+are verified. The owner previously reported a roughly 20-second photo delay; a separate
+photo-specific OTA published successfully at 1:22 pm GMT on 7 December.
+Native channel delivery and the actual bundle are verified. On 7 December the
+owner confirmed that photos now load quicker on the Sunmi, without supplying
+a new timed measurement. No additional APK is needed.
 
 The owner's Android stack reports `TypeError: undefined is not a function` in
 `AttractScreen`. The exact cloud-build ref contains an older generated shared

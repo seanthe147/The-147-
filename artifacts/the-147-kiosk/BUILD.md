@@ -1,5 +1,11 @@
 # The 147 Kiosk — builds and Sunmi TS2 trial
 
+**Member check-in correction, prepared locally on 7 December 2026:** the owner
+requires the Sunmi scanner, not a camera, and confirmed keyboard-output mode.
+The prepared member screen receives scanner input without launching a camera;
+it has not been published or physically accepted. See
+[hardware scanner results](MEMBER_SCANNER_RESULTS.md).
+
 **Build-7 launch failure reported on 5 December 2026:** the owner installed the
 replacement and reports that it closes after the logo. Its successful compile
 and package checks did not prove startup. The original embedded APK bundle is
@@ -11,9 +17,12 @@ on 7 December. The owner subsequently confirmed startup, product options,
 the right-hand basket, hidden Android bottom bar and simulated checkout.
 A separately approved Android-only menu-preloading OTA was published on
 7 December, with native channel delivery and actual bundle integrity verified.
-The owner still reports product photos taking about 20 seconds. The subsequent
-bounded photo-preloading/render-window change is local only, awaiting separate
-trial OTA approval and physical acceptance. Preserve installed app
+The owner previously reported product photos taking about 20 seconds. The subsequent
+bounded photo-preloading/render-window OTA published successfully at 1:22 pm GMT
+on 7 December. Cloud checks, native channel delivery and the actual Android
+asset are verified. The owner confirmed on 7 December that photos now load
+quicker on the Sunmi; no new timed measurement was supplied.
+Preserve installed app
 data. See [OTA repair results](OTA_REPAIR_RESULTS.md).
 
 ### Verify shared source before requesting another release
