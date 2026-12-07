@@ -33,6 +33,7 @@ import { KioskBasket } from "@/components/KioskBasket";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
+import { KIOSK_MENU_QUERY_KEY, KIOSK_MENU_STALE_TIME } from "@/lib/menu-query";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -455,8 +456,8 @@ export default function MenuScreen() {
     getMenuLayout(windowWidth, windowHeight, gridWidth);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
-    queryKey: ["/api/menu"],
-    staleTime: 5_000,
+    queryKey: KIOSK_MENU_QUERY_KEY,
+    staleTime: KIOSK_MENU_STALE_TIME,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",

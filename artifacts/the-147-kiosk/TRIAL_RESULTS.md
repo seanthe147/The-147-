@@ -1,10 +1,21 @@
 # Sunmi TS2 trial results
 
-## Device acceptance failed — 5 December 2026
+## Startup recovered — owner confirmed 7 December 2026
 
-The owner installed build 7 and reports that it closes after the logo. The
-native startup failure is **not yet repaired on the device**, despite successful
-compilation and package inspection. The APK is not accepted as working.
+**Latest:** the approved Android repair OTA published successfully. Its actual
+Hermes asset was downloaded and integrity checked, with the missing function
+present. On 7 December the owner linked `sunmi-trial` to its branch, and a
+native-style request returned HTTP 200 with the exact approved update.
+The owner subsequently confirmed that the app now opens on the Sunmi.
+The owner also confirmed product options, the right-hand basket, hidden Android
+bottom bar and completed simulated checkout. They reported slow initial
+product loading, which is being addressed separately.
+See [OTA repair results](OTA_REPAIR_RESULTS.md).
+
+Initially, the owner installed build 7 and reported that it closed after the
+logo, despite successful compilation and package inspection. Startup recovery
+has now been confirmed after the approved trial repair and channel correction;
+this does not establish that the original APK's embedded bundle works offline.
 
 ### Crash cause established from the supplied log
 
@@ -21,9 +32,9 @@ compilation and package inspection. The APK is not accepted as working.
 - The new source verifier rejects the failed release ref's stale generated
   client, and future cloud builds run the typecheck before native compilation.
 
-No native runtime/dependency change was needed. Trial-only OTA publication needs
-separate approval; no correction has been sent and physical recovery remains
-unverified.
+No native runtime/dependency change was needed. The owner subsequently approved
+trial-only OTA publication; it succeeded after declaring the SDK-matched Babel
+build preset. Channel delivery is verified and physical startup is owner-confirmed.
 
 The compiled bundle contains the intended isolated trial API, React 19.1.0 and
 its matching renderer. The actual APK contains the update/navigation modules.
@@ -33,7 +44,8 @@ findings alone do not identify this device crash.
 
 The connected Observe error-report query is unavailable without an EAS
 subscription; the owner instead supplied the Android crash stack. No subscription,
-additional build, simulator session, OTA publication or data deletion was initiated.
+additional APK build, simulator session or data deletion was initiated. The later
+trial-only OTA publication was explicitly approved.
 
 ## Replacement APK finished — 5 December 2026
 

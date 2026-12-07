@@ -1,0 +1,50 @@
+name: Preload the Sunmi trial menu
+
+# Manual only. No APK build, store submission, customer-app or production update.
+# Expo's linked app base directory is artifacts/the-147-kiosk.
+defaults:
+  image: ubuntu-24.04-jdk-17-ndk-r27b
+  tools:
+    node: 22.19.0
+    pnpm: 10.26.1
+  run:
+    working_directory: .
+
+jobs:
+  publish_trial_menu:
+    type: update
+    environment: preview
+    env:
+      EAS_BUILD: "true"
+      EXPO_PUBLIC_KIOSK_MODE: trial
+      EXPO_PUBLIC_API_BASE_URL: https://13dec2e5-79f6-42cb-8e2a-5f1bb4d13e63-00-gn7q0ov6vub6.kirk.replit.dev/kiosk-trial/api
+    params:
+      branch: sunmi-trial
+      platform: android
+      message: Preload products while the Sunmi trial welcome screen is shown
+      upload_sentry_sourcemaps: false
+    hooks:
+      before_update:
+        - name: Verify the kiosk identity and installed native runtime
+          run: |
+            node <<'JS'
+            const assert = require("node:assert/strict");
+            const config = require("./app.json").expo;
+            assert.equal(require("./package.json").name, "@workspace/the-147-kiosk");
+            assert.equal(process.env.EXPO_PUBLIC_KIOSK_MODE, "trial");
+            assert.equal(config.runtimeVersion, "1.0.3");
+            assert.equal(config.android.package, "com.the147bradford.kiosk");
+            assert.equal(config.android.versionCode, 7);
+            assert.equal(config.extra.eas.projectId, "b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd");
+            assert.equal(require("expo/package.json").version, "54.0.37");
+            assert.equal(require("react/package.json").version, "19.1.0");
+            assert.equal(require("react-native/package.json").version, "0.81.5");
+            assert.equal(require("expo-updates/package.json").version, "29.0.20");
+            assert.equal(require("babel-preset-expo/package.json").version, "54.0.12");
+            require("./scripts/validate-trial.cjs").validateTrial(process.env);
+            console.log("Confirmed trial kiosk build-7 runtime and isolated API.");
+            JS
+        - name: Check the exact release source before publishing
+          run: |
+            pnpm run typecheck
+            pnpm run test:trial

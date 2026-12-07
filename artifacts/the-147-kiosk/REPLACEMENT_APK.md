@@ -2,13 +2,23 @@
 
 ## Build finished — 5 December 2026
 
-**Status: failed Sunmi startup acceptance. The owner reports that build 7
-closes after the logo. Do not treat this APK as a working release.**
+**Status: owner confirmed the installed kiosk now opens on 7 December 2026,
+after the approved trial OTA and channel correction. They also confirmed options,
+the right-hand basket, hidden Android bottom bar and simulated checkout.
+The original APK's embedded startup bundle is still faulty.**
 
 Compilation and manifest/resource inspection passed, but those checks did not
 establish successful native startup.
 
-### Startup cause confirmed; correction not yet published
+### Startup correction published; channel delivery verified
+
+The approved Android OTA was published successfully on 5 December 2026.
+On 7 December, the owner linked the `sunmi-trial` channel to its branch.
+A native-style request now returns HTTP 200 and the exact approved update.
+See [OTA repair results](OTA_REPAIR_RESULTS.md) for publication and asset-integrity
+evidence. Sunmi startup, options, right-hand basket, hidden Android bottom bar
+and simulated checkout are owner-confirmed. Initial menu loading was reported
+slow and has a separate, unpublished performance change.
 
 The owner's Android stack reports `TypeError: undefined is not a function` in
 `AttractScreen`. The exact cloud-build ref contains an older generated shared
@@ -20,16 +30,15 @@ Using those exact older client files in an in-memory TypeScript check reproduces
 the missing export. The failed APK's Hermes bytecode calls the hook but does not
 define it. An Android export of the corrected workspace includes the hook and
 its request function. No SDK or native dependency change is needed for this
-correction; a trial-channel OTA is a candidate delivery route, subject to
-approval and actual device acceptance.
+correction. Its approved trial OTA is published and channel delivery is verified;
+physical startup is owner-confirmed. Acceptance of the other features is still required.
 
-The kiosk typecheck and 26 trial tests pass. Release verification now traverses
+The kiosk typecheck and 27 trial tests pass. Release verification now traverses
 workspace dependencies and includes the shared generated client, not just app
 files/package manifests. The cloud post-install hook also runs the typecheck.
 Before any release, synchronize and verify the exact complete release ref.
 
-Keep the app installed and preserve its data. No repair OTA or additional APK
-build has been published or started.
+Keep the app installed and preserve its data. No additional APK build was started.
 
 The previously supplied build-7 download is retained in chat for provenance,
 not recommended for further installation until this failure is resolved.
@@ -61,8 +70,9 @@ reported to expire on **19 December 2026 at 3:36 pm GMT**.
 
 ## Update isolation
 
-- Native channel: `sunmi-trial`. The owner confirmed its linked branch is
-  `sunmi-trial`; the connected build tools do not expose that mapping directly.
+- Native channel: `sunmi-trial`. After correcting the missing mapping on
+  7 December, a native-style channel request serves the approved Android repair
+  for runtime `1.0.3`. See [OTA repair results](OTA_REPAIR_RESULTS.md).
 - The public update endpoint returned HTTP 204 for Android/runtime 1.0.3 on
   that channel before the build. This is not an end-to-end OTA delivery test.
 - Replacement source enables launch checks, retains the embedded bundle for

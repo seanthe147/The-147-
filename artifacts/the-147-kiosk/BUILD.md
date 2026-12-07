@@ -2,11 +2,17 @@
 
 **Build-7 launch failure reported on 5 December 2026:** the owner installed the
 replacement and reports that it closes after the logo. Its successful compile
-and package checks did not prove startup. Treat it as a failed device acceptance,
-not a working download. The supplied Android crash log and exact cloud source
+and package checks did not prove startup. The original embedded APK bundle is
+not a working offline download. The supplied Android crash log and exact cloud source
 identify a missing shared API-client export used by the welcome screen. The
-corrected Android JavaScript bundle is locally verified, not yet published or
-accepted on the Sunmi. Preserve installed app data.
+corrected Android JavaScript bundle was published as an approved trial-only OTA,
+and native channel delivery was verified after the owner corrected its mapping
+on 7 December. The owner subsequently confirmed startup, product options,
+the right-hand basket, hidden Android bottom bar and simulated checkout.
+Initial product loading remains a separate performance issue; its local
+preloading improvement has not been published.
+Preserve installed app
+data. See [OTA repair results](OTA_REPAIR_RESULTS.md).
 
 ### Verify shared source before requesting another release
 
@@ -287,8 +293,9 @@ Do not run EAS CLI commands or submit the kiosk to Google Play for this trial.
    at launch and can apply on a later cold launch; there is no JS-driven forced
    reload during an order. Existing non-trial update behavior remains unchanged.
    Before building/publishing any trial update, verify the remote `sunmi-trial`
-   channel maps only to its intended trial branch. That remote mapping has not
-   been inspected here; do not publish updates until verified.
+   channel maps only to its intended trial branch. Native delivery of the
+   approved runtime `1.0.3` repair was verified on 7 December 2026; recheck the
+   mapping for future releases.
    A trial-channel native binary also enforces trial API validation even if
    an OTA is mistakenly exported with missing/live JS mode configuration.
    Such an update with a live API target fails closed; it cannot use the

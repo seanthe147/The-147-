@@ -11,6 +11,7 @@ import { KioskProvider, useKiosk } from "@/contexts/KioskContext";
 import { KioskPaymentProvider } from "@/contexts/KioskPaymentContext";
 import Colors from "@/constants/colors";
 import { KioskSystemBars } from "@/components/KioskSystemBars";
+import { preloadKioskMenu } from "@/lib/menu-query";
 
 function KioskSession() {
   const { setOnIdle } = useKiosk();
@@ -27,6 +28,11 @@ function KioskSession() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Warm only the public catalogue; never initiate checkout or payment here.
+    void preloadKioskMenu(queryClient);
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
