@@ -26,7 +26,7 @@ test("live Sunmi profile uses the published API and a distinct internal channel"
   assert.equal(live.distribution, "internal");
   assert.equal(live.android.buildType, "apk");
   assert.equal(live.autoIncrement, false);
-  assert.equal(app.android.versionCode, 7);
-  assert.equal(app.version, "1.0.3");
-  assert.equal(app.runtimeVersion, "1.0.3");
+  assert.equal(app.android.versionCode, 8);
+  assert.equal(app.version, "1.0.4");
+  assert.equal(app.runtimeVersion, "1.0.4");
 });
