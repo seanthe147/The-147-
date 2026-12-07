@@ -29,6 +29,8 @@ export * from './kioskCheckoutRequestItemsItem';
 export * from './kioskCheckoutRequestItemsItemModifiersItem';
 export * from './kioskCheckoutResult';
 export * from './kioskCheckoutResultFulfilment';
+export * from './kioskCustomerCheck';
+export * from './kioskCustomerScan';
 export * from './kioskReceipt';
 export * from './kioskReceiptLinesItem';
 export * from './kioskReceiptRequest';

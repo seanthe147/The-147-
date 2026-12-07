@@ -107,7 +107,10 @@ export const RecoverKioskCheckoutResponse = zod.object({
   "fulfilment": zod.enum(['table', 'collect']),
   "tableNote": zod.string(),
   "memberDiscountApplied": zod.boolean(),
-  "memberDiscountPercent": zod.number().optional()
+  "memberDiscountPercent": zod.number().optional(),
+  "customerLinked": zod.boolean().optional(),
+  "loyaltyEligible": zod.boolean().optional(),
+  "memberDiscountEligible": zod.boolean().optional()
 }).optional()
 })
 
@@ -124,6 +127,28 @@ export const CloseUnusedKioskAttemptBody = zod.object({
 
 export const CloseUnusedKioskAttemptResponse = zod.object({
   "closed": zod.boolean()
+})
+
+
+/**
+ * @summary Verify an existing customer QR without exposing account details
+ */
+export const checkKioskCustomerBodyReferenceRegExp = new RegExp('^[A-Za-z0-9_-]{8,64}$');
+
+
+export const CheckKioskCustomerBody = zod.object({
+  "reference": zod.string().regex(checkKioskCustomerBodyReferenceRegExp)
+})
+
+export const checkKioskCustomerResponseDiscountPercentMin = 0;
+export const checkKioskCustomerResponseDiscountPercentMax = 100;
+
+
+
+export const CheckKioskCustomerResponse = zod.object({
+  "eligible": zod.boolean(),
+  "discountPercent": zod.number().min(checkKioskCustomerResponseDiscountPercentMin).max(checkKioskCustomerResponseDiscountPercentMax),
+  "loyaltyEligible": zod.boolean().describe('Already enrolled in the active Rewards programme; not a promise of points or enrollment consent')
 })
 
 
@@ -147,7 +172,7 @@ export const CreateKioskCheckoutBody = zod.object({
   "customerName": zod.string().min(createKioskCheckoutBodyCustomerNameMin),
   "fulfilment": zod.enum(['table', 'collect']).optional().describe('Defaults to table for older kiosks; collect never requires a table number.'),
   "tableNumber": zod.string().optional().describe('Required for table service only'),
-  "memberReference": zod.string().optional(),
+  "memberReference": zod.string().optional().describe('Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server'),
   "items": zod.array(zod.object({
   "variationId": zod.string(),
   "itemId": zod.string().optional(),
@@ -171,7 +196,10 @@ export const CreateKioskCheckoutResponse = zod.object({
   "fulfilment": zod.enum(['table', 'collect']),
   "tableNote": zod.string(),
   "memberDiscountApplied": zod.boolean(),
-  "memberDiscountPercent": zod.number().optional()
+  "memberDiscountPercent": zod.number().optional(),
+  "customerLinked": zod.boolean().optional(),
+  "loyaltyEligible": zod.boolean().optional(),
+  "memberDiscountEligible": zod.boolean().optional()
 })
 
 

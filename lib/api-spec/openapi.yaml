@@ -122,6 +122,25 @@ paths:
         "409": { description: A submitted attempt cannot be abandoned }
         "429": { description: Too many requests }
         "503": { description: Cannot verify closure yet }
+  /orders/kiosk-customer:
+    post:
+      operationId: checkKioskCustomer
+      summary: Verify an existing customer QR without exposing account details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskCustomerScan" }
+      responses:
+        "200":
+          description: Eligible QR holder; checkout must revalidate before linking an order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskCustomerCheck" }
+        "400": { description: Invalid QR }
+        "404": { description: Customer QR is not currently eligible }
+        "429": { description: Too many scans }
+        "503": { description: Customer eligibility could not be checked }
   /orders/kiosk-checkout:
     post:
       operationId: createKioskCheckout
@@ -144,7 +163,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/KioskCheckoutPending"
         "400": { description: "Invalid basket, name or fulfilment" }
-        "409": { description: Member discount could not be confirmed }
+        "409": { description: Customer QR or benefits could not be confirmed }
         "429": { description: Too many requests }
         "428": { description: A protected checkout capability is required }
         "503": { description: Ordering or terminal unavailable }
@@ -657,6 +676,20 @@ components:
         paymentStatus: { type: string, enum: [pending, paid, cancelled] }
         message: { type: string }
         checkout: { $ref: "#/components/schemas/KioskCheckoutResult" }
+    KioskCustomerScan:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, pattern: "^[A-Za-z0-9_-]{8,64}$" }
+    KioskCustomerCheck:
+      type: object
+      required: [eligible, discountPercent, loyaltyEligible]
+      properties:
+        eligible: { type: boolean }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+        loyaltyEligible:
+          type: boolean
+          description: Already enrolled in the active Rewards programme; not a promise of points or enrollment consent
     KioskCheckoutRequest:
       type: object
       required: [items, customerName, attemptToken]
@@ -668,7 +701,9 @@ components:
           enum: [table, collect]
           description: Defaults to table for older kiosks; collect never requires a table number.
         tableNumber: { type: string, description: Required for table service only }
-        memberReference: { type: string }
+        memberReference:
+          type: string
+          description: Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server
         items:
           type: array
           minItems: 1
@@ -703,6 +738,9 @@ components:
         tableNote: { type: string }
         memberDiscountApplied: { type: boolean }
         memberDiscountPercent: { type: number }
+        customerLinked: { type: boolean }
+        loyaltyEligible: { type: boolean }
+        memberDiscountEligible: { type: boolean }
     KioskReceiptRequest:
       type: object
       required: [orderId, receiptToken]

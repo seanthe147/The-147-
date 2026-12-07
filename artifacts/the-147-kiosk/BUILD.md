@@ -1,5 +1,96 @@
 # The 147 Kiosk — builds and Sunmi TS2 trial
 
+**Member check-in correction, published on 7 December 2026:** the owner
+requires the Sunmi scanner, not a camera, and confirmed keyboard-output mode.
+The member screen receives scanner input without launching a camera. The owner
+approved one Android trial OTA. Its run succeeded and the trial channel's
+actual Android bundle was verified; Sunmi acceptance is still outstanding. See
+[hardware scanner results](MEMBER_SCANNER_RESULTS.md).
+
+**Expanded customer check-in, prepared separately:** all eligible QR holders
+(active members or enrolled Rewards customers) can be linked to the local and
+Square order without requiring a positive member discount. Eligible points
+follow confirmed payment and Square's completed-order programme rules.
+The isolated trial uses fixed simulated customers, never real customer lookup
+or points. This expanded change has not been published as an OTA or deployed
+to production. See [customer check-in](CUSTOMER_QR_CHECK_IN.md).
+
+**Build-7 launch failure reported on 5 December 2026:** the owner installed the
+replacement and reports that it closes after the logo. Its successful compile
+and package checks did not prove startup. The original embedded APK bundle is
+not a working offline download. The supplied Android crash log and exact cloud source
+identify a missing shared API-client export used by the welcome screen. The
+corrected Android JavaScript bundle was published as an approved trial-only OTA,
+and native channel delivery was verified after the owner corrected its mapping
+on 7 December. The owner subsequently confirmed startup, product options,
+the right-hand basket, hidden Android bottom bar and simulated checkout.
+A separately approved Android-only menu-preloading OTA was published on
+7 December, with native channel delivery and actual bundle integrity verified.
+The owner previously reported product photos taking about 20 seconds. The subsequent
+bounded photo-preloading/render-window OTA published successfully at 1:22 pm GMT
+on 7 December. Cloud checks, native channel delivery and the actual Android
+asset are verified. The owner confirmed on 7 December that photos now load
+quicker on the Sunmi; no new timed measurement was supplied.
+Preserve installed app
+data. See [OTA repair results](OTA_REPAIR_RESULTS.md).
+
+### Verify shared source before requesting another release
+
+`pnpm --filter @workspace/the-147-kiosk run check:release-inputs` emits the kiosk's
+Git blob hashes, including transitive workspace source, install manifests and
+patches. To check a release ref, save its complete recursive GitHub Git-tree
+response and run:
+
+```sh
+node artifacts/the-147-kiosk/scripts/check-release-inputs.mjs path/to/remote-tree.json
+```
+
+Any missing/different input or truncated tree fails the check. In particular,
+include `lib/api-client-react`'s generated API and schema files when preparing
+the cloud ref. Matching only the kiosk directory and dependency manifests is
+insufficient. Run the kiosk typecheck against the **actual release source**;
+Metro/Hermes can bundle a call to a missing export without rejecting it.
+The cloud post-install hook now checks types before native compilation too.
+
+## Installed trial errors — replacement APK required
+
+**Do not use the old version 1.0.2 / code 6 trial APK for current checkout.**
+Its verified source submits checkout without the token now required by the
+trial server. The server must continue rejecting that request; do not remove
+the protection or redirect the APK to live checkout.
+
+The verified replacement APK is **1.0.3 / Android code 7 / runtime 1.0.3**,
+with the existing protected checkout provider and bounded native options
+windows. It finished compiling on 5 December 2026; the download and package
+checks are recorded in [REPLACEMENT_APK.md](./REPLACEMENT_APK.md). On the owner's request, this
+replacement enables OTA checks on the isolated `sunmi-trial` channel.
+The older installed APK still has OTA disabled and must be replaced once.
+Opening-options crash resolution still requires native/device evidence.
+
+The same replacement source also includes the owner's full-screen/basket request:
+- Kiosk-local SDK-54 `expo-navigation-bar` configuration starts with navigation
+  hidden and transient swipe behavior. The root reapplies hidden visibility
+  after app resume and keyboard dismissal; listener cleanup is explicit.
+- Status remains hidden using the existing kiosk status-bar component.
+- Landscape logical widths of 640px and above use a persistent right-hand
+  basket and four products across. This includes 960 × 540 and 800 × 480
+  density-scaled landscape displays, not just 1920 × 1080 physical panels.
+- Basket quantity and removal targets remain reachable at narrow side widths.
+
+This is immersive full-screen mode, **not device-owner/lock-task mode**. Android
+may temporarily reveal controls after an edge swipe or while using system UI.
+Hiding the physical Sunmi navigation strip, returning from the keyboard and
+returning from another app still require installation/device acceptance. A web
+screenshot cannot verify Android system-bar visibility.
+
+## Teya Android SDK staging integration
+
+The proposed native POSLink staging connection/payment flow is **blocked at the
+compatibility gate**, not enabled. See [TEYA_STAGING.md](./TEYA_STAGING.md) for
+the pinned SDK's actual binary requirements, kiosk baseline, conflicting
+published toolchain guidance, reproducible inspection and unperformed native/
+mock/device checks. Existing simulated checkout and server payments are unchanged.
+
 Package / bundle ID: `com.the147bradford.kiosk` (unchanged).
 Expo project: `b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd`.
 [Project dashboard](https://expo.dev/accounts/the-147/projects/the-147-kiosk).
@@ -11,8 +102,9 @@ landscape. Physical pixels are not React Native logical pixels: actual display
 density, supported CPU architecture, RAM, installation policy and manufacturer
 firmware still require device inspection.
 
-**The isolated server and browser trial work. No trial APK has been built or
-installed yet. No actual Square/Teya terminal handoff or payment has been tested.**
+**The isolated server and browser trial work. Earlier trial APKs were built;
+the owner reported options, checkout and one crash issue on code 6. No replacement
+code-7 APK or actual Square/Teya terminal payment has been tested.**
 No claim of Android 9 native compatibility is made from browser tests or a
 successful JavaScript export alone.
 
@@ -76,8 +168,8 @@ The printer-test build was queued from **1.0.1 / Android version code 5**,
 runtime **1.0.1**, before member QR scanning was added. It includes printer
 support and 18+ product badges, but not the scanner or camera permission.
 
-The current source is **1.0.2 / Android version code 6**, runtime **1.0.2**.
-It requires a separate native APK for member QR scanning; an OTA update, Expo Go,
+The current source is **1.0.3 / Android version code 7**, runtime **1.0.3**.
+It requires a separate native APK for these trial fixes; an OTA update, Expo Go,
 the previous APK, or a browser cannot add access to the built-in printer or camera.
 The app uses Sunmi's
 `com.sunmi:printerlibrary:1.0.24` service library, registered by the local
@@ -216,11 +308,31 @@ Do not run EAS CLI commands or submit the kiosk to Google Play for this trial.
 5. The pre-install guard rejects missing or non-trial API addresses.
    The runtime rejects trial-to-live URL mismatches, checks the simulation
    marker on every response and rechecks server identity before every write.
-6. Trial native config disables OTA updates so a later cold launch cannot load
-   production JavaScript. Existing non-trial update behavior remains unchanged.
+6. Trial native config enables OTA checks only on `sunmi-trial`, with runtime
+   `1.0.3`, embedded/offline fallback and zero launch wait. Downloads are checked
+   at launch and can apply on a later cold launch; there is no JS-driven forced
+   reload during an order. Existing non-trial update behavior remains unchanged.
+   Before building/publishing any trial update, verify the remote `sunmi-trial`
+   channel maps only to its intended trial branch. Native delivery of the
+   approved runtime `1.0.3` repair was verified on 7 December 2026; recheck the
+   mapping for future releases.
+   A trial-channel native binary also enforces trial API validation even if
+   an OTA is mistakenly exported with missing/live JS mode configuration.
+   Such an update with a live API target fails closed; it cannot use the
+   protected server routes as a live kiosk.
 7. After compilation, verify the actual Android image, package, version code,
-   API target and OTA-disabled manifest before providing the **APK**, not AAB.
+   API target, update project/runtime, enabled launch checks and trial-only
+   request header in the manifest before providing the **APK**, not AAB.
    A JavaScript export is not a compiled/signed APK.
+
+Enabling OTA does **not** publish an update or create/change a remote channel.
+Future exports must retain explicit trial mode, the isolated trial API target,
+the supported native dependencies and the matching runtime. Native-module,
+SDK, permissions, printer, system-bar plugin and Teya SDK changes require a new
+APK and a new compatible runtime boundary; never reuse the runtime merely to
+force such changes onto older native builds. Normal compatible JS/assets can
+use OTA after a separately authorised, trial-only release. Keep durable checkout
+recovery intact across restarts and never force a reload during checkout.
 
 Profile definitions are kept in `eas.json` and mirrored in static `app.json`.
 The existing development, preview, production and iOS identity are retained.
@@ -295,7 +407,8 @@ require native APK installation and physical TS2 checks; browser preview and
 generated Android configuration are not hardware acceptance.
 
 The earlier paid version-code-5 printer-test APK does not include this QR scanner.
-The version-code-6 scanner build requires separate paid-build approval.
+The code-6 scanner APK predates protected checkout and the native options layout
+fix. Its replacement code-7 trial build requires separate paid-build approval.
 
 ### Protected checkout rollout
 

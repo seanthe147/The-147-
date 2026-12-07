@@ -16,14 +16,15 @@ interface KioskBasketProps {
   onCheckout: () => void;
   onInteract?: () => void;
   compact?: boolean;
+  sideWidth?: number;
 }
 
-export function KioskBasket({ onCheckout, onInteract, compact }: KioskBasketProps) {
+export function KioskBasket({ onCheckout, onInteract, compact, sideWidth = 380 }: KioskBasketProps) {
   const { items, removeItem, updateQuantity, totalPrice, totalItems } = useCart();
   const empty = items.length === 0;
 
   return (
-    <View testID="kiosk-basket" style={[styles.root, compact ? styles.rootCompact : styles.rootSide]}>
+    <View testID="kiosk-basket" style={[styles.root, compact ? styles.rootCompact : [styles.rootSide, { width: sideWidth, flexShrink: 0 }]]}>
       <View style={styles.head}>
         <Text style={styles.title}>Your basket</Text>
         <Text style={styles.count}>
@@ -88,7 +89,7 @@ export function KioskBasket({ onCheckout, onInteract, compact }: KioskBasketProp
                     style={({ pressed }) => [styles.removeBtn, pressed && { opacity: 0.7 }]}
                   >
                     <Ionicons name="trash-outline" size={18} color={Colors.brand.red} />
-                    <Text style={styles.removeText}>Remove</Text>
+                    {(compact || sideWidth >= 330) && <Text style={styles.removeText}>Remove</Text>}
                   </Pressable>
                 </View>
               </View>

@@ -18,3 +18,15 @@ even with a correctly mounted provider.
 
 **How to apply:** Keep context libraries on the consuming app's singleton
 resolution path and verify a shared hook actually renders, not just typechecks.
+
+Declare Babel presets used by an app in that app's own build dependencies,
+matching the installed Expo package's required range. Do not rely on Expo's
+transitive dependency being resolvable from the application's Babel config.
+
+**Why:** The kiosk's initial local Android export passed, but a clean cloud OTA
+export failed to resolve `babel-preset-expo` under pnpm's isolated dependencies.
+The native build and a local export were not proof of clean OTA reproducibility.
+
+**How to apply:** Check direct resolution from the app, test its Babel config
+against TypeScript syntax, and run a cold Android export after build-tool changes.
+Keep these JavaScript build-tool repairs separate from native SDK upgrades.

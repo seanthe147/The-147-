@@ -2770,6 +2770,8 @@ export class DatabaseStorage implements IStorage {
 
   async createAppOrder(data: {
     id?: number;
+    /** Trusted server-resolved identity only; never copy this from request bodies. */
+    customerId?: number;
     squareLinkId?: string;
     squareOrderId?: string;
     tableNote?: string;
@@ -2785,7 +2787,7 @@ export class DatabaseStorage implements IStorage {
     ticketNumber?: number;
     loyaltyRewardId?: string;
   }): Promise<{ id: number }> {
-    const customerId = data.customerEmail ? await this.uniqueCustomerIdForEmail(data.customerEmail) : null;
+    const customerId = data.customerId ?? (data.customerEmail ? await this.uniqueCustomerIdForEmail(data.customerEmail) : null);
     const rows = await db.insert(appOrders).values({
       customerId,
       ...(data.id !== undefined ? { id: data.id } : {}),

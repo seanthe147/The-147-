@@ -17,4 +17,7 @@ export interface KioskCheckoutResult {
   tableNote: string;
   memberDiscountApplied: boolean;
   memberDiscountPercent?: number;
+  customerLinked?: boolean;
+  loyaltyEligible?: boolean;
+  memberDiscountEligible?: boolean;
 }

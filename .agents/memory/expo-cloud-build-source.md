@@ -26,3 +26,63 @@ Keep the Android Firebase client configuration private in Expo rather than commi
 **Why:** The owner explicitly chose private Expo file provisioning when the GitHub-sourced build could not receive the ignored local file.
 
 **How to apply:** Preserve the Firebase Git ignore rules and supply the required client file through the production cloud environment. This concerns source-file storage; Firebase client settings are still embedded in the Android app by design. Private service-account keys must never be embedded in the client or committed.
+
+Use structured, validated Git tree data for source comparisons rather than
+assuming that a returned shell transcript preserves every delimiter and line.
+
+**Why:** A shell transcript used for a tree comparison lost tab separators and
+part of its output. Parsing it naively produced missing paths and a false
+difference list, while a structured read produced the complete tree.
+
+**How to apply:** Reject missing paths, invalid hashes and truncated trees
+before synchronizing source. Compare remote blob hashes to verified local
+bytes; do not treat a successful shell exit as proof the parsed listing is
+complete.
+
+Verify the complete runtime workspace dependency source, not only app files,
+lockfiles and package manifests. Typecheck the actual remote release snapshot,
+not merely a newer local workspace.
+
+**Why:** A kiosk release synchronized the new welcome screen but retained an
+older shared generated API client. Metro/Hermes compiled successfully, yet the
+missing imported function crashed its first render on Android. Local typechecks
+and browser tests exercised the newer shared client and could not catch that
+different cloud source.
+
+**How to apply:** Traverse `workspace:` dependencies and compare their source
+blob hashes too. Run a release-snapshot typecheck before requesting metered
+native compilation or publishing an update. Do not remove a screen or suppress
+its missing import to conceal an incomplete source synchronization.
+
+Workflow files are looked up relative to the linked Expo app's base directory,
+which can differ from the Git repository root.
+
+**Why:** An OTA workflow at the repository root validated successfully, but the
+run could not find it because the linked project searched under the kiosk app.
+Schema validation alone did not validate file placement.
+
+**How to apply:** Keep the workflow under the selected app's `.eas/workflows`,
+and assert the app identity, native runtime and API isolation before publication.
+
+An accepted cloud workflow can remain in progress without worker log URLs
+before eventually succeeding. Missing logs alone do not establish an app-code
+failure or justify starting a duplicate publication.
+
+**Why:** A trial OTA remained in progress without errors or processing logs,
+then published from the approved source without another run or code changes.
+
+**How to apply:** Keep the existing run, use bounded status/delivery checks,
+and distinguish submitted from published. After success, verify its source,
+update output and native channel delivery before declaring it available.
+
+Verify API-dependent OTAs against the API address embedded in the installed
+trial, not just a healthy local preview.
+
+**Why:** A source-matched customer check-in release passed local service tests,
+but the public API used by the installed kiosk still returned an older route
+table. Publishing the client first would have broken check-in.
+
+**How to apply:** Gate publication on the required public response contract and
+the simulation-only identity using fixed test fixtures. Apply compatible server
+changes first. Do not bypass rollout order by switching to a different origin,
+using live API routes or weakening trial safeguards.

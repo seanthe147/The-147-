@@ -1,10 +1,11 @@
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
+import * as Updates from "expo-updates";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
-import { assertTrialIdentity, resolveApiRoute, trialApiBase, validateApiBase } from "./api-target";
+import { assertTrialIdentity, resolveApiRoute, resolveKioskMode, trialApiBase, validateApiBase } from "./api-target";
 
-export const IS_TRIAL = process.env.EXPO_PUBLIC_KIOSK_MODE === "trial";
-const MODE = process.env.EXPO_PUBLIC_KIOSK_MODE;
+const MODE = resolveKioskMode(process.env.EXPO_PUBLIC_KIOSK_MODE, Platform.OS === "android" ? Updates.channel : null);
+export const IS_TRIAL = MODE === "trial";
 
 export function getApiUrl(): string {
   const apiBase = IS_TRIAL

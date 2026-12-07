@@ -241,7 +241,50 @@ test("complete isolated kiosk API scenarios without real integrations", async t 
       assert.equal(recovered.checkout.receipt.simulated, true);
       assert.equal((await (await request("/healthz")).json()).orderCount, before + 1);
     }
+    const beforeRejected = (await (await request("/healthz")).json()).orderCount;
+    // Send the old installed APK's actual payload, bypassing this test helper's
+    // automatic reservation. Never weaken protection to accommodate old APKs.
+    const legacy = await fetch(`${base}/orders/kiosk-checkout`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cart),
+    });
+    assert.equal(legacy.status, 428);
+    assert.match((await legacy.json()).message, /needs an update/);
+    const expired = await request("/orders/kiosk-checkout", { ...cart, attemptToken: "a".repeat(64) });
+    assert.equal(expired.status, 428);
+    assert.match((await expired.json()).message, /record is no longer available/);
+    assert.equal((await (await request("/healthz")).json()).orderCount, beforeRejected);
     assert.equal((await request("/orders/kiosk-checkout", { ...cart, attemptToken: null })).status, 428);
+  });
+  await t.test("customer linking supports simulated Rewards-only QR without real points or a member discount", async () => {
+    const reference = "147-TRIAL-REWARDS-123456";
+    const lookup = await request("/orders/kiosk-customer", { reference });
+    assert.equal(lookup.status, 200);
+    assert.deepEqual(await lookup.json(), { eligible: true, discountPercent: 0, loyaltyEligible: true, simulated: true });
+    const order = await (await request("/orders/kiosk-checkout", { ...cart, memberReference: reference })).json();
+    assert.equal(order.simulated, true);
+    assert.equal(order.customerLinked, true);
+    assert.equal(order.loyaltyEligible, true);
+    assert.equal(order.memberDiscountApplied, false);
+    assert.equal(order.memberDiscountEligible, false);
+    assert.equal(order.totalPence, 1900);
+    assert.doesNotMatch(JSON.stringify(order), /147-TRIAL|squareCustomerId|loyaltyAccountId|customerEmail/);
+    assert.equal((await request("/orders/kiosk-customer", { reference: "147-real-customer-reference" })).status, 404);
+    const guest = await (await request("/orders/kiosk-checkout", cart)).json();
+    assert.equal(guest.customerLinked, false);
+    assert.equal(guest.loyaltyEligible, false);
+  });
+  await t.test("recovery preserves the original simulated customer and rejects QR reassignment", async () => {
+    const { attemptToken } = await (await request("/orders/kiosk-attempt", {})).json();
+    const submission = { ...cart, attemptToken, memberReference: "147-TRIAL-MEMBER-123456" };
+    const result = await (await request("/orders/kiosk-checkout", submission)).json();
+    assert.equal(result.customerLinked, true);
+    assert.equal(result.loyaltyEligible, false);
+    const switched = await request("/orders/kiosk-checkout", { ...submission, memberReference: "147-TRIAL-REWARDS-123456" });
+    assert.equal(switched.status, 409);
+    const recovered = await (await request("/orders/kiosk-recovery", { attemptToken })).json();
+    assert.equal(recovered.checkout.appOrderId, result.appOrderId);
+    assert.equal(recovered.checkout.memberDiscountPercent, 10);
+    assert.equal(recovered.checkout.loyaltyEligible, false);
   });
   await t.test("member QR discount is simulated and never accepts arbitrary references", async () => {
     const lookup = await request("/orders/kiosk-member-discount", { reference: "147-TRIAL-MEMBER-123456" });

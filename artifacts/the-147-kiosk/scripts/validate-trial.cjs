@@ -15,7 +15,7 @@ function validateTrial(env, appDir = path.resolve(__dirname, "..")) {
   const config = JSON.parse(fs.readFileSync(path.join(appDir, "app.json"), "utf8")).expo;
   const eas = JSON.parse(fs.readFileSync(path.join(appDir, "eas.json"), "utf8"));
   if (!config.plugins.includes("./plugins/withKioskTrial")) {
-    throw new Error("Trial builds must disable production OTA updates through the trial plugin");
+    throw new Error("Trial builds must isolate OTA updates through the trial plugin");
   }
   if (JSON.stringify(config.extra.easConfig.build.trial) !== JSON.stringify(eas.build.trial)) {
     throw new Error("Trial build profiles must agree");

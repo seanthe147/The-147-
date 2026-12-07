@@ -64,6 +64,9 @@ export interface KioskCheckoutResult {
   tableNote: string;
   memberDiscountApplied: boolean;
   memberDiscountPercent?: number;
+  customerLinked?: boolean;
+  loyaltyEligible?: boolean;
+  memberDiscountEligible?: boolean;
 }
 
 export interface KioskRecoveryState {
@@ -71,6 +74,22 @@ export interface KioskRecoveryState {
   paymentStatus: KioskRecoveryStatePaymentStatus;
   message: string;
   checkout?: KioskCheckoutResult;
+}
+
+export interface KioskCustomerScan {
+  /** @pattern ^[A-Za-z0-9_-]{8,64}$ */
+  reference: string;
+}
+
+export interface KioskCustomerCheck {
+  eligible: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  discountPercent: number;
+  /** Already enrolled in the active Rewards programme; not a promise of points or enrollment consent */
+  loyaltyEligible: boolean;
 }
 
 /**
@@ -114,6 +133,7 @@ export interface KioskCheckoutRequest {
   fulfilment?: KioskCheckoutRequestFulfilment;
   /** Required for table service only */
   tableNumber?: string;
+  /** Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server */
   memberReference?: string;
   /** @minItems 1 */
   items: KioskCheckoutRequestItemsItem[];

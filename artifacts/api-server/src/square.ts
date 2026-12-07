@@ -7,6 +7,9 @@ const SQUARE_BASE_URL = process.env.SQUARE_ENVIRONMENT === "production"
   ? "https://connect.squareup.com"
   : "https://connect.squareupsandbox.com";
 const SUBSCRIPTION_ACTIONS_API_VERSION = "2026-09-16";
+// Current documented TerminalCheckout order/customer association. Applied only
+// to the new customer-linked flow, not unrelated callers' API versions.
+const CUSTOMER_TERMINAL_API_VERSION = "2026-11-18";
 
 // SQUARE_LOC_ID takes precedence over SQUARE_LOCATION_ID (which may be set to wrong value)
 function getLocationId(): string {
@@ -2411,6 +2414,7 @@ export async function payOrderWithCashTender(
   orderId: string,
   amountPence: number,
   idempotencyKey: string,
+  customerId?: string,
 ): Promise<{ paymentId?: string; alreadyPaid?: boolean }> {
   const locationId = getLocationId();
   if (amountPence <= 0) {
@@ -2421,6 +2425,7 @@ export async function payOrderWithCashTender(
     const data = await squareRequest("POST", "/v2/payments", {
       idempotency_key: idempotencyKey,
       source_id: "CASH",
+      ...(customerId ? { customer_id: customerId } : {}),
       amount_money: { amount: amountPence, currency: "GBP" },
       cash_details: { buyer_supplied_money: { amount: amountPence, currency: "GBP" } },
       order_id: orderId,
@@ -2604,12 +2609,16 @@ export async function createTerminalCheckout(opts: {
   referenceId: string;
   note: string;
   idempotencyKey: string;
+  orderId?: string;
+  customerId?: string;
 }): Promise<{ id: string; status: string }> {
   const data = await squareRequest("POST", "/v2/terminals/checkouts", {
     idempotency_key: opts.idempotencyKey,
     checkout: {
       amount_money: { amount: opts.amountPence, currency: "GBP" },
       reference_id: opts.referenceId.slice(0, 40),
+      ...(opts.orderId ? { order_id: opts.orderId } : {}),
+      ...(opts.customerId ? { customer_id: opts.customerId } : {}),
       note: opts.note.slice(0, 500),
       device_options: {
         device_id: opts.deviceId,
@@ -2617,7 +2626,7 @@ export async function createTerminalCheckout(opts: {
         tip_settings: { allow_tipping: false },
       },
     },
-  });
+  }, opts.orderId || opts.customerId ? CUSTOMER_TERMINAL_API_VERSION : undefined);
   const c = data.checkout || {};
   return { id: c.id, status: c.status || "PENDING" };
 }

@@ -78,3 +78,15 @@ kiosk. Discount eligibility still needs to follow the account's current membersh
 **How to apply:** Never accept a discount percentage or customer identity from kiosk input. Revalidate
 the exact QR-to-Square mapping and current eligible plan at lookup and checkout; tell kiosk users that
 the QR identifies their account but can be copied.
+
+Kiosk QR scans must assign every eligible customer to the transaction, including
+Rewards-only customers and members without a food/drink discount.
+
+**Why:** The owner explicitly requested “all eligible customers” so they can
+earn points and receive any relevant discounts, not merely pass a member
+discount lookup.
+
+**How to apply:** Keep the approved membership-or-Rewards cohort restriction.
+Resolve transaction ownership on the server independently of discount
+entitlement. Award applicable points only for confirmed qualifying purchases;
+do not auto-enroll members in Rewards or spend their points without consent.

@@ -42,9 +42,11 @@
 - [Dependency compatibility](dependency-remediation-compatibility.md) — exercise codegen and asset processing; type checks miss export-shape breaks and scanners miss local backports
 - [Loyalty read freshness](loyalty-read-freshness.md) — cache reconciliation freshness, never balance; periodically recheck duplicate accounts and preserve mappings on provider failures.
 - [Loyalty enrollment consent](loyalty-enrollment-consent.md) — Rewards enrollment stays an explicit opt-in, separate from QR access and paid membership.
+- [Kiosk Rewards completion](kiosk-loyalty-completion.md) — points credit must survive callback ordering and wait for Square order completion, independently of local paid status.
 - [Expo budget confirmation](expo-budget-confirmation.md) — native and chat approval previews bind different modes; obtain a matching preview before asking for approval
 - [Google Play access](google-play-access.md) — distinguish a misconfigured connector host from OAuth failure, reviews permissions, and production release authority
-- [Sunmi kiosk trial](sunmi-kiosk-trial.md) — owner reports TS2 Android 9 at 1920 × 1080; keep simulation and physical-terminal acceptance separate.
+- [Sunmi kiosk trial](sunmi-kiosk-trial.md) — TS2 Android 9; member check-in uses the keyboard-output scanner, not a camera; keep physical acceptance separate from simulation.
 - [Kiosk payment recovery](kiosk-payment-recovery.md) — lost replies and elapsed time do not prove payment failed; reserve durably and recover without another charge.
 - [Shared opening hours](shared-opening-hours.md) — managers edit one schedule for the customer app and kiosk; venue hours remain distinct from kitchen/bar ordering schedules.
 - [Expo runtime isolation](expo-workspace-runtime-isolation.md) — kiosk and customer apps may use different SDKs; resolve each app's own React/native runtime.
+- [Teya native compatibility](teya-native-compatibility.md) — check binary requirements against live guides; do not force unsupported kiosk toolchains when requirements disagree.

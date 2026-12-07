@@ -11,6 +11,7 @@ import { createOpeningHoursLoader } from "./opening-hours.mjs";
 
 export const API_PATH = "/kiosk-trial/api";
 export const TRIAL_MEMBER_REFERENCE = "147-TRIAL-MEMBER-123456";
+export const TRIAL_REWARDS_REFERENCE = "147-TRIAL-REWARDS-123456";
 export const scenarios = [
   "normal", "kitchen-closed", "bar-closed", "ordering-paused",
   "terminal-offline", "server-error", "timeout",
@@ -203,6 +204,16 @@ export function createTrialServer({
         redeemed = true;
         return json(res, 200, { prizeName: "Simulated free drink", customerName: null, simulated: true });
       }
+      if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-customer`) {
+        const value = await body(req);
+        if (![TRIAL_MEMBER_REFERENCE, TRIAL_REWARDS_REFERENCE].includes(value.reference)) {
+          return json(res, 404, { message: "Trial accepts simulated customer codes only. No real customer was looked up." });
+        }
+        return json(res, 200, {
+          eligible: true, discountPercent: value.reference === TRIAL_MEMBER_REFERENCE ? 10 : 0,
+          loyaltyEligible: value.reference === TRIAL_REWARDS_REFERENCE, simulated: true,
+        });
+      }
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-member-discount`) {
         const value = await body(req);
         if (value.reference !== TRIAL_MEMBER_REFERENCE) {
@@ -213,7 +224,11 @@ export function createTrialServer({
       if (req.method === "POST" && path === `${API_PATH}/orders/kiosk-checkout`) {
         const value = await body(req);
         const attempt = typeof value.attemptToken === "string" ? attempts.get(digest(value.attemptToken)) : null;
-        if (!attempt) return json(res, 428, { message: "A protected test checkout token is required" });
+        if (!attempt) return json(res, 428, {
+          message: !value.attemptToken
+            ? "This kiosk trial app needs an update before checkout. Ask staff to install the latest trial APK. No test order was created."
+            : "This test checkout record is no longer available. Ask staff to check the trial session. No new test order was created.",
+        });
         const requestHash = digest(JSON.stringify(value));
         if (attempt.state !== "ready") {
           if (attempt.requestHash && attempt.requestHash !== requestHash) return json(res, 409, { recoveryRequired: true });
@@ -235,7 +250,7 @@ export function createTrialServer({
         }
         if (!status().enabled) return json(res, 503, { message: "Trial: ordering is paused" });
         const memberReference = value.memberReference;
-        if (memberReference !== undefined && memberReference !== TRIAL_MEMBER_REFERENCE) {
+        if (memberReference !== undefined && ![TRIAL_MEMBER_REFERENCE, TRIAL_REWARDS_REFERENCE].includes(memberReference)) {
           return json(res, 409, { message: "We couldn’t confirm that test member. Scan the simulated test code again." });
         }
         const memberDiscountPercent = memberReference === TRIAL_MEMBER_REFERENCE ? 10 : 0;
@@ -289,6 +304,9 @@ export function createTrialServer({
           fulfilment, tableNote: fulfilment === "collect" ? "COLLECT" : `Table ${table}`,
           ...(memberDiscountPercent ? { memberDiscountPercent } : {}),
           memberDiscountApplied: memberDiscountPercent > 0,
+          customerLinked: !!memberReference,
+          loyaltyEligible: memberReference === TRIAL_REWARDS_REFERENCE,
+          memberDiscountEligible: memberDiscountPercent > 0,
           receipt: {
             orderId, ticketNumber: ticket, createdAt: new Date().toISOString(),
             table: fulfilment === "collect" ? "COLLECT" : `Table ${table}`, totalPence, simulated: true, lines: receiptLines,

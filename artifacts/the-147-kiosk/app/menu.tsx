@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Modal,
   ActivityIndicator,
   FlatList,
   Image,
@@ -28,10 +27,13 @@ import { useCart } from "@/contexts/CartContext";
 import { useKiosk } from "@/contexts/KioskContext";
 import { KioskCheckoutSheet } from "@/components/KioskCheckoutSheet";
 import { KioskIdlePrompt } from "@/components/KioskIdlePrompt";
+import { KioskOptionsFrame } from "@/components/KioskOptionsFrame";
+import { getMenuLayout } from "@/lib/menu-layout";
 import { KioskBasket } from "@/components/KioskBasket";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
+import { groupByParentId, KIOSK_MENU_QUERY_KEY, KIOSK_MENU_STALE_TIME } from "@/lib/menu-query";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -50,30 +52,6 @@ interface OrderingStatus {
   barNextOpen?: string;
   closesAt?: string;
   barClosesAt?: string;
-}
-
-// ─── Group variants by parent item id ────────────────────────────────────────
-// Items from Square that share the same `id` (parent catalog item) but differ
-// in `variationId` are size/style variants of the same product.  This helper
-// collapses them into a single representative entry whose `variants` array
-// holds every option sorted cheapest-first.
-
-function groupByParentId(items: MenuItem[]): MenuItem[] {
-  const map = new Map<string, MenuItem[]>();
-  const order: string[] = [];
-  for (const item of items) {
-    if (!map.has(item.id)) {
-      map.set(item.id, []);
-      order.push(item.id);
-    }
-    map.get(item.id)!.push(item);
-  }
-  return order.map((id) => {
-    const group = map.get(id)!;
-    if (group.length === 1) return group[0];
-    const sorted = [...group].sort((a, b) => a.price - b.price);
-    return { ...sorted[0], price: sorted[0].price, variants: sorted, is18Plus: sorted.some(variant => variant.is18Plus) };
-  });
 }
 
 // ─── Modifier modal ───────────────────────────────────────────────────────────
@@ -123,18 +101,16 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
   const totalMod = Object.values(selections).reduce((s, m) => s + m.price, 0);
 
   return (
-    <Modal visible={!!item} animationType="fade" transparent onRequestClose={onClose}>
-      <Pressable style={modStyles.backdrop} onPress={onClose}>
-        <Pressable style={modStyles.sheet} onPress={(e) => e.stopPropagation()}>
+    <KioskOptionsFrame onClose={onClose}>
           <View style={modStyles.header}>
-            <Text style={modStyles.itemName}>{item.name}</Text>
-            {item.description ? <Text style={modStyles.itemDesc}>{item.description}</Text> : null}
+            <Text style={modStyles.itemName} numberOfLines={2}>{item.name}</Text>
+            {item.description ? <Text style={modStyles.itemDesc} numberOfLines={2}>{item.description}</Text> : null}
             <Pressable testID="modifier-close" onPress={onClose} hitSlop={12} style={modStyles.closeBtn}>
               <Ionicons name="close" size={28} color="rgba(255,255,255,0.5)" />
             </Pressable>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+          <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 24 }}>
             {modifiers.map((list) => (
               <View key={list.id} style={modStyles.listSection}>
                 <Text style={modStyles.listName}>{list.name}</Text>
@@ -146,6 +122,7 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
                   return (
                     <Pressable
                       key={opt.id}
+                      testID={`modifier-option-${opt.id}`}
                       onPress={() => toggle(list, opt)}
                       style={[modStyles.option, sel && modStyles.optionSelected]}
                     >
@@ -166,15 +143,13 @@ function ModifierModal({ item, onAdd, onClose }: ModifierModalProps) {
           </ScrollView>
 
           <View style={modStyles.footer}>
-            <Pressable style={modStyles.addBtn} onPress={handleAdd}>
+            <Pressable testID="modifier-add" style={modStyles.addBtn} onPress={handleAdd}>
               <Text style={modStyles.addBtnText}>
                 Add to order — {formatPrice(item.price + totalMod)}
               </Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </KioskOptionsFrame>
   );
 }
 
@@ -248,11 +223,9 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
   };
 
   return (
-    <Modal visible={!!item} animationType="fade" transparent onRequestClose={handleBack}>
-      <Pressable style={modStyles.backdrop} onPress={handleBack}>
-        <Pressable style={modStyles.sheet} onPress={(e) => e.stopPropagation()}>
+    <KioskOptionsFrame onClose={handleBack}>
           <View style={modStyles.header}>
-            <Text style={modStyles.itemName}>{item.name}</Text>
+            <Text style={modStyles.itemName} numberOfLines={2}>{item.name}</Text>
             {selectedVariant && (
               <Text style={modStyles.itemDesc}>{selectedVariant.variationName}</Text>
             )}
@@ -266,13 +239,14 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
           </View>
 
           {!selectedVariant ? (
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
+            <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: 16, gap: 10 }}>
               <Text style={[modStyles.listName, { paddingHorizontal: 8, marginBottom: 4 }]}>
                 Choose your size
               </Text>
               {variants.map((v) => (
                 <Pressable
                   key={v.variationId}
+                  testID={`size-option-${v.variationId}`}
                   onPress={() => handlePickSize(v)}
                   disabled={!!v.soldOut}
                   style={[sizeStyles.option, v.soldOut && sizeStyles.optionSoldOut]}
@@ -294,7 +268,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
             </ScrollView>
           ) : (
             <>
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView testID="options-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: 24 }}>
                 {(selectedVariant.modifiers ?? []).map((list) => (
                   <View key={list.id} style={modStyles.listSection}>
                     <Text style={modStyles.listName}>{list.name}</Text>
@@ -306,6 +280,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
                       return (
                         <Pressable
                           key={opt.id}
+                          testID={`modifier-option-${opt.id}`}
                           onPress={() => toggleMod(list, opt)}
                           style={[modStyles.option, sel && modStyles.optionSelected]}
                         >
@@ -325,7 +300,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
                 ))}
               </ScrollView>
               <View style={modStyles.footer}>
-                <Pressable style={modStyles.addBtn} onPress={handleAddWithMods}>
+                <Pressable testID="size-modifier-add" style={modStyles.addBtn} onPress={handleAddWithMods}>
                   <Text style={modStyles.addBtnText}>
                     Add to order — {formatPrice(selectedVariant.price + totalMod)}
                   </Text>
@@ -333,9 +308,7 @@ function SizePickerModal({ item, onAdd, onClose }: SizePickerModalProps) {
               </View>
             </>
           )}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </KioskOptionsFrame>
   );
 }
 
@@ -346,9 +319,10 @@ interface ItemCardProps {
   onPress: (item: MenuItem) => void;
   quantity: number;
   categoryClosed?: boolean;
+  narrow?: boolean;
 }
 
-function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
+function ItemCard({ item, onPress, quantity, categoryClosed, narrow }: ItemCardProps) {
   const isGrouped = !!(item.variants && item.variants.length > 1);
   const allSoldOut = isGrouped && item.variants!.every((v) => v.soldOut);
   const soldOut = isGrouped ? allSoldOut : !!item.soldOut;
@@ -373,9 +347,14 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
       ]}
     >
       {item.imageUrl ? (
-        <Image source={{ uri: item.imageUrl }} style={cardStyles.image} resizeMode="cover" />
+        <Image
+          source={{ uri: item.imageUrl }}
+          style={[cardStyles.image, narrow && { height: 88 }]}
+          resizeMode="cover"
+          resizeMethod="resize"
+        />
       ) : (
-        <View style={[cardStyles.image, cardStyles.imagePlaceholder]}>
+        <View style={[cardStyles.image, cardStyles.imagePlaceholder, narrow && { height: 88 }]}>
           <Ionicons name="fast-food-outline" size={32} color="rgba(255,255,255,0.3)" />
         </View>
       )}
@@ -384,7 +363,7 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
           <Text style={cardStyles.soldOutBadgeText}>SOLD OUT</Text>
         </View>
       )}
-      <View style={cardStyles.body}>
+      <View style={[cardStyles.body, narrow && { padding: 7 }]}>
         <Text style={cardStyles.name} numberOfLines={2}>{item.name}</Text>
         {isGrouped ? (
           <Text style={cardStyles.variantHint} numberOfLines={1}>
@@ -393,8 +372,8 @@ function ItemCard({ item, onPress, quantity, categoryClosed }: ItemCardProps) {
         ) : item.description ? (
           <Text style={cardStyles.desc} numberOfLines={2}>{item.description}</Text>
         ) : null}
-        <View style={cardStyles.footer}>
-          <Text style={[cardStyles.price, blocked && { color: "rgba(255,255,255,0.3)" }]}>
+        <View style={[cardStyles.footer, narrow && { flexWrap: "wrap", gap: 4 }]}>
+          <Text style={[cardStyles.price, narrow && { fontSize: 14 }, blocked && { color: "rgba(255,255,255,0.3)" }]}>
             {priceLabel()}
           </Text>
           {item.is18Plus && <View testID={`age-badge-${item.id}`} style={cardStyles.ageBadge}>
@@ -453,17 +432,13 @@ export default function MenuScreen() {
   const [sizePickerItem, setSizePickerItem] = useState<MenuItem | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
-  // Keep compact, consistent tile widths, including partially filled rows.
-  // Cap at four, including 1280-wide logical landscape displays where the
-  // category rail and persistent basket leave less than 900px for products.
-  const { width: windowWidth } = useWindowDimensions();
-  const basketCompact = windowWidth < 1100;
-  const columns = gridWidth >= 640 ? 4 : gridWidth >= 540 ? 3 : gridWidth >= 360 ? 2 : 1;
-  const tileWidth = Math.max(0, (gridWidth - 32 - (columns - 1) * 12) / columns);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { basketCompact, basketWidth, categoryWidth, columns, tileWidth } =
+    getMenuLayout(windowWidth, windowHeight, gridWidth);
 
   const { data: categories, isLoading, error, refetch } = useQuery<MenuCategory[]>({
-    queryKey: ["/api/menu"],
-    staleTime: 5_000,
+    queryKey: KIOSK_MENU_QUERY_KEY,
+    staleTime: KIOSK_MENU_STALE_TIME,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     refetchOnMount: "always",
@@ -617,7 +592,7 @@ export default function MenuScreen() {
         <View style={{ flex: 1, flexDirection: basketCompact ? "column" : "row" }}>
         <View style={screenStyles.body}>
           {/* Sidebar — frosted glass */}
-          <BlurView intensity={20} tint="dark" style={screenStyles.sidebar}>
+          <BlurView intensity={20} tint="dark" style={[screenStyles.sidebar, { width: categoryWidth }]}>
             <ScrollView showsVerticalScrollIndicator={false}>
               {allCategories.map((cat) => {
                 const active = cat.id === (selectedCategory?.id ?? null);
@@ -655,19 +630,23 @@ export default function MenuScreen() {
           </BlurView>
 
           {/* Item grid */}
-          <View style={screenStyles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+          <View testID="kiosk-product-grid" style={screenStyles.grid} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
             {selectedCategory ? (
               <FlatList
                 key={`${selectedCategory.id}-${columns}`}
                 data={selectedCategory.items}
                 keyExtractor={(item) => item.variants ? item.id : item.variationId}
                 numColumns={columns}
+                initialNumToRender={2}
+                maxToRenderPerBatch={2}
+                windowSize={3}
                 columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
                 contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 16 }}
                 renderItem={({ item }) => (
                   <View style={{ width: tileWidth }}>
                     <ItemCard
                       item={item}
+                      narrow={tileWidth < 150}
                       onPress={handleItemPress}
                       quantity={
                         item.variants
@@ -711,6 +690,7 @@ export default function MenuScreen() {
         </View>
         <KioskBasket
           compact={basketCompact}
+          sideWidth={basketWidth}
           onInteract={resetIdle}
           onCheckout={() => setCheckoutVisible(true)}
         />
@@ -1104,26 +1084,6 @@ const bannerStyles = StyleSheet.create({
 });
 
 const modStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheet: {
-    backgroundColor: "rgba(12,24,44,0.95)",
-    borderRadius: 24,
-    overflow: "hidden",
-    width: "85%",
-    maxWidth: 560,
-    maxHeight: "82%",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.14)",
-    shadowColor: "#000",
-    shadowOpacity: 0.6,
-    shadowRadius: 40,
-    elevation: 24,
-  },
   header: {
     padding: 24,
     borderBottomWidth: 1,

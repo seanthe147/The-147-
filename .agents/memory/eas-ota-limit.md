@@ -19,6 +19,22 @@ Matching runtime strings are necessary but not sufficient: the installed binary 
 
 **How to apply:** Obtain the installed build's metadata or native manifest; compare native dependencies, runtime, update project and channel against the release source. Verify the release API destination separately. If build evidence is unavailable, report that limitation rather than certify an OTA.
 
+## Verify delivery separately from publication
+
+A successful update publication to a branch does not establish that an installed
+build's channel is linked to it. Verify the project's native update endpoint with
+the actual platform, runtime and channel headers, and require the intended update
+manifest before saying the device can receive it.
+
+**Why:** A Sunmi repair published successfully and its fixed bundle was verified,
+but the native channel request reported no linked branch despite an earlier
+reported channel/branch association.
+
+**How to apply:** Confirm the channel-to-branch mapping separately; linking an
+existing update branch needs no rebuild or repeat publication. For independent
+asset verification, honor `assetRequestHeaders` in the protocol's extensions:
+an unauthenticated CDN request can return 403 even for a valid published asset.
+
 ## Build-history sources can differ
 
 The configured project's EAS build list and Expo Launch session lookup may not expose the installed TestFlight build.

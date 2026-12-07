@@ -17,6 +17,7 @@ export interface KioskCheckoutRequest {
   fulfilment?: KioskCheckoutRequestFulfilment;
   /** Required for table service only */
   tableNumber?: string;
+  /** Existing customer QR, including eligible Rewards-only customers; identity and benefits are resolved on the server */
   memberReference?: string;
   /** @minItems 1 */
   items: KioskCheckoutRequestItemsItem[];
