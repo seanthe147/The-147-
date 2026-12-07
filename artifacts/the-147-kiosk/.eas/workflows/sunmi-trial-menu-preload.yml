@@ -1,4 +1,4 @@
-name: Preload the Sunmi trial menu
+name: Preload the Sunmi trial product photos
 
 # Manual only. No APK build, store submission, customer-app or production update.
 # Expo's linked app base directory is artifacts/the-147-kiosk.
@@ -21,7 +21,7 @@ jobs:
     params:
       branch: sunmi-trial
       platform: android
-      message: Preload products while the Sunmi trial welcome screen is shown
+      message: Warm first-screen photos and limit off-screen image loading on Sunmi trial
       upload_sentry_sourcemaps: false
     hooks:
       before_update:

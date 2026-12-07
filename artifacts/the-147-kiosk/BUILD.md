@@ -9,9 +9,11 @@ corrected Android JavaScript bundle was published as an approved trial-only OTA,
 and native channel delivery was verified after the owner corrected its mapping
 on 7 December. The owner subsequently confirmed startup, product options,
 the right-hand basket, hidden Android bottom bar and simulated checkout.
-Initial product loading remains a separate performance issue; its local
-preloading improvement has not been published.
-Preserve installed app
+A separately approved Android-only menu-preloading OTA was published on
+7 December, with native channel delivery and actual bundle integrity verified.
+The owner still reports product photos taking about 20 seconds. The subsequent
+bounded photo-preloading/render-window change is local only, awaiting separate
+trial OTA approval and physical acceptance. Preserve installed app
 data. See [OTA repair results](OTA_REPAIR_RESULTS.md).
 
 ### Verify shared source before requesting another release

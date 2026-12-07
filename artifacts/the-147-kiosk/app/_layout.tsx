@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Stack, useRouter } from "expo-router";
-import { Text } from "react-native";
+import { Image, Platform, Text } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -11,7 +11,7 @@ import { KioskProvider, useKiosk } from "@/contexts/KioskContext";
 import { KioskPaymentProvider } from "@/contexts/KioskPaymentContext";
 import Colors from "@/constants/colors";
 import { KioskSystemBars } from "@/components/KioskSystemBars";
-import { preloadKioskMenu } from "@/lib/menu-query";
+import { preloadKioskMenu, preloadKioskPhotos } from "@/lib/menu-query";
 
 function KioskSession() {
   const { setOnIdle } = useKiosk();
@@ -29,8 +29,15 @@ function KioskSession() {
 
 export default function RootLayout() {
   useEffect(() => {
-    // Warm only the public catalogue; never initiate checkout or payment here.
-    void preloadKioskMenu(queryClient);
+    let active = true;
+    // Android uses its existing native disk cache for only the first photo rows.
+    // Browser/iOS behaviour remains data-only; never warm writes or payments.
+    if (Platform.OS === "android") {
+      void preloadKioskPhotos(queryClient, url => Image.prefetch(url), () => active);
+    } else {
+      void preloadKioskMenu(queryClient);
+    }
+    return () => { active = false; };
   }, []);
 
   return (

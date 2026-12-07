@@ -17,8 +17,10 @@ On 7 December, the owner linked the `sunmi-trial` channel to its branch.
 A native-style request now returns HTTP 200 and the exact approved update.
 See [OTA repair results](OTA_REPAIR_RESULTS.md) for publication and asset-integrity
 evidence. Sunmi startup, options, right-hand basket, hidden Android bottom bar
-and simulated checkout are owner-confirmed. Initial menu loading was reported
-slow and has a separate, unpublished performance change.
+and simulated checkout are owner-confirmed. A separately approved menu-preloading
+OTA was published on 7 December; its channel delivery and actual Android asset
+are verified. The owner still reports a roughly 20-second photo delay; a separate
+photo-specific change is local only and needs new trial OTA approval.
 
 The owner's Android stack reports `TypeError: undefined is not a function` in
 `AttractScreen`. The exact cloud-build ref contains an older generated shared
@@ -31,9 +33,11 @@ the missing export. The failed APK's Hermes bytecode calls the hook but does not
 define it. An Android export of the corrected workspace includes the hook and
 its request function. No SDK or native dependency change is needed for this
 correction. Its approved trial OTA is published and channel delivery is verified;
-physical startup is owner-confirmed. Acceptance of the other features is still required.
+physical startup and the four requested usability/checkout checks are
+owner-confirmed. Live payment and hardware-integration acceptance are separate.
 
-The kiosk typecheck and 27 trial tests pass. Release verification now traverses
+The startup repair passed 27 trial tests; the subsequent menu-preloading change
+passed typecheck and all 30 tests. Release verification now traverses
 workspace dependencies and includes the shared generated client, not just app
 files/package manifests. The cloud post-install hook also runs the typecheck.
 Before any release, synchronize and verify the exact complete release ref.

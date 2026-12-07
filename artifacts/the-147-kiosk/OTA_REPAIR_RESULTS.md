@@ -76,10 +76,68 @@ startup, shares any in-flight request and retains the five-second freshness
 window plus the menu's mount/poll refreshes. It does not persist stale prices,
 preload every image or initiate an order/payment.
 
-This performance change is **not published** and needs separate trial OTA
-approval; it is not part of the published update identified above.
+The owner separately approved one Android-only trial OTA for this performance
+change. It was published on 7 December 2026 at 12:05 pm GMT; it is a subsequent
+update, not the startup-repair update identified above.
 Local validation passed: kiosk typecheck, all 30 trial tests (including request
 sharing, fresh-cache reuse and failed-preload recovery), and Android JavaScript
 export. The browser welcome screen still renders; Sunmi performance improvement
 has not yet been measured.
+
+### Published menu-preloading release
+
+- Source branch: `kiosk-trial/menu-preload-51ff30ee-8`
+- Source commit: `166230c1a68b1aa246add6c0c7e98b77a5929b7c`
+- Verified **98 release inputs**, including the complete transitive shared API
+  client source, against the actual cloud source before starting publication.
+- Workflow: `01a25060-d2e1-79e8-9b3d-d3cd48cae43b` — **SUCCESS**
+- One job, type **UPDATE**, Android only. No APK build or store submission.
+- The cloud source's runtime/identity assertions, typecheck and all **30 tests**
+  passed before publication.
+- Update group: `9ee6af48-57a4-432f-9e11-50196dfe43e7`
+- Android update: `01a25064-9aaa-7b26-9cd9-1ab9412464ee`
+- Branch/channel: `sunmi-trial`; runtime `1.0.3`
+- A native-style channel request returned **HTTP 200** and this exact update.
+- Downloaded the actual published launch asset with protocol-provided headers
+  and verified its manifest digest: **3,176,704 bytes**, SHA-256
+  `c4d0ba228b6b6825af3d097bd5247572858212004d88233fdf63b4a0b3ffdc28`.
+- Bytecode inspection confirmed `preloadKioskMenu` plus the previous
+  `useGetVenueOpeningHours` / `getVenueOpeningHours` startup repair. The bundle
+  retains the isolated `/kiosk-trial/api` destination.
+
+After the update instructions, the owner still reported slow loading and
+clarified that **product photos**, not names/prices, take about **20 seconds**.
+The published change warms menu data only and does not preload those photos.
+The active on-device update ID was not independently captured.
+No reinstall or clearing app data is required.
+No production/customer-app update or backend deployment was performed.
+
+### Photo-specific change prepared locally — not published
+
+- Sampled 32 unique public Square photos: about 4.49 MB in total, with the
+  largest sampled source about 653 KB. This was a workspace measurement, not
+  a Sunmi network trace, and does not establish the sole cause of its delay.
+- The first menu category has 88 variations sharing 22 photo URLs. The prior
+  grid used the default ten initial **rows**, potentially rendering the whole
+  category and competing for image downloads before the visible rows finished.
+- Android now prepares photos for at most eight first-screen products while
+  the welcome screen is showing, using its existing native image cache and
+  at most two speculative downloads at a time. Hidden products/categories,
+  size grouping and the cheapest displayed variant share the menu's selection.
+- Grid initial rendering is two rows with a three-screen render window and
+  two-row batches. Android image decoding is explicitly sized to the view.
+- Root unmount stops queued warming; photo failures do not reject menu loading,
+  alter product availability or initiate any checkout/payment.
+- Browser/iOS startup remains data-only. No new native dependency, thumbnail
+  proxy, backend change or image-size reduction was introduced.
+
+The photo change needs separate trial OTA approval and physical acceptance.
+Local verification passed: kiosk typecheck, all **36 trial tests**, Android
+JavaScript export and a browser welcome-screen sanity check. Tests cover
+first-screen selection, shared cheapest-variant grouping, concurrency limits,
+photo failures, cancellation and the unchanged menu freshness/identity guards.
+It can reduce waiting by preparing visible photos earlier and avoiding excess
+off-screen work; it does not promise faster transfer of every original photo,
+especially if the menu is opened immediately after a cold start.
+
 Keep the Teya native SDK work paused pending provider guidance.

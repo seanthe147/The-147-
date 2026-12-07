@@ -33,7 +33,7 @@ import { KioskBasket } from "@/components/KioskBasket";
 import Colors from "@/constants/colors";
 import type { MenuCategory, MenuItem, ModifierList, SelectedModifier } from "@/types/menu";
 import { withAlcoholBadges } from "@/lib/alcohol-badges";
-import { KIOSK_MENU_QUERY_KEY, KIOSK_MENU_STALE_TIME } from "@/lib/menu-query";
+import { groupByParentId, KIOSK_MENU_QUERY_KEY, KIOSK_MENU_STALE_TIME } from "@/lib/menu-query";
 
 function formatPrice(pence: number) {
   return `£${(pence / 100).toFixed(2)}`;
@@ -52,30 +52,6 @@ interface OrderingStatus {
   barNextOpen?: string;
   closesAt?: string;
   barClosesAt?: string;
-}
-
-// ─── Group variants by parent item id ────────────────────────────────────────
-// Items from Square that share the same `id` (parent catalog item) but differ
-// in `variationId` are size/style variants of the same product.  This helper
-// collapses them into a single representative entry whose `variants` array
-// holds every option sorted cheapest-first.
-
-function groupByParentId(items: MenuItem[]): MenuItem[] {
-  const map = new Map<string, MenuItem[]>();
-  const order: string[] = [];
-  for (const item of items) {
-    if (!map.has(item.id)) {
-      map.set(item.id, []);
-      order.push(item.id);
-    }
-    map.get(item.id)!.push(item);
-  }
-  return order.map((id) => {
-    const group = map.get(id)!;
-    if (group.length === 1) return group[0];
-    const sorted = [...group].sort((a, b) => a.price - b.price);
-    return { ...sorted[0], price: sorted[0].price, variants: sorted, is18Plus: sorted.some(variant => variant.is18Plus) };
-  });
 }
 
 // ─── Modifier modal ───────────────────────────────────────────────────────────
@@ -371,7 +347,12 @@ function ItemCard({ item, onPress, quantity, categoryClosed, narrow }: ItemCardP
       ]}
     >
       {item.imageUrl ? (
-        <Image source={{ uri: item.imageUrl }} style={[cardStyles.image, narrow && { height: 88 }]} resizeMode="cover" />
+        <Image
+          source={{ uri: item.imageUrl }}
+          style={[cardStyles.image, narrow && { height: 88 }]}
+          resizeMode="cover"
+          resizeMethod="resize"
+        />
       ) : (
         <View style={[cardStyles.image, cardStyles.imagePlaceholder, narrow && { height: 88 }]}>
           <Ionicons name="fast-food-outline" size={32} color="rgba(255,255,255,0.3)" />
@@ -656,6 +637,9 @@ export default function MenuScreen() {
                 data={selectedCategory.items}
                 keyExtractor={(item) => item.variants ? item.id : item.variationId}
                 numColumns={columns}
+                initialNumToRender={2}
+                maxToRenderPerBatch={2}
+                windowSize={3}
                 columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
                 contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 16 }}
                 renderItem={({ item }) => (

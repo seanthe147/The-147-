@@ -8,8 +8,11 @@ present. On 7 December the owner linked `sunmi-trial` to its branch, and a
 native-style request returned HTTP 200 with the exact approved update.
 The owner subsequently confirmed that the app now opens on the Sunmi.
 The owner also confirmed product options, the right-hand basket, hidden Android
-bottom bar and completed simulated checkout. They reported slow initial
-product loading, which is being addressed separately.
+bottom bar and completed simulated checkout. They reported slow initial product
+loading, then approved a separate menu-preloading OTA. That Android-only update
+is published and channel/asset verified. The owner subsequently clarified that
+photos still take about 20 seconds. A photo-specific, bounded preloading and
+render-window change is prepared locally, not published or device-accepted.
 See [OTA repair results](OTA_REPAIR_RESULTS.md).
 
 Initially, the owner installed build 7 and reported that it closed after the
