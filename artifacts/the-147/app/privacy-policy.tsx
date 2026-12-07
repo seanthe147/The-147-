@@ -139,6 +139,15 @@ export default function PrivacyPolicyScreen() {
               never store ourselves.
             </Text>
             <Text style={styles.bulletItem}>
+              In-venue self-service kiosk: When you order at our venue kiosk, we
+              collect your first name, table number (or Collect choice), order
+              details, and an optional customer QR scan to verify an active
+              member discount or credit Square Rewards. No email, phone number,
+              or payment card details are entered or stored on the kiosk, and
+              the kiosk clears your session automatically after checkout or
+              inactivity.
+            </Text>
+            <Text style={styles.bulletItem}>
               Loyalty programme: To enrol in our loyalty programme we collect
               your mobile phone number to identify your account. We store your
               points balance, redemption history, and visit activity. This data

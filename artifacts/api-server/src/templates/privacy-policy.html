@@ -189,6 +189,14 @@
             <td>Required to use booking features</td>
           </tr>
           <tr>
+            <td>In-venue Kiosk Orders<br><small style="font-weight:400;color:#777">(first name, table/collect, optional QR scan)</small></td>
+            <td class="yes">Yes</td>
+            <td>Order preparation, member discount &amp; Square Rewards</td>
+            <td>Order, payment &amp; loyalty data — Square (and counter card terminal)</td>
+            <td>Session cleared on the kiosk on completion or inactivity; order records kept per Square and venue accounting rules</td>
+            <td>Customer QR scan is optional</td>
+          </tr>
+          <tr>
             <td>Device&nbsp;Preferences<br><small style="font-weight:400;color:#777">(consent, session token)</small></td>
             <td class="yes">Yes</td>
             <td>Stay logged in, remember consent choice</td>
@@ -223,6 +231,7 @@
       <li><strong>Contact form:</strong> Name, email, optional phone number, subject, and message. Retained for 12 months then automatically deleted.</li>
       <li><strong>Device preferences:</strong> Consent choices (analytics/marketing yes/no) stored locally on your device via AsyncStorage. Never transmitted to our servers.</li>
       <li><strong>Food &amp; drink ordering:</strong> We collect table number and order details to prepare your order. Square handles payments and receives order/payment information.</li>
+      <li><strong>In-venue self-service kiosk:</strong> When you order at our venue kiosk, we collect your first name, table number (or Collect choice), order details, and an optional customer QR scan to verify an active member discount or credit Square Rewards. No email address, phone number, or payment card details are entered or stored on the kiosk. The kiosk clears your basket and check-in automatically after checkout or inactivity; card payments and kitchen orders are processed through the counter card terminal and Square.</li>
       <li><strong>Usage analytics:</strong> When configured, native apps send interaction events, device platform and a randomly generated identifier to EU-hosted PostHog. Web builds use Replit-hosted Umami. Events help us understand app use and do not include your name, email or birthday. The app's saved analytics preference does not currently control this reporting.</li>
       <li><strong>Event tickets:</strong> Handled by TicketSource (ticketsource.com). Their privacy policy governs ticket purchases.</li>
     </ul>

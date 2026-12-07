@@ -438,6 +438,9 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
                 </Text>
               </View>
             </View>
+            <Text style={[styles.privacyNote, { marginTop: 14, fontSize: 13 }]}>
+              Your name, table number and optional QR scan are used only to prepare your order, apply any member discount and credit Square Rewards. Card details are never stored on this kiosk. Privacy policy: the147bradford.replit.app/privacy-policy
+            </Text>
           </ScrollView>
           <View style={styles.twoColRight}>
             <View style={styles.padCard}>
@@ -534,6 +537,9 @@ export function KioskCheckoutSheet({ visible, onClose }: KioskCheckoutSheetProps
             </>
           )}
         </Pressable>
+        <Text style={[styles.privacyNote, { marginTop: 14 }]}>
+          Your name, table number and optional QR scan are used only to prepare your order, apply any member discount and credit Square Rewards. Card details are never stored on this kiosk. Privacy policy: the147bradford.replit.app/privacy-policy
+        </Text>
       </ScrollView>
     );
   };
@@ -631,6 +637,7 @@ const styles = StyleSheet.create({
   callout: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "rgba(0,71,171,0.18)", borderRadius: 14, padding: 14, borderWidth: 1, borderColor: "rgba(0,71,171,0.35)" },
   calloutTitle: { fontSize: 14, fontWeight: "700", color: Colors.brand.blue, marginBottom: 2 },
   calloutText: { fontSize: 13, color: "rgba(255,255,255,0.6)", lineHeight: 20 },
+  privacyNote: { fontSize: 12, color: "rgba(255,255,255,0.52)", lineHeight: 18 },
   padCard: { flex: 1, alignItems: "center" },
   tableDisplay: { width: 180, height: 90, borderWidth: 2, borderColor: Colors.brand.blue, borderRadius: 16, alignItems: "center", justifyContent: "center", marginVertical: 16 },
   tableDisplayText: { fontSize: 48, fontWeight: "800", color: "#FFFFFF", letterSpacing: 4 },
