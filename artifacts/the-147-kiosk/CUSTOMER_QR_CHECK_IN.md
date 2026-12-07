@@ -8,6 +8,33 @@ approved scanner-only OTA documented in `MEMBER_SCANNER_RESULTS.md`.
 No APK build, real payment, production deployment or native SDK change was made.
 Teya native integration remains paused pending guidance.
 
+### Approved trial publication is blocked
+
+The owner approved one customer check-in trial OTA on 7 December 2026.
+Pre-publication verification matched all 441 kiosk, API and shared workspace
+inputs against an isolated release snapshot. No APK build, cloud publication
+workflow or production deployment was started.
+
+The API URL embedded in the installed trial still returns HTTP 404,
+`Trial route not found; live API fallback is disabled`, for
+`POST /kiosk-trial/api/orders/kiosk-customer`. The updated service in this fork
+passes the fixture checks, but that does not update the main app's public trial
+server. Merge the prepared kiosk/customer changes into the main app and restart
+its existing trial service, then repeat the public contract check before using
+the approved OTA publication. Do not switch to live API routes or a temporary
+different API to bypass this requirement.
+
+The manual `sunmi-trial-customer-check-in.yml` workflow now checks both fixed
+simulated customer fixtures, the trial isolation header and the response
+contract before running its remaining checks or publishing. It fails closed
+if the public trial API is absent or incompatible. The previous scanner-only
+OTA remains the last verified available update.
+
+The guarded workflow passed Expo YAML validation. Four direct checks of its
+actual publication hook confirmed that valid member/Rewards fixtures pass,
+a missing route blocks, the wrong simulation identity blocks, and the current
+public trial API blocks as expected. No cloud publication run was submitted.
+
 The owner requires every eligible customer QR holder to be assigned to the
 transaction, earn applicable Rewards points and receive entitled discounts.
 Eligible still means a verified existing account with active membership or

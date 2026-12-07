@@ -24,6 +24,37 @@ jobs:
       upload_sentry_sourcemaps: false
     hooks:
       before_update:
+        - name: Require compatible simulated customer check-in before publishing
+          run: |
+            node <<'JS'
+            const assert = require("node:assert/strict");
+            const base = process.env.EXPO_PUBLIC_API_BASE_URL;
+            require("./scripts/validate-trial.cjs").validateTrial(process.env);
+            (async () => {
+              for (const [reference, discountPercent, loyaltyEligible] of [
+                ["147-TRIAL-MEMBER-123456", 10, false],
+                ["147-TRIAL-REWARDS-123456", 0, true],
+              ]) {
+                const response = await fetch(`${base}/orders/kiosk-customer`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ reference }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                assert.equal(response.status, 200, "Trial API must support customer check-in before OTA publication.");
+                assert.equal(response.headers.get("x-kiosk-trial"), "simulation-only");
+                const result = await response.json();
+                assert.equal(result.simulated, true);
+                assert.equal(result.eligible, true);
+                assert.equal(result.discountPercent, discountPercent);
+                assert.equal(result.loyaltyEligible, loyaltyEligible);
+              }
+              console.log("Verified public trial API supports simulated member and Rewards-only check-in.");
+            })().catch(() => {
+              console.error("Publication blocked: compatible isolated trial customer API is not available. No OTA should be published.");
+              process.exitCode = 1;
+            });
+            JS
         - name: Verify the kiosk identity and installed native runtime
           run: |
             node <<'JS'
