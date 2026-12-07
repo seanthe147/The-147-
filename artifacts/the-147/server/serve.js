@@ -239,9 +239,10 @@ async function servePublicRoute(req, res, publicRouteTemplate, meta, readPublic 
 
 function serveStaticFile(urlPath, res) {
   const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, "");
-  const filePath = path.join(STATIC_ROOT, safePath);
+  const resolvedRoot = path.resolve(STATIC_ROOT);
+  const filePath = path.resolve(resolvedRoot, safePath);
 
-  if (!filePath.startsWith(STATIC_ROOT)) {
+  if (!filePath.startsWith(resolvedRoot + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
