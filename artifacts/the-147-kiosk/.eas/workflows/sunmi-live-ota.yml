@@ -1,0 +1,55 @@
+name: Publish live Sunmi kiosk OTA update
+
+# Manual only. Publishes an Android JS update for the installed v1.0.4 (build 8) live Sunmi APK.
+defaults:
+  image: ubuntu-24.04-jdk-17-ndk-r27b
+  tools:
+    node: 22.19.0
+    pnpm: 10.26.1
+  run:
+    working_directory: .
+
+jobs:
+  publish_sunmi_live_ota:
+    type: update
+    environment: production
+    env:
+      EAS_BUILD: "true"
+      EXPO_PUBLIC_KIOSK_MODE: live
+      EXPO_PUBLIC_API_BASE_URL: https://the147bradford.replit.app/api
+    params:
+      channel: sunmi-live
+      platform: android
+      message: Show Kiosk closed screen when paused or outside automatic kiosk hours
+      upload_sentry_sourcemaps: false
+    hooks:
+      before_update:
+        - name: Verify live Sunmi native runtime and API ordering status
+          run: |
+            node <<'JS'
+            const assert = require("node:assert/strict");
+            const config = require("./app.json").expo;
+            assert.equal(require("./package.json").name, "@workspace/the-147-kiosk");
+            assert.equal(process.env.EXPO_PUBLIC_KIOSK_MODE, "live");
+            assert.equal(process.env.EXPO_PUBLIC_API_BASE_URL, "https://the147bradford.replit.app/api");
+            assert.equal(config.runtimeVersion, "1.0.4");
+            assert.equal(config.android.package, "com.the147bradford.kiosk");
+            assert.equal(config.android.versionCode, 8);
+            assert.equal(config.extra.eas.projectId, "b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd");
+            (async () => {
+              const res = await fetch(`${process.env.EXPO_PUBLIC_API_BASE_URL}/ordering-status`, {
+                signal: AbortSignal.timeout(10000),
+              });
+              assert.equal(res.status, 200, "Live ordering-status API must be reachable");
+              const data = await res.json();
+              assert.equal(typeof data.kioskOpen, "boolean", "Live API must expose kioskOpen");
+              console.log("Verified live Sunmi v1.0.4 runtime and ordering-status API.");
+            })().catch((err) => {
+              console.error(err);
+              process.exitCode = 1;
+            });
+            JS
+        - name: Typecheck and test kiosk release source
+          run: |
+            pnpm run typecheck
+            pnpm run test:trial
