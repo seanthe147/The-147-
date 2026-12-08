@@ -4,7 +4,7 @@ import { applyBluePinkMembershipPlans } from "./additional-membership-plans";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { eq, lt, lte, sql, and, gt, isNull, isNotNull, gte, desc, inArray, ne, ilike, or } from "drizzle-orm";
-import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases, customerTillReferences, kioskAuditLog, type KioskAuditEntry } from "@workspace/db/schema";
+import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases, customerTillReferences, kioskAuditLog, type KioskAuditEntry, teyaPaymentRequests, type TeyaPaymentRequest } from "@workspace/db/schema";
 import {
   type User,
   type InsertUser,
@@ -460,6 +460,39 @@ export async function runStartupMigrations() {
     await client.query(`
       CREATE INDEX IF NOT EXISTS kiosk_audit_log_created_at_idx
         ON kiosk_audit_log (created_at DESC);
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS teya_payment_requests (
+        request_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL DEFAULT 'kiosk',
+        app_order_id INTEGER,
+        ticket_number INTEGER,
+        store_id TEXT NOT NULL,
+        terminal_id TEXT NOT NULL,
+        amount_pence INTEGER NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'GBP',
+        merchant_reference TEXT NOT NULL,
+        environment TEXT NOT NULL DEFAULT 'production',
+        status TEXT NOT NULL DEFAULT 'NEW',
+        progress_status TEXT,
+        status_reason TEXT,
+        gateway_payment_id TEXT,
+        transaction_id TEXT,
+        initiated_by TEXT,
+        square_tender_pushed BOOLEAN NOT NULL DEFAULT FALSE,
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        finished_at TIMESTAMPTZ
+      );
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS teya_payment_requests_started_at_idx
+        ON teya_payment_requests (started_at DESC);
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS teya_payment_requests_app_order_id_idx
+        ON teya_payment_requests (app_order_id);
     `);
 
     // Generic staff action log — catch-all audit trail of every state-changing
@@ -1904,6 +1937,102 @@ export class DatabaseStorage implements IStorage {
 
   async clearTeyaTokens(): Promise<void> {
     await db.delete(teyaOauthTokens).where(eq(teyaOauthTokens.id, 1));
+  }
+
+  // ── Teya payment request persistence (history + read-only recovery) ──────
+  async createTeyaPaymentRequest(data: {
+    requestId: string;
+    kind: "kiosk" | "staff_test";
+    appOrderId?: number | null;
+    ticketNumber?: number | null;
+    storeId: string;
+    terminalId: string;
+    amountPence: number;
+    currency?: string;
+    merchantReference: string;
+    environment: string;
+    status?: string;
+    initiatedBy?: string | null;
+  }): Promise<TeyaPaymentRequest> {
+    const now = new Date();
+    const [row] = await db.insert(teyaPaymentRequests).values({
+      requestId: data.requestId,
+      kind: data.kind,
+      appOrderId: data.appOrderId ?? null,
+      ticketNumber: data.ticketNumber ?? null,
+      storeId: data.storeId,
+      terminalId: data.terminalId,
+      amountPence: data.amountPence,
+      currency: data.currency ?? "GBP",
+      merchantReference: data.merchantReference,
+      environment: data.environment,
+      status: data.status ?? "NEW",
+      initiatedBy: data.initiatedBy ?? null,
+      startedAt: now,
+      updatedAt: now,
+    }).onConflictDoUpdate({
+      target: teyaPaymentRequests.requestId,
+      set: {
+        status: data.status ?? "NEW",
+        updatedAt: now,
+      },
+    }).returning();
+    return row;
+  }
+
+  async updateTeyaPaymentRequest(
+    requestId: string,
+    patch: {
+      status?: string;
+      progressStatus?: string | null;
+      statusReason?: string | null;
+      gatewayPaymentId?: string | null;
+      transactionId?: string | null;
+      squareTenderPushed?: boolean;
+      finishedAt?: Date | null;
+    },
+  ): Promise<TeyaPaymentRequest | null> {
+    const setObj: Record<string, any> = { updatedAt: new Date() };
+    if (patch.status !== undefined) setObj.status = patch.status;
+    if (patch.progressStatus !== undefined) setObj.progressStatus = patch.progressStatus;
+    if (patch.statusReason !== undefined) setObj.statusReason = patch.statusReason;
+    if (patch.gatewayPaymentId !== undefined) setObj.gatewayPaymentId = patch.gatewayPaymentId;
+    if (patch.transactionId !== undefined) setObj.transactionId = patch.transactionId;
+    if (patch.squareTenderPushed !== undefined) setObj.squareTenderPushed = patch.squareTenderPushed;
+    if (patch.finishedAt !== undefined) setObj.finishedAt = patch.finishedAt;
+    const [row] = await db
+      .update(teyaPaymentRequests)
+      .set(setObj)
+      .where(eq(teyaPaymentRequests.requestId, requestId))
+      .returning();
+    return row ?? null;
+  }
+
+  async getTeyaPaymentRequest(requestId: string): Promise<TeyaPaymentRequest | null> {
+    const [row] = await db
+      .select()
+      .from(teyaPaymentRequests)
+      .where(eq(teyaPaymentRequests.requestId, requestId))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async getTeyaPaymentRequestByAppOrderId(appOrderId: number): Promise<TeyaPaymentRequest | null> {
+    const [row] = await db
+      .select()
+      .from(teyaPaymentRequests)
+      .where(eq(teyaPaymentRequests.appOrderId, appOrderId))
+      .orderBy(desc(teyaPaymentRequests.startedAt))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async listTeyaPaymentRequests(limit = 25): Promise<TeyaPaymentRequest[]> {
+    return db
+      .select()
+      .from(teyaPaymentRequests)
+      .orderBy(desc(teyaPaymentRequests.startedAt))
+      .limit(Math.max(1, Math.min(100, limit)));
   }
 
   // ── Marketing pages (custom DB-backed pages) ─────────────────────────────

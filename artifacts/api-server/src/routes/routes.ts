@@ -40,6 +40,7 @@ import { prepareMembershipSaleRates } from "../membership-plan-admin";
 import { publicMembershipPlans, renderPublicMembershipPlans, membershipPlanJson } from "../public-membership";
 import { addCalendarMonths, billingPeriodEnd, minimumTermMonths, snookerRateDiscountPercent, squareCadenceForPlan, validDate, variationForFrequency } from "../membership-billing-policy";
 import * as teya from "../teya";
+import { createTeyaReconciler } from "../teya-reconciliation";
 import { buildReorderPayload, type ReorderMenuItem, type ReorderRawItem } from "../reorder-matching";
 import {
   isValidExpoPushToken,
@@ -6969,9 +6970,40 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // payment.updated webhook (which atomically flips status pending→paid via
   // the existing handler around line 4030). Manager Mark Paid action
   // remains as a manual fallback for cases where the webhook is missed.
+  teya.configureTeyaTokenStore(storage);
+
+  const teyaReconciler = createTeyaReconciler({
+    getPaymentRequestRecord: (requestId) => storage.getTeyaPaymentRequest(requestId),
+    getPaymentRequestByAppOrderId: (appOrderId) => storage.getTeyaPaymentRequestByAppOrderId(appOrderId),
+    updatePaymentRequestRecord: (requestId, patch) => storage.updateTeyaPaymentRequest(requestId, patch),
+    fetchRemoteStatus: teya.getPaymentRequest,
+    awaitRemoteFinalStatus: teya.awaitFinalStatus,
+    getAppOrder: (id) => storage.getAppOrder(id),
+    getCustomerSquareId: async (customerId) => {
+      const c = await storage.getCustomerById(customerId);
+      return c?.squareCustomerId ?? undefined;
+    },
+    markAppOrderPaidAtCounter: (id) => storage.markAppOrderPaidAtCounter(id),
+    logOrderAction: (data) => storage.logOrderAction(data),
+    pushSquareCashTender: async (sqOrderId, amountPence, idempotencyKey, sqCustomerId) => {
+      await square.payOrderWithCashTender(sqOrderId, amountPence, idempotencyKey, sqCustomerId);
+    },
+    accrueKioskOrderRewards: (orderId) => accrueKioskOrderRewards(orderId),
+    shouldPrintReceipt: async () => (await storage.getSetting("teya_print_receipt")) === "true",
+    printReceipt: teya.printReceipt,
+  });
+
   const kioskRecovery = registerKioskCheckoutRecovery(app, {
     store: kioskAttemptStore,
     getOrder: id => storage.getAppOrder(id),
+    reconcileAttempt: async (attempt) => {
+      const appOrderId = attempt.result?.appOrderId;
+      const reqId = attempt.result?.teyaPaymentRequestId;
+      const isTeya = attempt.result?.terminalProvider === "teya" || !!reqId;
+      if (appOrderId && isTeya && teya.isConfigured()) {
+        await teyaReconciler.reconcileForKioskOrder(appOrderId, reqId);
+      }
+    },
     limited: req => !checkRateLimit(`kiosk-recovery:${getClientIp(req)}`, 90, 60_000).allowed,
     warn: message => logger.warn(message),
   });
@@ -7226,6 +7258,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // charging it manually on whichever POS they have to hand.
       let terminalCheckoutPushed = false;
       let terminalProvider: "square" | "teya" | "test" | null = null;
+      let teyaPaymentRequestId: string | undefined;
       try {
         const activeTerminal = (await storage.getSetting("active_kiosk_terminal")) || "square";
         if (activeTerminal === "test") {
@@ -7257,81 +7290,39 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
               terminalId: teyaTerminalId,
               amountPence: squareTotalPence,
               merchantReference: String(created.id),
-              description: `Kiosk #${ticketNumber} — ${name}`,
+              eposInstanceId: "the-147-kiosk",
               idempotencyKey: teya.buildIdempotencyKey(`kiosk-teya-${created.id}`),
+            });
+            teyaPaymentRequestId = pr.id;
+            // Persist the Teya payment request durably BEFORE returning to the
+            // kiosk so interrupted replies, dropped SSE streams, and server
+            // restarts can reconcile read-only without creating a second charge.
+            await storage.createTeyaPaymentRequest({
+              requestId: pr.id,
+              kind: "kiosk",
+              appOrderId: created.id,
+              ticketNumber,
+              storeId: teyaStoreId,
+              terminalId: teyaTerminalId,
+              amountPence: squareTotalPence,
+              currency: "GBP",
+              merchantReference: String(created.id),
+              environment: teya.getTeyaEnvironment(),
+              status: pr.status || "NEW",
+              initiatedBy: null,
+            });
+            await kioskRecovery.bindOrder(res, {
+              ...recoveryResult,
+              terminalCheckoutPushed: true,
+              terminalProvider: "teya",
+              teyaPaymentRequestId: pr.id,
             });
             terminalCheckoutPushed = true;
             terminalProvider = "teya";
             console.log(`[KIOSK] Order #${created.id} pushed to Teya terminal ${teyaTerminalId} (request ${pr.id}, status ${pr.status})`);
-            // Surface the attempt in the Teya panel's "Recent payments" list
-            // for at-a-glance staff troubleshooting.
-            teya.recordPaymentStarted({
-              requestId: pr.id,
-              appOrderId: created.id,
-              ticketNumber,
-              amountPence: squareTotalPence,
-            });
-            // Background SSE listener — Teya has no webhooks, so we keep an
-            // open connection per-payment and mark the order paid the moment
-            // it reports SUCCESSFUL. We do NOT await this: the kiosk client
-            // needs an immediate response so it can show "Tap your card on
-            // the counter terminal" while the customer pays. The listener
-            // self-closes when Teya emits a final status (or after 5 min).
-            void teya.awaitFinalStatus(pr.id, { timeoutMs: 5 * 60_000 })
-              .then(async (final) => {
-                teya.recordPaymentFinished(pr.id, final.status);
-                if (final.status === "SUCCESSFUL") {
-                  const ok = await storage.markAppOrderPaidAtCounter(created.id);
-                  if (ok) {
-                    try { await storage.logOrderAction({ orderId: created.id, staffUsername: "teya-terminal", action: "mark-paid-teya" }); } catch {}
-                    console.log(`[KIOSK] Order #${created.id} auto-marked paid via Teya (request ${pr.id})`);
-                  }
-                  // Push a CASH tender to the Square Order so it leaves
-                  // the till's Pickup queue and routes to the KDS. Non-
-                  // fatal — the local order is already marked paid; if
-                  // Square refuses (e.g. already tendered) we just log.
-                  try {
-                    await square.payOrderWithCashTender(
-                      squareOrderId,
-                      squareTotalPence,
-                      `kiosk-cash-tender-${created.id}-teya`,
-                      kioskCustomer?.squareCustomerId,
-                    );
-                    void accrueKioskOrderRewards(created.id);
-                  } catch (err: any) {
-                    console.warn(`[KIOSK] Order #${created.id} — Square CASH tender push failed (non-fatal):`, err?.message || err);
-                  }
-                  // Optional customer receipt — only fires if the owner has
-                  // toggled "Print receipt on success" in the Teya panel.
-                  // Non-fatal: a failed print is logged inside printReceipt
-                  // and never affects the order state.
-                  try {
-                    if ((await storage.getSetting("teya_print_receipt")) === "true") {
-                      void teya.printReceipt({
-                        storeId: teyaStoreId,
-                        terminalId: teyaTerminalId,
-                        title: `The 147 — Ticket #${ticketNumber}`,
-                        lines: [
-                          `Order #${created.id}`,
-                          `Name: ${name}`,
-                          tableNote,
-                          `Total: £${(squareTotalPence / 100).toFixed(2)}`,
-                          ``,
-                          `Thanks — please collect at the counter.`,
-                        ],
-                        idempotencyKey: teya.buildIdempotencyKey(`kiosk-receipt-${created.id}`),
-                      });
-                    }
-                  } catch (err: any) {
-                    console.warn(`[KIOSK] Order #${created.id} receipt print attempt failed (non-fatal):`, err?.message || err);
-                  }
-                } else {
-                  console.warn(`[KIOSK] Order #${created.id} Teya request ${pr.id} ended with status ${final.status}`);
-                }
-              })
-              .catch((err: any) => {
-                console.warn(`[KIOSK] Order #${created.id} Teya SSE listener failed:`, err?.message || err);
-              });
+            // Background SSE listener — persists live progress and finalizes
+            // the order, Square CASH tender, and Rewards only on SUCCESSFUL.
+            void teyaReconciler.observeInBackground(pr.id, 5 * 60_000);
           }
         } else {
           // Default + explicit "square" branch — unchanged behaviour.
@@ -7373,6 +7364,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       res.setHeader("Cache-Control", "no-store");
       res.json({
         ...recoveryResult, terminalCheckoutPushed, terminalProvider,
+        ...(teyaPaymentRequestId ? { teyaPaymentRequestId } : {}),
       });
     } catch (err: any) {
       console.error("[KIOSK] Checkout failed:", err.message);
@@ -7657,8 +7649,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // OAuth state (CSRF defence): we sign a short-lived state token with the
   // session secret rather than storing per-state in the DB. The callback
   // verifies the signature and timestamp before accepting the code.
+  // Short-lived PKCE verifier store keyed by OAuth state nonce (10-min TTL).
+  const teyaPkceVerifiers = new Map<string, { codeVerifier: string; expiresAt: number }>();
+
   app.get("/api/staff/teya/status", staffAuth, managerAuth, async (_req, res) => {
     try {
+      const cfg = teya.getConfigSummary(getPublicAppOrigin());
       const [conn, enabled, storeId, terminalId, terminalName, printReceipt] = await Promise.all([
         teya.getConnectionInfo(),
         storage.getSetting("teya_enabled"),
@@ -7668,7 +7664,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         storage.getSetting("teya_print_receipt"),
       ]);
       res.json({
-        configured: teya.isConfigured(),
+        configured: cfg.configured,
+        environment: cfg.environment,
+        apiBaseUrl: cfg.apiBaseUrl,
+        idBaseUrl: cfg.idBaseUrl,
+        redirectUri: cfg.redirectUri,
+        scopes: cfg.scopes,
         connected: conn.connected,
         expiresAt: conn.expiresAt ? conn.expiresAt.toISOString() : null,
         scope: conn.scope,
@@ -7684,25 +7685,31 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     }
   });
 
-  // Builds the Teya consent URL and redirects the staff browser to it. We
-  // sign the state with the staff session bearer + a timestamp so the
-  // callback can verify CSRF without DB round-trips.
+  // Builds the Teya PKCE consent URL and redirects the staff browser to it. We
+  // sign the state with the session secret + timestamp so the callback can
+  // verify CSRF without DB round-trips.
   app.get("/api/staff/teya/oauth/start", staffAuth, managerAuth, async (req, res) => {
     try {
       if (!teya.isConfigured()) {
         return res.status(400).json({ message: "Teya is not configured on the server (missing TEYA_CLIENT_ID / TEYA_CLIENT_SECRET)" });
       }
+      // Prune expired PKCE verifiers.
+      const now = Date.now();
+      for (const [k, v] of teyaPkceVerifiers.entries()) {
+        if (v.expiresAt < now) teyaPkceVerifiers.delete(k);
+      }
       const redirectUri = teya.getRedirectUri(getPublicAppOrigin());
       const stateNonce = randomBytes(16).toString("hex");
-      const ts = String(Date.now());
+      const ts = String(now);
       const sig = createHmac("sha256", process.env.SESSION_SECRET || "dev-only-secret")
         .update(`teya|${stateNonce}|${ts}`)
         .digest("hex");
       const state = `${stateNonce}.${ts}.${sig}`;
-      const url = teya.buildAuthorizationUrl({ redirectUri, state });
-      // Two response shapes — JSON (for in-app fetch) or 302 (for direct link).
+      const { codeVerifier, codeChallenge } = teya.generatePkcePair();
+      teyaPkceVerifiers.set(stateNonce, { codeVerifier, expiresAt: now + 10 * 60_000 });
+      const url = teya.buildAuthorizationUrl({ redirectUri, state, codeChallenge });
       if (req.query.format === "json") {
-        return res.json({ url, redirectUri });
+        return res.json({ url, redirectUri, environment: teya.getTeyaEnvironment() });
       }
       res.redirect(url);
     } catch (err: any) {
@@ -7711,18 +7718,20 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   });
 
   // Callback hit by Teya after the owner consents. We verify state, exchange
-  // the code, and either return JSON or redirect back into the staff portal.
-  // Browser-flow callers see a friendly HTML page; programmatic callers
-  // (`?format=json`) get raw JSON.
+  // the code + PKCE verifier, and either return JSON or a friendly HTML page.
   app.get("/api/staff/teya/oauth/callback", async (req, res) => {
+    const oauthError = String(req.query.error || "");
+    const oauthErrorDesc = String(req.query.error_description || "");
     const code = String(req.query.code || "");
     const state = String(req.query.state || "");
     const wantJson = req.query.format === "json";
+    const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
     const fail = (msg: string, status = 400) => {
       console.warn(`[TEYA] OAuth callback failed: ${msg}`);
       if (wantJson) return res.status(status).json({ message: msg });
-      res.status(status).send(`<!doctype html><meta charset="utf-8"><title>Teya — error</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto"><h1>Couldn't connect Teya</h1><p>${msg}</p><p><a href="/staff-portal">Back to staff portal</a></p></body>`);
+      res.status(status).send(`<!doctype html><meta charset="utf-8"><title>Teya — error</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto"><h1>Couldn't connect Teya</h1><p>${escHtml(msg)}</p><p><a href="/staff-portal">Back to staff portal</a></p></body>`);
     };
+    if (oauthError) return fail(oauthErrorDesc || oauthError);
     if (!code || !state) return fail("Missing code or state");
     const parts = state.split(".");
     if (parts.length !== 3) return fail("Invalid state token");
@@ -7734,14 +7743,21 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       return fail("State signature mismatch — possible CSRF");
     }
     if (Date.now() - Number(ts) > 10 * 60_000) {
+      teyaPkceVerifiers.delete(nonce);
       return fail("State expired — please retry from the staff portal");
     }
+    const pkceEntry = teyaPkceVerifiers.get(nonce);
+    teyaPkceVerifiers.delete(nonce);
     try {
       const redirectUri = teya.getRedirectUri(getPublicAppOrigin());
-      const result = await teya.exchangeAuthorizationCode({ code, redirectUri });
-      console.log(`[TEYA] OAuth connected — scope=${result.scope || "(none)"} expires=${result.expiresAt.toISOString()}`);
-      if (wantJson) return res.json({ ok: true, scope: result.scope, expiresAt: result.expiresAt.toISOString() });
-      res.send(`<!doctype html><meta charset="utf-8"><title>Teya connected</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto;text-align:center"><h1>Teya connected</h1><p>You can close this window and return to the staff portal to pick a store and terminal.</p><script>setTimeout(()=>window.close(),2000)</script></body>`);
+      const result = await teya.exchangeAuthorizationCode({
+        code,
+        redirectUri,
+        codeVerifier: pkceEntry?.codeVerifier,
+      });
+      console.log(`[TEYA] OAuth connected (${teya.getTeyaEnvironment()}) — scope=${result.scope || "(none)"} expires=${result.expiresAt.toISOString()}`);
+      if (wantJson) return res.json({ ok: true, environment: teya.getTeyaEnvironment(), scope: result.scope, expiresAt: result.expiresAt.toISOString() });
+      res.send(`<!doctype html><meta charset="utf-8"><title>Teya connected</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto;text-align:center"><h1>Teya connected (${escHtml(teya.getTeyaEnvironment())})</h1><p>You can close this window and return to the staff portal to pick a store and terminal.</p><script>setTimeout(()=>window.close(),2000)</script></body>`);
     } catch (err: any) {
       return fail(err?.message || "Token exchange failed", 502);
     }
@@ -7891,7 +7907,13 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       }
       // Cheap live ping — listing stores exercises the OAuth token.
       const stores = await teya.listStores();
-      res.json({ ok: true, storeCount: stores.length, expiresAt: conn.expiresAt?.toISOString() || null });
+      res.json({
+        ok: true,
+        environment: teya.getTeyaEnvironment(),
+        apiBaseUrl: teya.getApiBaseUrl(),
+        storeCount: stores.length,
+        expiresAt: conn.expiresAt?.toISOString() || null,
+      });
     } catch (err: any) {
       const status = err instanceof teya.TeyaNotAuthorizedError ? 401
                    : err instanceof teya.TeyaError ? err.statusCode
@@ -7900,9 +7922,127 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     }
   });
 
-  // Recent kiosk → Teya attempts (in-memory ring buffer, lost on restart).
+  // Persisted recent Teya payment attempts (kiosk + staff_test). Survives
+  // server restarts and powers both history display and read-only rechecks.
   app.get("/api/staff/teya/recent-payments", staffAuth, managerAuth, async (_req, res) => {
-    res.json({ payments: teya.listRecentPayments() });
+    try {
+      const payments = await storage.listTeyaPaymentRequests(25);
+      res.json({ payments });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message || "Could not load Teya payment history" });
+    }
+  });
+
+  // Manager-only isolated test payment sent directly to the paired Teya
+  // terminal. NEVER creates a Square order, app_orders row, kitchen KDS ticket,
+  // or Rewards accrual.
+  app.post("/api/staff/teya/test-payment", staffAuth, managerAuth, async (req, res) => {
+    try {
+      if (!teya.isConfigured()) {
+        return res.status(400).json({ message: "Teya is not configured on the server" });
+      }
+      const conn = await teya.getConnectionInfo();
+      if (!conn.connected) {
+        return res.status(400).json({ message: "Connect a Teya account first" });
+      }
+      const [storeId, terminalId] = await Promise.all([
+        storage.getSetting("teya_store_id"),
+        storage.getSetting("teya_terminal_id"),
+      ]);
+      if (!storeId || !terminalId) {
+        return res.status(400).json({ message: "Pair a Teya store and terminal before running a test payment" });
+      }
+      const rawAmount = req.body?.amountPence === undefined ? 100 : Number(req.body.amountPence);
+      if (!Number.isInteger(rawAmount) || rawAmount < 1 || rawAmount > 500) {
+        return res.status(400).json({ message: "Test payment amount must be between 1p and 500p (£0.01–£5.00)" });
+      }
+      const actor = ((req as any).staffUsername as string | null) || "manager";
+      const nonce = randomBytes(6).toString("hex");
+      const merchantReference = `STAFF-TEST-${nonce}`;
+      const pr = await teya.createPaymentRequest({
+        storeId,
+        terminalId,
+        amountPence: rawAmount,
+        merchantReference,
+        eposInstanceId: "the-147-staff-test",
+        idempotencyKey: teya.buildIdempotencyKey(`staff-test-${nonce}`),
+      });
+      const payment = await storage.createTeyaPaymentRequest({
+        requestId: pr.id,
+        kind: "staff_test",
+        appOrderId: null,
+        ticketNumber: null,
+        storeId,
+        terminalId,
+        amountPence: rawAmount,
+        currency: "GBP",
+        merchantReference,
+        environment: teya.getTeyaEnvironment(),
+        status: pr.status || "NEW",
+        initiatedBy: actor,
+      });
+      try {
+        await storage.logKioskAction({
+          staffUsername: actor,
+          action: "teya_test_payment",
+          details: `Sent £${(rawAmount / 100).toFixed(2)} staff test payment to Teya (${teya.getTeyaEnvironment()}, request ${pr.id})`,
+        });
+      } catch {}
+      void teyaReconciler.observeInBackground(pr.id, 3 * 60_000);
+      res.status(201).json({ payment });
+    } catch (err: any) {
+      const status = err instanceof teya.TeyaNotAuthorizedError ? 401
+                   : err instanceof teya.TeyaNotConfiguredError ? 400
+                   : err instanceof teya.TeyaError ? err.statusCode
+                   : 500;
+      res.status(status).json({ message: err?.message || "Could not start Teya test payment" });
+    }
+  });
+
+  // Request cancellation of an in-flight Teya payment (PATCH CANCELLING).
+  // Per Teya's spec, 200 moves the request to CANCELLING; the final outcome
+  // (CANCELLED, SUCCESSFUL, or FAILED) is confirmed via SSE or recheck.
+  app.post("/api/staff/teya/payments/:requestId/cancel", staffAuth, managerAuth, async (req, res) => {
+    try {
+      const requestId = String(req.params.requestId || "").trim();
+      if (!requestId) return res.status(400).json({ message: "requestId is required" });
+      const existing = await storage.getTeyaPaymentRequest(requestId);
+      if (!existing) return res.status(404).json({ message: "Teya payment request not found" });
+      if (teya.isTerminalTeyaStatus(existing.status)) {
+        return res.status(409).json({ message: `Payment already finished (${existing.status})`, payment: existing });
+      }
+      const result = await teya.cancelPaymentRequest(requestId);
+      const updated = result.accepted
+        ? await storage.updateTeyaPaymentRequest(requestId, { status: result.status || "CANCELLING" })
+        : existing;
+      res.json({
+        ok: result.accepted,
+        payment: updated ?? existing,
+        ...(result.error ? { error: result.error } : {}),
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message || "Could not cancel Teya payment" });
+    }
+  });
+
+  // Read-only status reconciliation for any persisted Teya payment attempt.
+  // Safe to click repeatedly — never creates a new payment request.
+  app.post("/api/staff/teya/payments/:requestId/recheck", staffAuth, managerAuth, async (req, res) => {
+    try {
+      const requestId = String(req.params.requestId || "").trim();
+      if (!requestId) return res.status(400).json({ message: "requestId is required" });
+      const result = await teyaReconciler.reconcileByRequestId(requestId);
+      if (!result.payment) {
+        return res.status(404).json({ message: "Teya payment request not found" });
+      }
+      res.json(result);
+    } catch (err: any) {
+      const status = err instanceof teya.TeyaNotAuthorizedError ? 401
+                   : err instanceof teya.TeyaNotConfiguredError ? 400
+                   : err instanceof teya.TeyaError ? err.statusCode
+                   : 500;
+      res.status(status).json({ message: err?.message || "Could not recheck Teya payment status" });
+    }
   });
 
   // Health probe for whichever vendor is currently active. Used by the

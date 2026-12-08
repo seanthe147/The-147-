@@ -27,6 +27,7 @@ function canonical(value: any): string {
 export function registerKioskCheckoutRecovery(app: Express, deps: {
   store: AttemptStore;
   getOrder: (id: number) => Promise<{ status: string } | null | undefined>;
+  reconcileAttempt?: (attempt: Attempt) => Promise<void>;
   limited: (req: Request) => boolean;
   warn: (message: string) => void;
 }) {
@@ -52,7 +53,15 @@ export function registerKioskCheckoutRecovery(app: Express, deps: {
       if (!row) { res.status(404).json({ message: "Ask staff to check this payment. Do not pay again." }); return; }
       let paymentStatus = "pending";
       if (row.result?.appOrderId) {
-        const order = await deps.getOrder(row.result.appOrderId);
+        let order = await deps.getOrder(row.result.appOrderId);
+        if (order && kioskPaymentState(order.status) === "pending" && deps.reconcileAttempt) {
+          try {
+            await deps.reconcileAttempt(row);
+            order = await deps.getOrder(row.result.appOrderId);
+          } catch (err: any) {
+            deps.warn(`Kiosk recovery read-only reconciliation deferred: ${err?.message || err}`);
+          }
+        }
         if (order) paymentStatus = kioskPaymentState(order.status);
       }
       res.json({

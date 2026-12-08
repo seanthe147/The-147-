@@ -290,6 +290,39 @@ export const teyaOauthTokens = pgTable("teya_oauth_tokens", {
 
 export type TeyaOauthTokens = typeof teyaOauthTokens.$inferSelect;
 
+// ── Teya POSLink payment requests (durable history + recovery) ───────────────
+// Persists every Teya payment request before returning from checkout or staff
+// test payment so server restarts and dropped SSE streams never lose the
+// provider request ID, and recovery can reconcile read-only without double-charging.
+export const teyaPaymentRequests = pgTable("teya_payment_requests", {
+  requestId: text("request_id").primaryKey(),
+  kind: text("kind").notNull().default("kiosk"), // "kiosk" | "staff_test"
+  appOrderId: integer("app_order_id"),
+  ticketNumber: integer("ticket_number"),
+  storeId: text("store_id").notNull(),
+  terminalId: text("terminal_id").notNull(),
+  amountPence: integer("amount_pence").notNull(),
+  currency: text("currency").notNull().default("GBP"),
+  merchantReference: text("merchant_reference").notNull(),
+  environment: text("environment").notNull().default("production"),
+  status: text("status").notNull().default("NEW"),
+  progressStatus: text("progress_status"),
+  statusReason: text("status_reason"),
+  gatewayPaymentId: text("gateway_payment_id"),
+  transactionId: text("transaction_id"),
+  initiatedBy: text("initiated_by"),
+  squareTenderPushed: boolean("square_tender_pushed").notNull().default(false),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [
+  index("teya_payment_requests_started_at_idx").on(table.startedAt),
+  index("teya_payment_requests_app_order_id_idx").on(table.appOrderId),
+]);
+
+export type TeyaPaymentRequest = typeof teyaPaymentRequests.$inferSelect;
+export type InsertTeyaPaymentRequest = typeof teyaPaymentRequests.$inferInsert;
+
 export const marketingPages = pgTable("marketing_pages", {
   slug: text("slug").primaryKey(),
   title: text("title").notNull(),

@@ -188,7 +188,10 @@ test("checkout revalidates the QR and persists server identity before payment ha
   assert.match(checkout, /kioskCustomer\?\.squareCustomerId/);
   assert(checkout.indexOf("resolveKioskCustomer(") < checkout.indexOf("creating_order"));
   assert(checkout.indexOf("storage.createAppOrder(") < checkout.indexOf("teya.createPaymentRequest("));
-  assert.match(checkout, /final\.status === "SUCCESSFUL"[\s\S]*payOrderWithCashTender[\s\S]*accrueKioskOrderRewards/);
+  assert.match(checkout, /storage\.createTeyaPaymentRequest\([\s\S]*teyaReconciler\.observeInBackground\(/);
+  const teyaReconciliation = readFileSync(new URL("./teya-reconciliation.ts", import.meta.url), "utf8");
+  assert.match(teyaReconciliation, /snapshot\.status !== "SUCCESSFUL"[\s\S]*pushSquareCashTender[\s\S]*accrueKioskOrderRewards/);
+  assert.match(routes, /pushSquareCashTender:[\s\S]*square\.payOrderWithCashTender/);
   assert.match(routes, /if \(appOrder\?\.paymentMethod === "counter" && appOrder\.customerId\)/);
   assert.match(routes, /if \(full\?\.state === "COMPLETED"\)/);
   assert.match(checkout, /orderId: squareOrderId, customerId: kioskCustomer\.squareCustomerId/);

@@ -824,6 +824,11 @@ function SquareTerminalModal({ visible, onClose }: { visible: boolean; onClose: 
 //   3. Enable toggle starts pushing kiosk orders to that terminal.
 type TeyaStatus = {
   configured: boolean;
+  environment?: "staging" | "production";
+  apiBaseUrl?: string;
+  idBaseUrl?: string;
+  redirectUri?: string;
+  scopes?: string[];
   connected: boolean;
   expiresAt: string | null;
   scope: string | null;
@@ -836,13 +841,44 @@ type TeyaStatus = {
 };
 type TeyaRecentPayment = {
   requestId: string;
+  kind?: "kiosk" | "staff_test" | string;
   appOrderId: number | null;
   ticketNumber: number | null;
   amountPence: number;
-  status: "PENDING" | "SUCCESSFUL" | "FAILED" | "CANCELLED" | "EXPIRED" | string;
+  environment?: string;
+  status: "NEW" | "IN_PROGRESS" | "CANCELLING" | "PENDING" | "SUCCESSFUL" | "FAILED" | "CANCELLED" | "EXPIRED" | string;
+  progressStatus?: string | null;
+  statusReason?: string | null;
+  initiatedBy?: string | null;
   startedAt: string;
   finishedAt: string | null;
 };
+
+const TEYA_TERMINAL_STATES = new Set(["SUCCESSFUL", "FAILED", "CANCELLED", "EXPIRED"]);
+const TEYA_PROGRESS_COPY: Record<string, string> = {
+  SENT_TO_PAYMENT_APP: "Sending to card machine...",
+  RECEIVED: "Request received",
+  WAITING_FOR_CARD_ENTRY: "Waiting for card...",
+  INSERT_CARD: "Insert card",
+  CARD_PRESENTED: "Processing card...",
+  PIN_ENTRY: "Enter PIN on card machine",
+  TIP_SELECTION: "Choose tip on card machine",
+  APP_SELECTION: "Select application",
+  DCC_SELECTION: "Choose currency on card machine",
+  REMOVE_CARD: "Remove card",
+};
+
+function formatTeyaProgress(p: TeyaRecentPayment): string {
+  if (p.status === "CANCELLING") return "Cancelling on terminal...";
+  if (p.progressStatus && TEYA_PROGRESS_COPY[p.progressStatus]) {
+    return TEYA_PROGRESS_COPY[p.progressStatus];
+  }
+  if (p.status === "NEW") return "Sent to terminal...";
+  if (p.status === "IN_PROGRESS") return p.progressStatus ? p.progressStatus.replace(/_/g, " ").toLowerCase() : "In progress...";
+  if (p.statusReason) return `${p.status} (${p.statusReason})`;
+  return p.status;
+}
+
 function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { styles, Colors } = useThemedStyles();
   const queryClient = useQueryClient();
@@ -853,20 +889,27 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
   });
 
   const [stores, setStores] = useState<Array<{ id: string; name: string }> | null>(null);
-  const [terminals, setTerminals] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [terminals, setTerminals] = useState<Array<{ id: string; name: string; deviceModel?: string }> | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<null | "connect" | "stores" | "terminals" | "pair" | "enabled" | "unpair" | "disconnect" | "test" | "printReceipt">(null);
+  const [busy, setBusy] = useState<null | "connect" | "stores" | "terminals" | "pair" | "enabled" | "unpair" | "disconnect" | "test" | "printReceipt" | "testPay" | "cancelPay">(null);
+  const [recheckId, setRecheckId] = useState<string | null>(null);
+  const [testAmountPence, setTestAmountPence] = useState<number>(100);
+  const [activeTestRequestId, setActiveTestRequestId] = useState<string | null>(null);
+  const [copiedUri, setCopiedUri] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  // Recent payments — only fetched when connected. Polls every 5s while
-  // the modal is open so SSE-driven status changes show up in near-real-time.
-  const { data: recentData } = useQuery<{ payments: TeyaRecentPayment[] }>({
+  // Persisted recent payments — polls faster while a test payment is in flight.
+  const { data: recentData, refetch: refetchRecent } = useQuery<{ payments: TeyaRecentPayment[] }>({
     queryKey: ["/api/staff/teya/recent-payments"],
     enabled: visible && !!status?.connected,
-    refetchInterval: visible && status?.connected ? 5000 : false,
+    refetchInterval: visible && status?.connected ? (activeTestRequestId ? 2000 : 5000) : false,
   });
   const recent = recentData?.payments || [];
+  const activeTestPayment = activeTestRequestId
+    ? recent.find((p) => p.requestId === activeTestRequestId) ?? null
+    : null;
+  const isActiveTestInFlight = !!activeTestPayment && !TEYA_TERMINAL_STATES.has(activeTestPayment.status);
 
   useEffect(() => {
     if (!visible) {
@@ -874,8 +917,71 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
       setStores(null);
       setTerminals(null);
       setSelectedStoreId(null);
+      setCopiedUri(false);
     }
   }, [visible]);
+
+  const copyRedirectUri = async () => {
+    if (!status?.redirectUri) return;
+    try {
+      if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(status.redirectUri);
+        setCopiedUri(true);
+        setTimeout(() => setCopiedUri(false), 2500);
+      } else {
+        Alert.alert("OAuth Redirect URI", status.redirectUri);
+      }
+    } catch {
+      Alert.alert("OAuth Redirect URI", status.redirectUri);
+    }
+  };
+
+  const runStaffTestPayment = async () => {
+    setErrorMsg(null);
+    setBusy("testPay");
+    try {
+      const res = await apiRequest("POST", "/api/staff/teya/test-payment", { amountPence: testAmountPence });
+      const data = await res.json();
+      if (data?.payment?.requestId) {
+        setActiveTestRequestId(data.payment.requestId);
+      }
+      await refetchRecent();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not start staff test payment");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const cancelPayment = async (requestId: string) => {
+    setErrorMsg(null);
+    setBusy("cancelPay");
+    try {
+      const res = await apiRequest("POST", `/api/staff/teya/payments/${encodeURIComponent(requestId)}/cancel`, {});
+      const data = await res.json();
+      if (!data?.ok && data?.error) {
+        setErrorMsg(data.error);
+      }
+      await refetchRecent();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not cancel Teya payment");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const recheckPayment = async (requestId: string) => {
+    setErrorMsg(null);
+    setRecheckId(requestId);
+    try {
+      await apiRequest("POST", `/api/staff/teya/payments/${encodeURIComponent(requestId)}/recheck`, {});
+      await refetchRecent();
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not recheck payment status");
+    } finally {
+      setRecheckId(null);
+    }
+  };
 
   // Pre-select the currently-paired store the moment we know it, and load
   // the terminal list so the owner can see what's wired up at a glance.
@@ -1050,19 +1156,73 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
             <View style={styles.kioskModalHeader}>
               <Ionicons name="card" size={22} color={Colors.brand.blue} />
               <Text style={styles.kioskModalTitle}>Teya Pro Terminal</Text>
+              {status?.environment && (
+                <View
+                  style={{
+                    marginLeft: "auto",
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 6,
+                    backgroundColor: status.environment === "staging" ? "#FEF3C7" : "#DCFCE7",
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "Montserrat_700Bold",
+                      fontSize: 10,
+                      color: status.environment === "staging" ? "#92400E" : "#166534",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {status.environment}
+                  </Text>
+                </View>
+              )}
             </View>
 
+            {/* Environment + exact OAuth Redirect URI — always visible so the
+                owner can register the exact callback URL in Teya Partner Portal. */}
+            {status?.redirectUri && (
+              <View
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 10,
+                  backgroundColor: "#F8FAFC",
+                  borderWidth: 1,
+                  borderColor: "#E2E8F0",
+                }}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 11, color: Colors.light.textSecondary }}>
+                    OAuth Callback URL ({status.apiBaseUrl?.replace(/^https?:\/\//, "") || "api.teya.com"})
+                  </Text>
+                  <Pressable onPress={copyRedirectUri} hitSlop={8}>
+                    <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 11, color: Colors.brand.blue }}>
+                      {copiedUri ? "Copied" : "Copy"}
+                    </Text>
+                  </Pressable>
+                </View>
+                <Text
+                  selectable
+                  style={{ fontFamily: "Montserrat_500Medium", fontSize: 11, color: Colors.light.text, marginTop: 4 }}
+                >
+                  {status.redirectUri}
+                </Text>
+              </View>
+            )}
+
             {/* SERVER-SIDE CONFIG MISSING — surface clearly so the owner knows
-                they can't use this until env vars are set. */}
+                they can't use this until workspace secrets are set. */}
             {status && !status.configured ? (
               <View style={{ marginTop: 12 }}>
                 <Text style={styles.kioskModalBody}>
-                  Teya isn't configured on the server yet. Once Teya provides
-                  the venue with a Client ID, Client Secret, and registered
-                  Redirect URI, set them as <Text style={{ fontWeight: "700" }}>TEYA_CLIENT_ID</Text>,{" "}
-                  <Text style={{ fontWeight: "700" }}>TEYA_CLIENT_SECRET</Text>, and (optionally){" "}
-                  <Text style={{ fontWeight: "700" }}>TEYA_REDIRECT_URI</Text>{" "}
-                  in the deployment secrets, redeploy, then reopen this screen.
+                  Teya isn't configured on the server yet. Add{" "}
+                  <Text style={{ fontWeight: "700" }}>TEYA_CLIENT_ID</Text> and{" "}
+                  <Text style={{ fontWeight: "700" }}>TEYA_CLIENT_SECRET</Text> in workspace
+                  secrets (plus <Text style={{ fontWeight: "700" }}>TEYA_ENVIRONMENT=staging</Text>{" "}
+                  while testing against api.teya.xyz), register the callback URL above in Teya,
+                  then reopen this screen.
                 </Text>
               </View>
             ) : (
@@ -1236,10 +1396,8 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
                       </View>
                     )}
 
-                    {/* Diagnostics — test the live OAuth token and see the
-                        last few kiosk → Teya attempts at a glance. Lost on
-                        server restart but plenty for day-to-day troubleshooting. */}
-                    <Text style={[styles.kioskModalBody, { marginTop: 20, fontWeight: "700" }]}>Diagnostics</Text>
+                    {/* Diagnostics & Staff-only Test Payment */}
+                    <Text style={[styles.kioskModalBody, { marginTop: 20, fontWeight: "700" }]}>Diagnostics & Test Payment</Text>
                     <Pressable
                       onPress={runTestConnection}
                       disabled={busy === "test"}
@@ -1261,26 +1419,179 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
                       </Text>
                     )}
 
+                    {/* Staff-only isolated test payment (no Square order or KDS ticket) */}
+                    {status.paired && (
+                      <View
+                        style={{
+                          marginTop: 12,
+                          padding: 12,
+                          borderRadius: 10,
+                          backgroundColor: "#FFFBEB",
+                          borderWidth: 1,
+                          borderColor: "#FDE68A",
+                        }}
+                      >
+                        <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 13, color: "#92400E" }}>
+                          Staff-Only Terminal Test Payment
+                        </Text>
+                        <Text style={{ fontFamily: "Montserrat_500Medium", fontSize: 11, color: "#92400E", marginTop: 4 }}>
+                          Sends a small card prompt directly to “{status.terminalName || status.terminalId}” without creating a Square order or kitchen KDS ticket.
+                        </Text>
+                        <View style={{ flexDirection: "row", gap: 6, marginTop: 10 }}>
+                          {[1, 10, 100].map((pence) => {
+                            const selected = testAmountPence === pence;
+                            return (
+                              <Pressable
+                                key={pence}
+                                onPress={() => setTestAmountPence(pence)}
+                                disabled={isActiveTestInFlight || busy === "testPay"}
+                                style={{
+                                  flex: 1,
+                                  paddingVertical: 6,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: selected ? "#D97706" : "#FCD34D",
+                                  backgroundColor: selected ? "#D97706" : "#FFFFFF",
+                                  alignItems: "center",
+                                }}
+                              >
+                                <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 12, color: selected ? "#FFFFFF" : "#92400E" }}>
+                                  £{(pence / 100).toFixed(2)}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                        <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                          <Pressable
+                            onPress={runStaffTestPayment}
+                            disabled={busy === "testPay" || isActiveTestInFlight}
+                            style={({ pressed }) => [
+                              styles.kioskModalBtn,
+                              {
+                                flex: 1,
+                                backgroundColor: "#D97706",
+                                opacity: pressed || busy === "testPay" || isActiveTestInFlight ? 0.6 : 1,
+                              },
+                            ]}
+                          >
+                            {busy === "testPay" ? (
+                              <ActivityIndicator color="#fff" />
+                            ) : (
+                              <Text style={styles.kioskModalBtnPrimaryText}>
+                                Send £{(testAmountPence / 100).toFixed(2)} test
+                              </Text>
+                            )}
+                          </Pressable>
+                          {isActiveTestInFlight && activeTestPayment && (
+                            <Pressable
+                              onPress={() => cancelPayment(activeTestPayment.requestId)}
+                              disabled={busy === "cancelPay"}
+                              style={({ pressed }) => [
+                                styles.kioskModalBtn,
+                                {
+                                  backgroundColor: Colors.brand.red,
+                                  paddingHorizontal: 14,
+                                  opacity: pressed || busy === "cancelPay" ? 0.6 : 1,
+                                },
+                              ]}
+                            >
+                              {busy === "cancelPay" ? (
+                                <ActivityIndicator color="#fff" />
+                              ) : (
+                                <Text style={styles.kioskModalBtnPrimaryText}>Cancel</Text>
+                              )}
+                            </Pressable>
+                          )}
+                        </View>
+                        {activeTestPayment && (
+                          <View style={{ marginTop: 8, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            {isActiveTestInFlight && <ActivityIndicator size="small" color="#D97706" />}
+                            <Text
+                              style={{
+                                fontFamily: "Montserrat_600SemiBold",
+                                fontSize: 12,
+                                color:
+                                  activeTestPayment.status === "SUCCESSFUL"
+                                    ? Colors.brand.green
+                                    : isActiveTestInFlight
+                                      ? "#92400E"
+                                      : Colors.brand.red,
+                              }}
+                            >
+                              {formatTeyaProgress(activeTestPayment)}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    )}
+
                     {recent.length > 0 && (
                       <View style={{ marginTop: 14 }}>
-                        <Text style={[styles.kioskModalBody, { fontWeight: "700", marginBottom: 6 }]}>Recent payments</Text>
-                        {recent.slice(0, 6).map((p) => {
+                        <Text style={[styles.kioskModalBody, { fontWeight: "700", marginBottom: 6 }]}>Recent payments (persisted)</Text>
+                        {recent.slice(0, 10).map((p) => {
+                          const isTerminal = TEYA_TERMINAL_STATES.has(p.status);
                           const colour =
                             p.status === "SUCCESSFUL" ? Colors.brand.green :
-                            p.status === "PENDING" ? "#9CA3AF" :
+                            !isTerminal ? "#D97706" :
                             Colors.brand.red;
                           const time = new Date(p.startedAt).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" });
+                          const label =
+                            p.kind === "staff_test"
+                              ? "STAFF TEST"
+                              : p.ticketNumber
+                                ? `Ticket #${p.ticketNumber}`
+                                : `Order #${p.appOrderId ?? "?"}`;
                           return (
                             <View key={p.requestId} style={styles.terminalListRow}>
                               <View style={[styles.terminalStatusDot, { backgroundColor: colour }]} />
                               <View style={{ flex: 1 }}>
                                 <Text style={styles.terminalListText}>
-                                  {p.ticketNumber ? `Ticket #${p.ticketNumber}` : `Order #${p.appOrderId ?? "?"}`} · £{(p.amountPence / 100).toFixed(2)}
+                                  {label} · £{(p.amountPence / 100).toFixed(2)}
                                 </Text>
                                 <Text style={{ fontFamily: "Montserrat_500Medium", fontSize: 11, color: Colors.light.textSecondary }}>
-                                  {time} · {p.status}
+                                  {time} · {formatTeyaProgress(p)}
+                                  {p.environment ? ` · ${p.environment}` : ""}
                                 </Text>
                               </View>
+                              {!isTerminal && (
+                                <View style={{ flexDirection: "row", gap: 6 }}>
+                                  <Pressable
+                                    onPress={() => recheckPayment(p.requestId)}
+                                    disabled={recheckId === p.requestId}
+                                    style={{
+                                      paddingHorizontal: 8,
+                                      paddingVertical: 4,
+                                      borderRadius: 6,
+                                      borderWidth: 1,
+                                      borderColor: Colors.brand.blue,
+                                    }}
+                                  >
+                                    {recheckId === p.requestId ? (
+                                      <ActivityIndicator size="small" color={Colors.brand.blue} />
+                                    ) : (
+                                      <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 11, color: Colors.brand.blue }}>
+                                        Recheck
+                                      </Text>
+                                    )}
+                                  </Pressable>
+                                  <Pressable
+                                    onPress={() => cancelPayment(p.requestId)}
+                                    disabled={busy === "cancelPay"}
+                                    style={{
+                                      paddingHorizontal: 8,
+                                      paddingVertical: 4,
+                                      borderRadius: 6,
+                                      borderWidth: 1,
+                                      borderColor: Colors.brand.red,
+                                    }}
+                                  >
+                                    <Text style={{ fontFamily: "Montserrat_700Bold", fontSize: 11, color: Colors.brand.red }}>
+                                      Cancel
+                                    </Text>
+                                  </Pressable>
+                                </View>
+                              )}
                             </View>
                           );
                         })}
