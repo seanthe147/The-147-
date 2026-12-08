@@ -84,6 +84,7 @@ function RootLayoutNav() {
           <Stack.Screen key="admin-game" name="admin-game" options={{ headerShown: false, presentation: "modal" }} />,
           <Stack.Screen key="admin-stock" name="admin-stock" options={{ headerShown: false, presentation: "modal" }} />,
           <Stack.Screen key="admin-availability" name="admin-availability" options={{ headerShown: false, presentation: "modal" }} />,
+          <Stack.Screen key="admin-kiosk" name="admin-kiosk" options={{ headerShown: false, presentation: "modal" }} />,
           <Stack.Screen key="admin-events-payments" name="admin-events-payments" options={{ headerShown: false, presentation: "modal" }} />,
           <Stack.Screen key="admin-loyalty" name="admin-loyalty" options={{ headerShown: false, presentation: "modal" }} />,
           <Stack.Screen key="admin-marketing" name="admin-marketing" options={{ headerShown: false, presentation: "modal" }} />,

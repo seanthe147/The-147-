@@ -8,6 +8,8 @@ import { kioskAttemptStore } from "../kiosk-checkout-attempt-store";
 import { registerKioskMemberDiscountRoute, resolveKioskMemberDiscount, validKioskMemberQr } from "../kiosk-member-discount";
 import { registerKioskCustomerRoute, resolveKioskCustomer, type KioskCustomerDependencies } from "../kiosk-customer";
 import { accruePaidKioskRewards } from "../kiosk-loyalty";
+import { computeKioskScheduleStatus, KIOSK_CLOSED_MESSAGE, type KioskScheduleStatus } from "../kiosk-schedule";
+import { getPublicOpeningHours } from "../web-content";
 import { parseTillPilot } from "../customer-till-code-core";
 import { randomBytes, timingSafeEqual, createHash, createHmac } from "node:crypto";
 import * as fs from "node:fs";
@@ -6369,6 +6371,28 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     closesAt?: string;
     barClosesAt?: string;
     manualOverride?: boolean;
+    kioskOpen?: boolean;
+    kioskPaused?: boolean;
+    kioskClosedReason?: "paused" | "outside_hours" | null;
+    kioskClosedMessage?: string | null;
+    kioskOpensAt?: string | null;
+    kioskClosesAt?: string | null;
+    kioskScheduleSummary?: string;
+  }
+
+  async function getKioskStatus(): Promise<KioskScheduleStatus> {
+    const london = getLondonNow();
+    const [hh, mm] = london.hhmm.split(":").map((n) => parseInt(n, 10) || 0);
+    const [pausedSetting, openingHours] = await Promise.all([
+      storage.getSetting("kiosk_ordering_enabled"),
+      getPublicOpeningHours(),
+    ]);
+    return computeKioskScheduleStatus({
+      days: openingHours.days,
+      paused: pausedSetting === "false",
+      londonDow: london.dow,
+      londonMinutes: hh * 60 + mm,
+    });
   }
 
   // Wednesday (3), Thursday (4), Friday (5), Saturday (6), Sunday (0).
@@ -6654,10 +6678,19 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
   app.get("/api/ordering-status", async (_req, res) => {
     try {
-      const status = await getOrderingStatus();
-      res.json(status);
+      const [status, kiosk] = await Promise.all([getOrderingStatus(), getKioskStatus()]);
+      res.json({
+        ...status,
+        kioskOpen: status.enabled ? kiosk.kioskOpen : false,
+        kioskPaused: kiosk.kioskPaused,
+        kioskClosedReason: !status.enabled ? "paused" : kiosk.kioskClosedReason,
+        kioskClosedMessage: (!status.enabled || !kiosk.kioskOpen) ? KIOSK_CLOSED_MESSAGE : null,
+        kioskOpensAt: kiosk.kioskOpensAt,
+        kioskClosesAt: kiosk.kioskClosesAt,
+        kioskScheduleSummary: kiosk.scheduleSummary,
+      });
     } catch {
-      res.json({ enabled: true, reason: "Ordering available" });
+      res.json({ enabled: true, reason: "Ordering available", kioskOpen: true, kioskPaused: false, kioskClosedReason: null, kioskClosedMessage: null });
     }
   });
 
@@ -6965,14 +6998,15 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       return res.status(400).json({ message: fulfilmentDetails.message });
     }
     try {
-      // Kiosk-specific kill switch (independent of the global ordering toggle).
-      // Lets staff disable the customer-facing kiosk without taking down regular
-      // online ordering — useful when the tablet is being moved, the kitchen is
-      // short-staffed, or kiosk orders need to be paused during a rush.
-      // Default is enabled; only an explicit "false" disables it.
-      const kioskEnabled = await storage.getSetting("kiosk_ordering_enabled");
-      if (kioskEnabled === "false") {
-        return res.status(503).json({ message: "Kiosk ordering is currently paused. Please order at the counter." });
+      // Enforce both manual pause and automatic kiosk schedule (opens 1 hour before
+      // venue opening, closes 1 hour before venue closing).
+      const kioskStatus = await getKioskStatus();
+      if (!kioskStatus.kioskOpen) {
+        return res.status(503).json({
+          message: KIOSK_CLOSED_MESSAGE,
+          kioskClosed: true,
+          kioskClosedReason: kioskStatus.kioskClosedReason,
+        });
       }
 
       // OPTION C: kiosk is card-payment-only. Refuse the order entirely if
@@ -7367,6 +7401,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       const actor = ((req as any).staffUsername as string | null) || "admin";
       try {
         await storage.logOrderAction({ orderId: id, staffUsername: actor, action: "mark-paid-counter" });
+        await storage.logKioskAction({
+          staffUsername: actor,
+          action: "mark_paid",
+          orderId: id,
+          details: `Marked ticket #${order.ticketNumber ?? id} paid (£${(order.totalPence / 100).toFixed(2)})`,
+        });
       } catch {}
       // Push a CASH tender to the Square Order so it leaves the till's
       // Pickup queue and flows to the KDS, exactly as it would if staff
@@ -7513,9 +7553,92 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     if (!["square", "teya", "test", "none"].includes(provider)) {
       return res.status(400).json({ message: "provider must be 'square', 'teya', 'test' or 'none'" });
     }
+    const previous = (await storage.getSetting("active_kiosk_terminal")) || "square";
     await storage.setSetting("active_kiosk_terminal", provider);
-    console.log(`[KIOSK] Active terminal vendor set to: ${provider}`);
+    const actor = ((req as any).staffUsername as string | null) || "admin";
+    try {
+      await storage.logKioskAction({
+        staffUsername: actor,
+        action: "switch_terminal",
+        details: `Switched kiosk terminal from ${previous} to ${provider}`,
+      });
+    } catch {}
+    console.log(`[KIOSK] Active terminal vendor set to: ${provider} by ${actor}`);
     res.json({ provider });
+  });
+
+  // ── Staff: Kiosk Control overview, pause toggle & manager audit log ─────────
+  app.get("/api/staff/kiosk/overview", staffAuth, managerAuth, async (_req, res) => {
+    try {
+      const [status, activeTerminal, kioskDealsRaw, orders, auditLog] = await Promise.all([
+        getKioskStatus(),
+        storage.getSetting("active_kiosk_terminal"),
+        storage.getSetting("square_deals_kiosk_enabled"),
+        storage.getKioskOrders(60),
+        storage.getKioskAuditLog(100),
+      ]);
+      const orderIds = orders.map((o) => o.id);
+      const orderActions = await storage.getAuditLogsForOrders(orderIds);
+      const actionsByOrder = new Map<number, typeof orderActions>();
+      for (const a of orderActions) {
+        const list = actionsByOrder.get(a.orderId) ?? [];
+        list.push(a);
+        actionsByOrder.set(a.orderId, list);
+      }
+      res.json({
+        status,
+        activeTerminal: activeTerminal || "square",
+        kioskDealsEnabled: kioskDealsRaw !== "false",
+        orders: orders.map((o) => {
+          let items: any[] = [];
+          try { items = JSON.parse(o.itemsJson); } catch {}
+          return {
+            id: o.id,
+            ticketNumber: o.ticketNumber,
+            customerName: o.customerName,
+            tableNote: o.tableNote,
+            totalPence: o.totalPence,
+            status: o.status,
+            paymentMethod: o.paymentMethod,
+            squareOrderId: o.squareOrderId,
+            squarePaymentId: o.squarePaymentId,
+            isTest: !!o.squareOrderId?.startsWith("TEST-KIOSK-"),
+            discountPercent: o.discountPercent,
+            discountLabel: o.discountLabel,
+            createdAt: o.createdAt,
+            items,
+            actions: actionsByOrder.get(o.id) ?? [],
+          };
+        }),
+        auditLog,
+      });
+    } catch (err: any) {
+      console.error("[KIOSK] Overview failed:", err?.message || err);
+      res.status(500).json({ message: "Could not load kiosk control data" });
+    }
+  });
+
+  app.post("/api/staff/kiosk/pause", staffAuth, managerAuth, async (req, res) => {
+    try {
+      const paused = req.body?.paused === true;
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 200) : "";
+      await storage.setSetting("kiosk_ordering_enabled", paused ? "false" : "true");
+      const actor = ((req as any).staffUsername as string | null) || "admin";
+      try {
+        await storage.logKioskAction({
+          staffUsername: actor,
+          action: paused ? "pause_kiosk" : "resume_kiosk",
+          details: paused
+            ? (reason ? `Paused kiosk ordering: ${reason}` : "Paused kiosk ordering")
+            : "Resumed kiosk ordering",
+        });
+      } catch {}
+      const status = await getKioskStatus();
+      res.json({ ok: true, status });
+    } catch (err: any) {
+      console.error("[KIOSK] Pause toggle failed:", err?.message || err);
+      res.status(500).json({ message: "Could not update kiosk pause state" });
+    }
   });
 
   // ── Staff: Teya POSLink pairing & status ───────────────────────────────────
@@ -7735,6 +7858,14 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     if (typeof req.body?.kiosk === "boolean") {
       await storage.setSetting("square_deals_kiosk_enabled", String(req.body.kiosk));
       updates.kiosk = req.body.kiosk;
+      const actor = ((req as any).staffUsername as string | null) || "admin";
+      try {
+        await storage.logKioskAction({
+          staffUsername: actor,
+          action: "toggle_kiosk_deals",
+          details: `${req.body.kiosk ? "Enabled" : "Disabled"} Square offers on kiosk`,
+        });
+      } catch {}
     }
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ message: "Provide at least one of: order, kiosk" });
@@ -8562,22 +8693,46 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         return res.status(400).json({ message: `Order is already ${order.status}` });
       }
       const actor = staffUsername || "admin";
+      const isKioskOrder = order.paymentMethod === "counter" || order.ticketNumber != null;
+      const isTestOrder = !!order.squareOrderId?.startsWith("TEST-KIOSK-");
       // If paid, issue a refund automatically
-      if (order.status === "paid" && order.squarePaymentId) {
-        const idKey = `refund-cancel-${id}-${Date.now()}`;
-        await square.createRefund({ paymentId: order.squarePaymentId, amountPence: order.totalPence, reason: reason || "Order cancelled by staff", idempotencyKey: idKey });
+      if (order.status === "paid" && (order.squarePaymentId || isTestOrder)) {
+        if (!isTestOrder && order.squarePaymentId) {
+          const idKey = `refund-cancel-${id}-${Date.now()}`;
+          await square.createRefund({ paymentId: order.squarePaymentId, amountPence: order.totalPence, reason: reason || "Order cancelled by staff", idempotencyKey: idKey });
+        }
         await storage.updateAppOrderStatus(id, "refunded");
         await storage.logOrderAction({ orderId: id, staffUsername: actor, action: "cancel+refund", reason: reason || undefined });
+        if (isKioskOrder) {
+          try {
+            await storage.logKioskAction({
+              staffUsername: actor,
+              action: "cancel_refund_order",
+              orderId: id,
+              details: `Cancelled & refunded ${isTestOrder ? "[TEST] " : ""}ticket #${order.ticketNumber ?? id} (£${(order.totalPence / 100).toFixed(2)})${reason ? ` — ${reason}` : ""}`,
+            });
+          } catch {}
+        }
         console.log(`[ORDERS] Order #${id} cancelled+refunded by ${actor}`);
-        return res.json({ status: "refunded", message: "Payment refunded and order cancelled" });
+        return res.json({ status: "refunded", message: isTestOrder ? "Test order refunded and cancelled" : "Payment refunded and order cancelled" });
       }
       await storage.updateAppOrderStatus(id, "cancelled");
       await storage.logOrderAction({ orderId: id, staffUsername: actor, action: "cancel", reason: reason || undefined });
+      if (isKioskOrder) {
+        try {
+          await storage.logKioskAction({
+            staffUsername: actor,
+            action: "cancel_order",
+            orderId: id,
+            details: `Cancelled ${isTestOrder ? "[TEST] " : ""}ticket #${order.ticketNumber ?? id} (£${(order.totalPence / 100).toFixed(2)})${reason ? ` — ${reason}` : ""}`,
+          });
+        } catch {}
+      }
       // Kiosk (counter-pay) orders have a real Square Open Ticket waiting in
       // the POS. If we don't void it on Square's side, it sits in staff's
       // Open Tickets list forever. Best-effort — failures are logged but
       // don't block the local cancel.
-      if (order.paymentMethod === "counter" && order.squareOrderId) {
+      if (order.paymentMethod === "counter" && order.squareOrderId && !isTestOrder) {
         const voided = await square.cancelSquareOrder(order.squareOrderId);
         if (!voided) console.warn(`[ORDERS] Could not void Square ticket for #${id} (${order.squareOrderId}) — clear it manually in Square POS`);
       }
@@ -8787,18 +8942,32 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     try {
       const order = await storage.getAppOrder(id);
       if (!order) return res.status(404).json({ message: "Order not found" });
+      const isKioskOrder = order.paymentMethod === "counter" || order.ticketNumber != null;
+      const isTestOrder = !!order.squareOrderId?.startsWith("TEST-KIOSK-");
       if (order.status !== "paid") return res.status(400).json({ message: "Only paid orders can be refunded" });
-      if (!order.squarePaymentId) return res.status(400).json({ message: "No payment ID on record — contact Square support" });
+      if (!order.squarePaymentId && !isTestOrder) return res.status(400).json({ message: "No payment ID on record — refund directly on the card terminal or Square Dashboard" });
       const actor = staffUsername || "admin";
-      const idKey = `refund-${id}-${Date.now()}`;
-      await square.createRefund({
-        paymentId: order.squarePaymentId,
-        amountPence: order.totalPence,
-        reason: reason || "Refund issued by staff",
-        idempotencyKey: idKey,
-      });
+      if (!isTestOrder && order.squarePaymentId) {
+        const idKey = `refund-${id}-${Date.now()}`;
+        await square.createRefund({
+          paymentId: order.squarePaymentId,
+          amountPence: order.totalPence,
+          reason: reason || "Refund issued by staff",
+          idempotencyKey: idKey,
+        });
+      }
       await storage.updateAppOrderStatus(id, "refunded");
       await storage.logOrderAction({ orderId: id, staffUsername: actor, action: "refund", reason: reason || undefined });
+      if (isKioskOrder) {
+        try {
+          await storage.logKioskAction({
+            staffUsername: actor,
+            action: "refund_order",
+            orderId: id,
+            details: `Refunded ${isTestOrder ? "[TEST] " : ""}ticket #${order.ticketNumber ?? id} (£${(order.totalPence / 100).toFixed(2)})${reason ? ` — ${reason}` : ""}`,
+          });
+        } catch {}
+      }
       console.log(`[ORDERS] Order #${id} refunded by ${actor}`);
       res.json({ status: "refunded" });
     } catch (err: any) {

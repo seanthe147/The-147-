@@ -721,6 +721,19 @@ export const orderAuditLog = pgTable("order_audit_log", {
 
 export type OrderAuditEntry = typeof orderAuditLog.$inferSelect;
 
+// ── Kiosk control & manager audit log ─────────────────────────────────────────
+
+export const kioskAuditLog = pgTable("kiosk_audit_log", {
+  id: serial("id").primaryKey(),
+  staffUsername: text("staff_username").notNull(),
+  action: text("action").notNull(),
+  orderId: integer("order_id"),
+  details: text("details"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type KioskAuditEntry = typeof kioskAuditLog.$inferSelect;
+
 // ── Staff-initiated password reset audit log ─────────────────────────────────
 // Tracks every attempt by a manager to send a password reset email to a customer
 // (whether it succeeded or not), so abuse can be detected and support can follow up.

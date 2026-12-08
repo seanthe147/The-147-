@@ -4,7 +4,7 @@ import { applyBluePinkMembershipPlans } from "./additional-membership-plans";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { eq, lt, lte, sql, and, gt, isNull, isNotNull, gte, desc, inArray, ne, ilike, or } from "drizzle-orm";
-import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases, customerTillReferences } from "@workspace/db/schema";
+import { POOL_TABLE_NUMBERS, membershipPlanVariationAliases, customerTillReferences, kioskAuditLog, type KioskAuditEntry } from "@workspace/db/schema";
 import {
   type User,
   type InsertUser,
@@ -445,6 +445,21 @@ export async function runStartupMigrations() {
     await client.query(`
       CREATE INDEX IF NOT EXISTS booking_audit_log_booking_id_idx
         ON booking_audit_log (booking_id);
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS kiosk_audit_log (
+        id SERIAL PRIMARY KEY,
+        staff_username TEXT NOT NULL,
+        action TEXT NOT NULL,
+        order_id INTEGER,
+        details TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW()
+      );
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS kiosk_audit_log_created_at_idx
+        ON kiosk_audit_log (created_at DESC);
     `);
 
     // Generic staff action log — catch-all audit trail of every state-changing
@@ -2957,6 +2972,35 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(orderAuditLog)
       .where(inArray(orderAuditLog.orderId, orderIds))
       .orderBy(desc(orderAuditLog.createdAt));
+  }
+
+  async logKioskAction(data: {
+    staffUsername: string;
+    action: string;
+    orderId?: number | null;
+    details?: string | null;
+  }): Promise<void> {
+    await db.insert(kioskAuditLog).values({
+      staffUsername: data.staffUsername,
+      action: data.action,
+      orderId: data.orderId ?? null,
+      details: data.details ?? null,
+    });
+  }
+
+  async getKioskAuditLog(limit = 100): Promise<KioskAuditEntry[]> {
+    const safeLimit = Math.min(Math.max(1, limit), 250);
+    return db.select().from(kioskAuditLog)
+      .orderBy(desc(kioskAuditLog.createdAt))
+      .limit(safeLimit);
+  }
+
+  async getKioskOrders(limit = 50): Promise<AppOrder[]> {
+    const safeLimit = Math.min(Math.max(1, limit), 200);
+    return db.select().from(appOrders)
+      .where(or(eq(appOrders.paymentMethod, "counter"), isNotNull(appOrders.ticketNumber)))
+      .orderBy(desc(appOrders.createdAt))
+      .limit(safeLimit);
   }
 
   // ── Password reset audit ──────────────────────────────────────────────────

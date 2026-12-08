@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQuery } from "@tanstack/react-query";
 import { useGetVenueOpeningHours, type GetVenueOpeningHours200 } from "@workspace/api-client-react";
 import Colors from "@/constants/colors";
 import { useKiosk } from "@/contexts/KioskContext";
@@ -233,6 +234,22 @@ export default function AttractScreen() {
       },
     });
 
+  const { data: orderingStatus } = useQuery<{
+    enabled?: boolean;
+    kioskOpen?: boolean;
+    kioskClosedReason?: "paused" | "outside_hours" | null;
+    kioskClosedMessage?: string | null;
+    kioskOpensAt?: string | null;
+  }>({
+    queryKey: ["/api/ordering-status"],
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
+  });
+  const kioskClosed = orderingStatus?.kioskOpen === false || orderingStatus?.enabled === false;
+  const kioskClosedMessage = orderingStatus?.kioskClosedMessage || "Kiosk closed — please order at the bar.";
+
   const [pinVisible, setPinVisible] = useState(false);
   const [actionsVisible, setActionsVisible] = useState(false);
   const [openingHoursVisible, setOpeningHoursVisible] = useState(false);
@@ -244,10 +261,10 @@ export default function AttractScreen() {
   }, [attractVisible, router]);
 
   const handleStart = useCallback(() => {
-    if (pinVisible || actionsVisible || openingHoursVisible) return;
+    if (pinVisible || actionsVisible || openingHoursVisible || kioskClosed) return;
     clearCart();
     dismissAttract();
-  }, [pinVisible, actionsVisible, openingHoursVisible, clearCart, dismissAttract]);
+  }, [pinVisible, actionsVisible, openingHoursVisible, kioskClosed, clearCart, dismissAttract]);
 
   const handleLogoLongPress = useCallback(() => {
     if (pinLoading) return;
@@ -303,7 +320,17 @@ export default function AttractScreen() {
           <Text style={attractStyles.venueName}>The 147</Text>
           <Text style={attractStyles.tagline}>SNOOKER · BAR · RESTAURANT</Text>
           <View style={attractStyles.divider} />
-          <PulsingButton onPress={handleStart} />
+          {kioskClosed ? (
+            <View testID="kiosk-closed-card" style={attractStyles.closedCard}>
+              <Ionicons name="lock-closed-outline" size={34} color={Colors.brand.gold} />
+              <Text style={attractStyles.closedTitle}>{kioskClosedMessage}</Text>
+              {orderingStatus?.kioskClosedReason === "outside_hours" && !!orderingStatus?.kioskOpensAt && (
+                <Text style={attractStyles.closedSub}>Kiosk opens at {orderingStatus.kioskOpensAt}</Text>
+              )}
+            </View>
+          ) : (
+            <PulsingButton onPress={handleStart} />
+          )}
           <Pressable
             accessibilityRole="button"
             testID="opening-hours-open"
@@ -450,6 +477,30 @@ const attractStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: Colors.brand.gold,
+  },
+  closedCard: {
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderColor: "rgba(212,168,67,0.5)",
+    borderWidth: 1.5,
+    borderRadius: 20,
+    paddingVertical: 22,
+    paddingHorizontal: 32,
+    maxWidth: 520,
+  },
+  closedTitle: {
+    color: Colors.brand.white,
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "center",
+    letterSpacing: 0.3,
+  },
+  closedSub: {
+    color: Colors.brand.gold,
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
   },
 });
 

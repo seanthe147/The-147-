@@ -2111,8 +2111,16 @@ function DashboardScreen() {
             {/* Kiosk feature has been disabled. The terminal-pairing tools
                 below remain because they are also used for in-person card
                 payments outside the kiosk flow. */}
-            <Text style={styles.sectionLabel}>TERMINALS & PAYMENTS</Text>
+            <Text style={styles.sectionLabel}>KIOSK, TERMINALS & PAYMENTS</Text>
             <View style={[styles.toolsList, isTablet && styles.toolsListTablet]}>
+              <AdminTool
+                icon="tablet-portrait-outline"
+                title="Kiosk Control"
+                description="Pause kiosk, view auto hours, cancel/refund orders & manager audit log."
+                color={Colors.brand.blue}
+                onPress={() => router.push("/admin-kiosk")}
+                testID="portal-kiosk-control"
+              />
               <AdminTool
                 icon="card"
                 title="Square Terminal"

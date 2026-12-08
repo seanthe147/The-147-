@@ -52,6 +52,11 @@ interface OrderingStatus {
   barNextOpen?: string;
   closesAt?: string;
   barClosesAt?: string;
+  kioskOpen?: boolean;
+  kioskPaused?: boolean;
+  kioskClosedReason?: "paused" | "outside_hours" | null;
+  kioskClosedMessage?: string | null;
+  kioskOpensAt?: string | null;
 }
 
 // ─── Modifier modal ───────────────────────────────────────────────────────────
@@ -454,7 +459,9 @@ export default function MenuScreen() {
 
   // Defensive defaults: treat undefined as open so we never block items on
   // a stale/missing response — only block when the server explicitly says false.
-  const orderingEnabled = orderingStatus?.enabled !== false;
+  const kioskClosed = orderingStatus?.kioskOpen === false;
+  const kioskClosedMessage = orderingStatus?.kioskClosedMessage || "Kiosk closed — please order at the bar.";
+  const orderingEnabled = orderingStatus?.enabled !== false && !kioskClosed;
   const kitchenOpen = orderingStatus?.kitchenOpen !== false;
   const barOpen = orderingStatus?.barOpen !== false;
 
@@ -574,7 +581,15 @@ export default function MenuScreen() {
       </BlurView>
 
       {/* Body */}
-      {isLoading ? (
+      {kioskClosed ? (
+        <View style={screenStyles.loadingWrap} testID="kiosk-menu-closed">
+          <Ionicons name="lock-closed-outline" size={64} color={Colors.brand.gold} />
+          <Text style={screenStyles.errorText}>{kioskClosedMessage}</Text>
+          {orderingStatus?.kioskClosedReason === "outside_hours" && !!orderingStatus?.kioskOpensAt && (
+            <Text style={screenStyles.errorSub}>Kiosk opens at {orderingStatus.kioskOpensAt}</Text>
+          )}
+        </View>
+      ) : isLoading ? (
         <View style={screenStyles.loadingWrap}>
           <ActivityIndicator size="large" color={Colors.brand.gold} />
           <Text style={screenStyles.loadingText}>Loading menu…</Text>
