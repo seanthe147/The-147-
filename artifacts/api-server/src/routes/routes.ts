@@ -7729,7 +7729,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     const fail = (msg: string, status = 400) => {
       console.warn(`[TEYA] OAuth callback failed: ${msg}`);
       if (wantJson) return res.status(status).json({ message: msg });
-      res.status(status).send(`<!doctype html><meta charset="utf-8"><title>Teya — error</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto"><h1>Couldn't connect Teya</h1><p>${escHtml(msg)}</p><p><a href="/staff-portal">Back to staff portal</a></p></body>`);
+      res.status(status).send(`<!doctype html><meta charset="utf-8"><title>Teya — error</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto"><h1>Couldn't connect Teya</h1><p>${escHtml(msg)}</p><p><a href="/staff">Back to staff portal</a></p></body>`);
     };
     if (oauthError) return fail(oauthErrorDesc || oauthError);
     if (!code || !state) return fail("Missing code or state");
@@ -7757,7 +7757,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       });
       console.log(`[TEYA] OAuth connected (${teya.getTeyaEnvironment()}) — scope=${result.scope || "(none)"} expires=${result.expiresAt.toISOString()}`);
       if (wantJson) return res.json({ ok: true, environment: teya.getTeyaEnvironment(), scope: result.scope, expiresAt: result.expiresAt.toISOString() });
-      res.send(`<!doctype html><meta charset="utf-8"><title>Teya connected</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto;text-align:center"><h1>Teya connected (${escHtml(teya.getTeyaEnvironment())})</h1><p>You can close this window and return to the staff portal to pick a store and terminal.</p><script>setTimeout(()=>window.close(),2000)</script></body>`);
+      res.send(`<!doctype html><meta charset="utf-8"><title>Teya connected</title><body style="font-family:system-ui;padding:32px;max-width:520px;margin:auto;text-align:center"><h1>Teya connected (${escHtml(teya.getTeyaEnvironment())})</h1><p>You can close this window or return to the Staff Portal → Kiosk to pick a store and terminal.</p><p style="margin-top:20px"><a href="/staff" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#111;color:#fff;text-decoration:none;font-weight:600">Return to Staff Portal</a></p><script>setTimeout(()=>window.close(),2500)</script></body>`);
     } catch (err: any) {
       return fail(err?.message || "Token exchange failed", 502);
     }

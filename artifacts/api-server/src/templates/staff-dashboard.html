@@ -1516,6 +1516,38 @@
             </div>
           </div>
 
+          <!-- Teya Pro Terminal (POSLink) -->
+          <div id="teyaTerminalCard" style="border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);padding:18px 20px;margin-bottom:20px">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <h3 style="font-size:16px;font-weight:800;margin:0;color:var(--text)">Teya Pro Terminal (POSLink)</h3>
+                  <span id="teyaEnvBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg-2);color:var(--text-2)">Loading…</span>
+                </div>
+                <p style="font-size:12px;color:var(--text-2);margin:4px 0 0;max-width:640px">Connect your Teya account, pair a Teya Pro card machine, and run isolated staff test payments without affecting live Square kiosk traffic.</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="loadTeyaPanel(true)">Refresh Teya</button>
+            </div>
+
+            <!-- Active Kiosk Payment Terminal selector -->
+            <div style="margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--text)">Active kiosk card terminal</div>
+                <div style="font-size:11px;color:var(--text-2);margin-top:2px">Keep on Square while testing Teya. Switch to Teya only when ready for live kiosk orders.</div>
+              </div>
+              <div id="kioskActiveTerminalBtns" style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn btn-secondary btn-sm" data-provider="square" onclick="setKioskActiveTerminal('square')">Square</button>
+                <button class="btn btn-secondary btn-sm" data-provider="teya" onclick="setKioskActiveTerminal('teya')">Teya</button>
+                <button class="btn btn-secondary btn-sm" data-provider="test" onclick="setKioskActiveTerminal('test')">Test</button>
+                <button class="btn btn-secondary btn-sm" data-provider="none" onclick="setKioskActiveTerminal('none')">None</button>
+              </div>
+            </div>
+
+            <div id="teyaPanelBody" style="margin-top:14px">
+              <div style="font-size:13px;color:var(--text-2)">Loading Teya status…</div>
+            </div>
+          </div>
+
           <!-- Category + item list -->
           <div id="kioskPageCatList" style="padding:0 0 32px">
             <div class="menu-loading">Loading…</div>
@@ -7867,6 +7899,7 @@
   async function loadKioskPage(force){
     const list=el('kioskPageCatList');
     loadKioskOpeningHours();
+    loadTeyaPanel(force);
     if(!force&&kioskPageData){renderKioskPageMenu(kioskPageData);return;}
     if(list)list.innerHTML='<div class="menu-loading">Loading…</div>';
     try{
@@ -7884,6 +7917,416 @@
     }
   }
   window.loadKioskPage=loadKioskPage;
+
+  // ── Teya Pro Terminal (POSLink) panel on Kiosk page ────────────────────────
+  let teyaPanelState={
+    status:null,
+    activeProvider:'square',
+    stores:null,
+    selectedStoreId:'',
+    terminals:null,
+    recent:[],
+    activeTestId:null,
+    pollTimer:null,
+  };
+
+  function updateKioskActiveTerminalUI(provider){
+    teyaPanelState.activeProvider=provider||'square';
+    const wrap=el('kioskActiveTerminalBtns');
+    if(!wrap)return;
+    wrap.querySelectorAll('button[data-provider]').forEach(btn=>{
+      const active=btn.getAttribute('data-provider')===teyaPanelState.activeProvider;
+      btn.className=active?'btn btn-primary btn-sm':'btn btn-secondary btn-sm';
+    });
+  }
+
+  async function setKioskActiveTerminal(provider){
+    try{
+      const r=await api('/api/staff/active-terminal',{method:'PUT',body:JSON.stringify({provider})});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(data.message||'Could not update active terminal');
+      updateKioskActiveTerminalUI(data.provider||provider);
+      toast('Active kiosk terminal set to '+(data.provider||provider));
+    }catch(e){
+      toast(e.message||'Could not update active terminal','error');
+    }
+  }
+  window.setKioskActiveTerminal=setKioskActiveTerminal;
+
+  function formatTeyaStatusLabel(p){
+    const s=String(p?.status||'PENDING').toUpperCase();
+    if(s==='SUCCESSFUL')return 'Paid';
+    if(s==='FAILED')return p?.failureReason?('Failed: '+p.failureReason):'Failed';
+    if(s==='CANCELLED')return 'Cancelled';
+    if(s==='CANCELLING')return 'Cancelling…';
+    if(s==='TIMED_OUT')return 'Timed out';
+    if(p?.progressMessage)return p.progressMessage;
+    return s==='PROCESSING'?'Processing on terminal…':'Waiting for card on terminal…';
+  }
+
+  function renderTeyaPanel(){
+    const body=el('teyaPanelBody');
+    const badge=el('teyaEnvBadge');
+    const st=teyaPanelState.status;
+    if(!body)return;
+    if(!st){
+      body.innerHTML='<div style="font-size:13px;color:var(--text-2)">Could not load Teya status. Manager access is required.</div>';
+      return;
+    }
+    if(badge){
+      const isStaging=st.environment==='staging';
+      badge.textContent=(isStaging?'STAGING':'PRODUCTION')+' · '+(st.apiBaseUrl||'').replace(/^https?:\/\//,'');
+      badge.style.background=isStaging?'rgba(217,119,6,0.14)':'rgba(22,163,74,0.14)';
+      badge.style.color=isStaging?'#b45309':'var(--green)';
+    }
+
+    let html='';
+
+    // Callback URL box
+    if(st.redirectUri){
+      html+=`<div style="padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div style="min-width:0;flex:1">
+          <div style="font-size:11px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.4px">OAuth Redirect URL</div>
+          <div style="font-size:12px;font-family:monospace;color:var(--text);word-break:break-all;margin-top:2px">${esc(st.redirectUri)}</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="copyTeyaRedirectUri()">Copy URL</button>
+      </div>`;
+    }
+
+    if(!st.configured){
+      html+=`<div style="padding:12px 14px;border-radius:var(--r);background:rgba(217,119,6,0.1);border:1px solid rgba(217,119,6,0.35);font-size:13px;color:var(--text)">
+        Teya credentials are not configured on the server yet. Add TEYA_CLIENT_ID and TEYA_CLIENT_SECRET in Replit Secrets.
+      </div>`;
+      body.innerHTML=html;
+      return;
+    }
+
+    // Connection status row
+    html+=`<div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div>
+        <div style="font-size:13px;font-weight:700;color:${st.connected?'var(--green)':'var(--text)'}">${st.connected?'Teya account connected':'Not connected to Teya'}</div>
+        <div style="font-size:12px;color:var(--text-2);margin-top:2px">${st.connected?(st.expiresAt?'Token active · refreshes automatically':'Connected'):'Sign in with your Teya merchant account to pair a store and terminal.'}</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${st.connected
+          ?'<button class="btn btn-secondary btn-sm" style="color:var(--red)" onclick="teyaDisconnectAccount()">Disconnect</button>'
+          :'<button class="btn btn-primary btn-sm" onclick="teyaStartOAuth()">Connect Teya account</button>'}
+      </div>
+    </div>`;
+
+    if(st.connected){
+      // Pairing section
+      if(st.paired){
+        html+=`<div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:var(--text)">Paired terminal: ${esc(st.terminalName||st.terminalId)}</div>
+              <div style="font-size:12px;color:var(--text-2);margin-top:2px">Terminal ID: ${esc(st.terminalId)} · Store ID: ${esc(st.storeId)}</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" style="color:var(--red)" onclick="teyaUnpairTerminal()">Unpair</button>
+          </div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
+              <input type="checkbox" ${st.enabled?'checked':''} onchange="teyaSetEnabled(this.checked)"> Enable Teya terminal
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer">
+              <input type="checkbox" ${st.printReceipt?'checked':''} onchange="teyaSetPrintReceipt(this.checked)"> Auto-print receipt on Teya Pro
+            </label>
+          </div>
+        </div>`;
+
+        // Staff-only Test Payment box
+        const activeTest=teyaPanelState.activeTestId
+          ? (teyaPanelState.recent||[]).find(p=>p.id===teyaPanelState.activeTestId)
+          : null;
+        const activeInFlight=activeTest&&['PENDING','PROCESSING','CANCELLING'].includes(String(activeTest.status||'').toUpperCase());
+        html+=`<div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);margin-bottom:12px">
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Staff-only test payment</div>
+          <div style="font-size:12px;color:var(--text-2);margin-top:2px">Pushes a £0.01–£5.00 test charge straight to the paired Teya terminal. Never creates a Square order, kitchen ticket, or Rewards points.</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <label style="font-size:12px;font-weight:700;color:var(--text-2)">Amount (£)
+              <input id="teyaTestAmountInput" type="number" step="0.01" min="0.01" max="5.00" value="0.10" style="width:92px;margin-left:6px;padding:7px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font:inherit">
+            </label>
+            <button class="btn btn-primary btn-sm" id="teyaSendTestBtn" onclick="teyaSendTestPayment()" ${activeInFlight?'disabled':''}>Send test payment</button>
+            ${activeInFlight?`<button class="btn btn-secondary btn-sm" style="color:var(--red)" onclick="teyaCancelPayment('${esc(activeTest.id)}')">Cancel on terminal</button>`:''}
+            ${activeTest?`<button class="btn btn-secondary btn-sm" onclick="teyaRecheckPayment('${esc(activeTest.id)}')">Recheck</button>`:''}
+          </div>
+          ${activeTest?`<div style="margin-top:10px;font-size:12px;font-weight:600;color:${activeTest.status==='SUCCESSFUL'?'var(--green)':activeTest.status==='FAILED'||activeTest.status==='CANCELLED'?'var(--red)':'var(--text)'}">
+            Test payment £${(Number(activeTest.amountPence||0)/100).toFixed(2)}: ${esc(formatTeyaStatusLabel(activeTest))}
+          </div>`:''}
+        </div>`;
+      } else {
+        // Store & terminal picker
+        html+=`<div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:var(--text)">Pair a Teya Pro terminal</div>
+              <div style="font-size:12px;color:var(--text-2);margin-top:2px">Load your stores from Teya, pick a store, then select the card machine to pair.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="teyaLoadStores()">Load stores from Teya</button>
+          </div>`;
+        if(Array.isArray(teyaPanelState.stores)){
+          if(!teyaPanelState.stores.length){
+            html+='<div style="margin-top:10px;font-size:12px;color:var(--text-2)">No stores returned by Teya for this account.</div>';
+          } else {
+            html+='<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">';
+            for(const s of teyaPanelState.stores){
+              const sid=s.id||s.store_id||'';
+              const sname=s.name||s.store_name||sid;
+              const selected=sid===teyaPanelState.selectedStoreId;
+              html+=`<button class="btn ${selected?'btn-primary':'btn-secondary'} btn-sm" onclick="teyaSelectStore('${esc(sid)}')">${esc(sname)}</button>`;
+            }
+            html+='</div>';
+          }
+        }
+        if(Array.isArray(teyaPanelState.terminals)){
+          if(!teyaPanelState.terminals.length){
+            html+='<div style="margin-top:10px;font-size:12px;color:var(--text-2)">No terminals found for this store.</div>';
+          } else {
+            html+='<div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">';
+            for(const t of teyaPanelState.terminals){
+              const tid=t.id||t.terminal_id||'';
+              const tname=t.name||t.label||t.model||tid;
+              html+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)">
+                <div>
+                  <div style="font-size:13px;font-weight:700;color:var(--text)">${esc(tname)}</div>
+                  <div style="font-size:11px;color:var(--text-2)">ID: ${esc(tid)}${t.status?' · '+esc(t.status):''}</div>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="teyaPairTerminal('${esc(teyaPanelState.selectedStoreId)}','${esc(tid)}','${esc(tname)}')">Pair</button>
+              </div>`;
+            }
+            html+='</div>';
+          }
+        }
+        html+='</div>';
+      }
+
+      // Recent payments list
+      const recent=teyaPanelState.recent||[];
+      html+=`<div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg)">
+        <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:8px">Recent Teya payment requests (${recent.length})</div>`;
+      if(!recent.length){
+        html+='<div style="font-size:12px;color:var(--text-2)">No Teya payment requests recorded yet.</div>';
+      } else {
+        html+='<div style="display:flex;flex-direction:column;gap:6px">';
+        for(const p of recent.slice(0,10)){
+          const amt='£'+(Number(p.amountPence||0)/100).toFixed(2);
+          const kindLabel=p.kind==='staff_test'?'TEST':'KIOSK';
+          const inFlight=['PENDING','PROCESSING','CANCELLING'].includes(String(p.status||'').toUpperCase());
+          const dt=p.createdAt?new Date(p.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true}):'';
+          html+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:var(--text)">${esc(amt)} <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:var(--bg-2);color:var(--text-2);margin-left:4px">${esc(kindLabel)}</span></div>
+              <div style="font-size:11px;color:var(--text-2);margin-top:2px">${esc(dt)} · ${esc(formatTeyaStatusLabel(p))}</div>
+            </div>
+            <div style="display:flex;gap:6px">
+              ${inFlight?`<button class="btn btn-secondary btn-sm" style="color:var(--red)" onclick="teyaCancelPayment('${esc(p.id)}')">Cancel</button>`:''}
+              <button class="btn btn-secondary btn-sm" onclick="teyaRecheckPayment('${esc(p.id)}')">Recheck</button>
+            </div>
+          </div>`;
+        }
+        html+='</div>';
+      }
+      html+='</div>';
+    }
+
+    body.innerHTML=html;
+  }
+
+  async function loadTeyaPanel(force){
+    try{
+      const [stRes,termRes,recRes]=await Promise.all([
+        api('/api/staff/teya/status'),
+        api('/api/staff/active-terminal'),
+        api('/api/staff/teya/recent-payments'),
+      ]);
+      if(stRes.ok)teyaPanelState.status=await stRes.json();
+      if(termRes.ok){
+        const td=await termRes.json();
+        updateKioskActiveTerminalUI(td.provider||'square');
+      }
+      if(recRes.ok){
+        const rd=await recRes.json();
+        teyaPanelState.recent=Array.isArray(rd.payments)?rd.payments:[];
+      }
+      renderTeyaPanel();
+      if(force)toast('Teya status refreshed');
+    }catch(e){
+      renderTeyaPanel();
+    }
+  }
+  window.loadTeyaPanel=loadTeyaPanel;
+
+  function copyTeyaRedirectUri(){
+    const uri=teyaPanelState.status?.redirectUri;
+    if(!uri)return;
+    navigator.clipboard?.writeText(uri).then(()=>toast('OAuth Redirect URL copied')).catch(()=>toast(uri));
+  }
+  window.copyTeyaRedirectUri=copyTeyaRedirectUri;
+
+  async function teyaStartOAuth(){
+    try{
+      const r=await api('/api/staff/teya/oauth/start?format=json');
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.url)throw new Error(d.message||'Could not start Teya sign-in');
+      window.location.href=d.url;
+    }catch(e){
+      toast(e.message||'Could not start Teya sign-in','error');
+    }
+  }
+  window.teyaStartOAuth=teyaStartOAuth;
+
+  async function teyaDisconnectAccount(){
+    if(!confirm('Disconnect Teya account and clear terminal pairing?'))return;
+    try{
+      const r=await api('/api/staff/teya/oauth',{method:'DELETE'});
+      if(!r.ok)throw new Error('Could not disconnect Teya');
+      teyaPanelState.stores=null;
+      teyaPanelState.terminals=null;
+      teyaPanelState.selectedStoreId='';
+      toast('Teya account disconnected');
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not disconnect Teya','error');
+    }
+  }
+  window.teyaDisconnectAccount=teyaDisconnectAccount;
+
+  async function teyaLoadStores(){
+    try{
+      const r=await api('/api/staff/teya/stores');
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not load stores from Teya');
+      teyaPanelState.stores=Array.isArray(d.stores)?d.stores:(Array.isArray(d)?d:[]);
+      teyaPanelState.terminals=null;
+      renderTeyaPanel();
+    }catch(e){
+      toast(e.message||'Could not load stores from Teya','error');
+    }
+  }
+  window.teyaLoadStores=teyaLoadStores;
+
+  async function teyaSelectStore(storeId){
+    teyaPanelState.selectedStoreId=storeId;
+    teyaPanelState.terminals=null;
+    renderTeyaPanel();
+    try{
+      const r=await api('/api/staff/teya/stores/'+encodeURIComponent(storeId)+'/terminals');
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not load terminals');
+      teyaPanelState.terminals=Array.isArray(d.terminals)?d.terminals:(Array.isArray(d)?d:[]);
+      renderTeyaPanel();
+    }catch(e){
+      toast(e.message||'Could not load terminals','error');
+    }
+  }
+  window.teyaSelectStore=teyaSelectStore;
+
+  async function teyaPairTerminal(storeId,terminalId,terminalName){
+    try{
+      const r=await api('/api/staff/teya/pairing',{method:'PUT',body:JSON.stringify({storeId,terminalId,terminalName})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not pair terminal');
+      toast('Paired Teya terminal: '+(terminalName||terminalId));
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not pair terminal','error');
+    }
+  }
+  window.teyaPairTerminal=teyaPairTerminal;
+
+  async function teyaUnpairTerminal(){
+    if(!confirm('Unpair this Teya terminal?'))return;
+    try{
+      const r=await api('/api/staff/teya/pairing',{method:'DELETE'});
+      if(!r.ok)throw new Error('Could not unpair terminal');
+      toast('Teya terminal unpaired');
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not unpair terminal','error');
+    }
+  }
+  window.teyaUnpairTerminal=teyaUnpairTerminal;
+
+  async function teyaSetEnabled(enabled){
+    try{
+      const r=await api('/api/staff/teya/enabled',{method:'PUT',body:JSON.stringify({enabled})});
+      if(!r.ok)throw new Error('Could not update Teya enabled setting');
+      toast(enabled?'Teya terminal enabled':'Teya terminal disabled');
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not update setting','error');
+    }
+  }
+  window.teyaSetEnabled=teyaSetEnabled;
+
+  async function teyaSetPrintReceipt(enabled){
+    try{
+      const r=await api('/api/staff/teya/print-receipt',{method:'PUT',body:JSON.stringify({enabled})});
+      if(!r.ok)throw new Error('Could not update receipt setting');
+      toast(enabled?'Teya auto-print enabled':'Teya auto-print disabled');
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not update setting','error');
+    }
+  }
+  window.teyaSetPrintReceipt=teyaSetPrintReceipt;
+
+  async function teyaSendTestPayment(){
+    const inp=el('teyaTestAmountInput');
+    const pounds=parseFloat(inp?inp.value:'0.10');
+    const amountPence=Math.round(pounds*100);
+    if(!Number.isFinite(amountPence)||amountPence<1||amountPence>500){
+      toast('Enter a test amount between £0.01 and £5.00','error');
+      return;
+    }
+    try{
+      const r=await api('/api/staff/teya/test-payment',{method:'POST',body:JSON.stringify({amountPence})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not start test payment');
+      teyaPanelState.activeTestId=d.payment?.id||d.id||null;
+      toast('Test payment sent to Teya terminal');
+      await loadTeyaPanel(false);
+      if(teyaPanelState.pollTimer)clearInterval(teyaPanelState.pollTimer);
+      teyaPanelState.pollTimer=setInterval(async()=>{
+        await loadTeyaPanel(false);
+        const cur=(teyaPanelState.recent||[]).find(p=>p.id===teyaPanelState.activeTestId);
+        if(!cur||!['PENDING','PROCESSING','CANCELLING'].includes(String(cur.status||'').toUpperCase())){
+          clearInterval(teyaPanelState.pollTimer);
+          teyaPanelState.pollTimer=null;
+        }
+      },2500);
+    }catch(e){
+      toast(e.message||'Could not start test payment','error');
+    }
+  }
+  window.teyaSendTestPayment=teyaSendTestPayment;
+
+  async function teyaCancelPayment(requestId){
+    try{
+      const r=await api('/api/staff/teya/payments/'+encodeURIComponent(requestId)+'/cancel',{method:'POST'});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not cancel payment');
+      toast('Cancel requested on Teya terminal');
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not cancel payment','error');
+    }
+  }
+  window.teyaCancelPayment=teyaCancelPayment;
+
+  async function teyaRecheckPayment(requestId){
+    try{
+      const r=await api('/api/staff/teya/payments/'+encodeURIComponent(requestId)+'/recheck',{method:'POST'});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not recheck payment');
+      toast('Status updated: '+(d.payment?.status||d.status||'OK'));
+      await loadTeyaPanel(false);
+    }catch(e){
+      toast(e.message||'Could not recheck payment','error');
+    }
+  }
+  window.teyaRecheckPayment=teyaRecheckPayment;
 
   async function loadKioskOpeningHours(){
     const status=el('kioskOpeningHoursStatus');
