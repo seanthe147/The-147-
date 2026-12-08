@@ -1,5 +1,5 @@
-import { eq, or } from "drizzle-orm";
-import { customerTillReferences } from "@workspace/db/schema";
+import { and, eq, isNull, or } from "drizzle-orm";
+import { customerTillReferences, customers } from "@workspace/db/schema";
 import { db, storage } from "./storage";
 import { SquareError } from "./square";
 import { ensureSquareCustomerIdentity } from "./customer-square-identity";
@@ -60,6 +60,9 @@ export async function customerTillAccess(customer: TillCustomer & { name?: strin
       const [inserted] = await db.insert(customerTillReferences).values(record).onConflictDoNothing().returning();
       const saved = inserted ?? await reservation(record.customerId, record.squareCustomerId);
       if (!saved) throw new TillCodeError(409, "This customer reference is already reserved. Ask staff to review it.");
+      await db.update(customers)
+        .set({ squareCustomerId: saved.squareCustomerId })
+        .where(and(eq(customers.id, saved.customerId), isNull(customers.squareCustomerId)));
       return saved;
     },
   };

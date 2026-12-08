@@ -45,7 +45,7 @@ export async function resolveKioskMemberDiscount(
 
   const customer = await dependencies.getCustomer(link.customerId);
   const customerExpiry = customer?.expiresAt ? new Date(customer.expiresAt) : null;
-  if (!customer?.emailVerified || customer.squareCustomerId !== link.squareCustomerId ||
+  if (!customer?.emailVerified || (customer.squareCustomerId && customer.squareCustomerId !== link.squareCustomerId) ||
       (customerExpiry && (!Number.isFinite(customerExpiry.getTime()) || customerExpiry <= now))) return null;
 
   // A copied or superseded QR must not be enough to claim this local link.

@@ -25,6 +25,15 @@ type Membership = {
   currentPeriodEnd?: Date | string | null;
   plan: CustomerPlan | null;
 };
+export type KioskCustomerRejectReason =
+  | "invalid_format"
+  | "not_found"
+  | "unverified"
+  | "square_id_mismatch"
+  | "expired"
+  | "square_ref_unverified"
+  | "no_entitlement";
+
 export type KioskCustomerDependencies = {
   findTillReference(reference: string): Promise<{ customerId: number; squareCustomerId: string } | null>;
   getCustomer(customerId: number): Promise<CustomerRecord | null | undefined>;
@@ -32,6 +41,7 @@ export type KioskCustomerDependencies = {
   getMembership(customerId: number): Promise<Membership | null>;
   getGroupPlans(squareCustomerId: string): Promise<CustomerPlan[]>;
   getLoyalty(customer: CustomerRecord): Promise<{ accountId: string } | null>;
+  onReject?(reason: KioskCustomerRejectReason): void;
 };
 export type KioskCustomer = {
   customerId: number;
@@ -47,15 +57,21 @@ export type KioskCustomer = {
 export async function resolveKioskCustomer(
   reference: unknown, deps: KioskCustomerDependencies, now = new Date(),
 ): Promise<KioskCustomer | null> {
-  if (!validKioskMemberQr(reference)) return null;
+  const reject = (reason: KioskCustomerRejectReason): null => {
+    deps.onReject?.(reason);
+    return null;
+  };
+  if (!validKioskMemberQr(reference)) return reject("invalid_format");
   const link = await deps.findTillReference(reference);
-  if (!link || !/^[A-Za-z0-9_-]{8,64}$/.test(link.squareCustomerId)) return null;
+  if (!link || !/^[A-Za-z0-9_-]{8,64}$/.test(link.squareCustomerId)) return reject("not_found");
   const customer = await deps.getCustomer(link.customerId);
   const expiry = customer?.expiresAt ? new Date(customer.expiresAt) : null;
-  if (!customer?.emailVerified || customer.id !== link.customerId ||
-      customer.squareCustomerId !== link.squareCustomerId ||
-      (expiry && (!Number.isFinite(expiry.getTime()) || expiry <= now))) return null;
-  if (!(await deps.verifySquareReference(reference, link.squareCustomerId))) return null;
+  if (!customer?.emailVerified || customer.id !== link.customerId) return reject("unverified");
+  if (customer.squareCustomerId && customer.squareCustomerId !== link.squareCustomerId) {
+    return reject("square_id_mismatch");
+  }
+  if (expiry && (!Number.isFinite(expiry.getTime()) || expiry <= now)) return reject("expired");
+  if (!(await deps.verifySquareReference(reference, link.squareCustomerId))) return reject("square_ref_unverified");
 
   // No cached group subscription may grant a stale discount. A failed provider
   // check is unavailable, never a fabricated zero-discount/zero-points success.
@@ -68,7 +84,7 @@ export async function resolveKioskCustomer(
     currentPeriodEnd: periodEnd instanceof Date ? periodEnd.toISOString() : periodEnd,
   } : null, now);
   const plan = independentMembership ? membership!.plan : groupPlans.find(plan => plan.active);
-  if (!plan && !loyalty) return null;
+  if (!plan && !loyalty) return reject("no_entitlement");
   const discountPercent = Number(plan?.foodDrinkDiscount ?? 0);
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     throw new Error("Invalid kiosk membership benefit");

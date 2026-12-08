@@ -10153,6 +10153,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       });
       return loyalty.account?.program_id === program.id ? { accountId: loyalty.account.id } : null;
     },
+    onReject: reason => logger.warn({ reason }, "Kiosk customer QR rejected"),
   };
   async function accrueKioskOrderRewards(orderId: number) {
     if (!square.isConfigured()) return;

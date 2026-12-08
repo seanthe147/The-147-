@@ -45,6 +45,27 @@ test("active members receive only their current discount; Rewards remains separa
   assert.equal(customer.excludeWithDeals, true);
   assert.equal(customer.loyaltyAccountId, "LOYALTY_42");
 });
+test("group-linked QR succeeds when customer.squareCustomerId is null while non-null mismatches still fail", async () => {
+  const reasons = [];
+  const resolved = await resolveKioskCustomer(qr, deps({
+    getCustomer: async () => ({ id: 42, email: "private@example.test", emailVerified: true, squareCustomerId: null }),
+    getGroupPlans: async () => [plan],
+    onReject: reason => reasons.push(reason),
+  }), now);
+  assert.equal(resolved?.customerId, 42);
+  assert.equal(resolved?.squareCustomerId, "SQ_CUSTOMER_42");
+  assert.equal(resolved?.discountPercent, 10);
+  assert.deepEqual(reasons, []);
+
+  const rejected = await resolveKioskCustomer(qr, deps({
+    getCustomer: async () => ({ id: 42, email: "private@example.test", emailVerified: true, squareCustomerId: "DIFFERENT" }),
+    getGroupPlans: async () => [plan],
+    onReject: reason => reasons.push(reason),
+  }), now);
+  assert.equal(rejected, null);
+  assert.deepEqual(reasons, ["square_id_mismatch"]);
+});
+
 test("verified account alone and invalid QR mappings cannot grant check-in", async () => {
   assert.equal(await resolveKioskCustomer(qr, deps(), now), null);
   for (const override of [
