@@ -2,73 +2,40 @@
 
 ## Status
 
-Prepared and checked locally on 7 December 2026. **Not yet published to the
-installed kiosk or deployed to production.** This is separate from the
-approved scanner-only OTA documented in `MEMBER_SCANNER_RESULTS.md`.
+**Published to the `sunmi-trial` OTA channel on 8 December 2026** (simulation-only
+Android trial build 7 / runtime `1.0.3`), after restarting `artifacts/api-server: Kiosk Trial`
+and confirming both fixed simulated customer fixtures at the embedded trial API URL.
 No APK build, real payment, production deployment or native SDK change was made.
 Teya native integration remains paused pending guidance.
 
-### Approved scope for review and merging
+### Verified trial OTA publication (8 December 2026)
+
+- **Workflow**: `artifacts/the-147-kiosk/.eas/workflows/sunmi-trial-customer-check-in.yml`
+- **Workflow run ID**: `01a25615-372f-7a5e-abdc-471dba7f2154` (`SUCCESS`)
+- **Branch / commit**: `kiosk-trial/customer-check-in-ota` (`77f900d507ed711ce1c07d4432ac4e9f76e60392`, isolated on `1.0.3` / `versionCode: 7` while `main` remains on live `1.0.4` / `versionCode: 8`)
+- **Channel / runtime**: `sunmi-trial` / Android `1.0.3`
+- **Published update ID**: `01a2562c-f81a-742e-a6fc-c464154965cd` (group `34ba09a5-2b6f-4990-a620-f2d5f5fa3608`)
+- **Native delivery verified**: `GET https://u.expo.dev/b35e28d2-6a2a-4cd2-bb07-f426fb4f31bd` with `expo-platform: android`, `expo-runtime-version: 1.0.3`, `expo-channel-name: sunmi-trial` returned HTTP 200 with `expo-update-id: 01a2562c-f81a-742e-a6fc-c464154965cd` and `expo-manifest-filters: branchname="sunmi-trial"`.
+- **Simulated API & automated checks verified**:
+  - `POST /kiosk-trial/api/orders/kiosk-customer` with `147-TRIAL-MEMBER-123456` → HTTP 200, `x-kiosk-trial: simulation-only`, 10% member discount, `loyaltyEligible: false`
+  - `POST /kiosk-trial/api/orders/kiosk-customer` with `147-TRIAL-REWARDS-123456` → HTTP 200, `x-kiosk-trial: simulation-only`, 0% discount, `loyaltyEligible: true`
+  - `test:kiosk-trial` (18/18) and `test:kiosk-recovery` (5/5) passed.
+- **Not yet verified on physical hardware**:
+  - Physical Sunmi HID scanner acceptance on a build-7 trial tablet with both simulated customer QR codes (`147-TRIAL-MEMBER-123456` and `147-TRIAL-REWARDS-123456`).
+  - Real Square payment / Rewards credit and Teya hardware acceptance remain unverified; no live-charge or production release approval is implied.
+
+### Historical pre-merge handoff notes (7 December 2026)
 
 On 7 December 2026 the owner chose **Prepare kiosk work for merging** after
-being told that the public trial server cannot receive these fork changes
-until they are reviewed and applied. This handoff covers the user-requested
-Sunmi kiosk trial repairs, scanner-based customer check-in, customer/order
-association, separate membership benefits and Rewards eligibility, and the
-guarded trial OTA workflow.
+being told that the public trial server cannot receive fork changes until
+they are reviewed and applied. The trial server changes were merged and the
+trial OTA was published on 8 December 2026 above.
 
 The original Teya native SDK connection/payment deliverable is **unfinished
 and deferred pending Teya guidance**, not implemented by this handoff.
 `TEYA_STAGING.md` records the exact compatibility blockers and
 `TEYA_SUPPORT_REQUEST.md` preserves the guidance request. No Teya Kotlin bridge,
 native dependency, connection screen or SDK test payment has been enabled.
-
-After applying the changes to the main app:
-
-1. Restart its existing **artifacts/api-server: Kiosk Trial** workflow.
-   Do not create a duplicate trial service or switch the installed API origin.
-2. Verify both fixed simulated customer fixtures at the installed trial API
-   URL, including its simulation-only header. The publication hook performs
-   the same check and must not be weakened.
-3. Refresh and compare the complete release-source snapshot with the merged
-   source, including any review fixes and shared generated client files.
-   The earlier 441-input verification is historical evidence, not permission
-   to omit subsequent changes.
-4. Use the owner's approval for **one Android trial OTA** only after those
-   checks pass. No customer check-in publication run has consumed that approval.
-   Verify the workflow result and native trial-channel delivery before saying
-   that the update is available.
-5. Separately record physical Sunmi acceptance with the HID scanner and both
-   simulated customer types. Real Square payment/Rewards credit and Teya
-   hardware acceptance have not been verified. No live-charge or production
-   release approval is implied.
-
-### Approved trial publication is blocked
-
-The owner approved one customer check-in trial OTA on 7 December 2026.
-Pre-publication verification matched all 441 kiosk, API and shared workspace
-inputs against an isolated release snapshot. No APK build, cloud publication
-workflow or production deployment was started.
-
-The API URL embedded in the installed trial still returns HTTP 404,
-`Trial route not found; live API fallback is disabled`, for
-`POST /kiosk-trial/api/orders/kiosk-customer`. The updated service in this fork
-passes the fixture checks, but that does not update the main app's public trial
-server. Merge the prepared kiosk/customer changes into the main app and restart
-its existing trial service, then repeat the public contract check before using
-the approved OTA publication. Do not switch to live API routes or a temporary
-different API to bypass this requirement.
-
-The manual `sunmi-trial-customer-check-in.yml` workflow now checks both fixed
-simulated customer fixtures, the trial isolation header and the response
-contract before running its remaining checks or publishing. It fails closed
-if the public trial API is absent or incompatible. The previous scanner-only
-OTA remains the last verified available update.
-
-The guarded workflow passed Expo YAML validation. Four direct checks of its
-actual publication hook confirmed that valid member/Rewards fixtures pass,
-a missing route blocks, the wrong simulation identity blocks, and the current
-public trial API blocks as expected. No cloud publication run was submitted.
 
 The owner requires every eligible customer QR holder to be assigned to the
 transaction, earn applicable Rewards points and receive entitled discounts.
