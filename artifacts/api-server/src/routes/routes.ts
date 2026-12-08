@@ -6995,6 +6995,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           storage.getSetting("square_terminal_device_id"),
         ]);
         terminalReady = sqEnabled === "true" && !!sqDeviceId;
+      } else if (activeTerminal === "test") {
+        terminalReady = true;
       }
       if (!terminalReady) {
         return res.status(503).json({
@@ -7085,21 +7087,40 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
         });
       }
       const ticketNumber = await storage.allocateKioskTicketNumber();
-      const tableNote = fulfilmentDetails.tableNote;
+      const isTestTerminal = activeTerminal === "test";
+      const tableNote = isTestTerminal ? `[TEST] ${fulfilmentDetails.tableNote}` : fulfilmentDetails.tableNote;
 
-      // Create the Square Order — this is what makes it appear in the
-      // Square POS Open Tickets screen for staff to charge. Square computes
-      // the authoritative total from its catalog (variation/modifier prices
-      // + any member discount), so we trust its returned totalPence over
-      // any client-supplied number.
-      // Square promotional discounts ("deals") auto-apply on the kiosk by
-      // default; the owner can flip this off per surface from the staff
-      // portal (e.g. to keep the kiosk full-price during a busy event
-      // without disabling the deal in Square itself).
-      const kioskDealsEnabled = (await storage.getSetting("square_deals_kiosk_enabled")) !== "false";
-      await kioskRecovery.stage(res, "creating_order");
-      const { orderId: squareOrderId, totalPence: squareTotalPence, orderDiscounts: appliedSquareDiscounts } =
-        await square.createSquareOrderForCheckout(
+      let squareOrderId: string;
+      let squareTotalPence: number;
+      let appliedSquareDiscounts: any[] = [];
+      if (isTestTerminal) {
+        // Manager-enabled Test Mode: simulate the order locally without creating
+        // a Square Order, KDS kitchen ticket, or real card charge.
+        await kioskRecovery.stage(res, "creating_order");
+        squareOrderId = `TEST-KIOSK-${randomBytes(8).toString("hex")}`;
+        const rawSubtotal = squareItems.reduce((sum, item) => {
+          const modSum = (item.modifiers ?? []).reduce((mSum, m) => mSum + (m.price || 0), 0);
+          return sum + (item.price + modSum) * item.quantity;
+        }, 0);
+        const pct = kioskCustomer?.discountPercent ?? 0;
+        const discountPence = pct > 0 ? Math.round((rawSubtotal * pct) / 100) : 0;
+        squareTotalPence = Math.max(0, rawSubtotal - discountPence);
+        if (discountPence > 0) {
+          appliedSquareDiscounts = [{ uid: "MEMBER-DISCOUNT" }];
+        }
+      } else {
+        // Create the Square Order — this is what makes it appear in the
+        // Square POS Open Tickets screen for staff to charge. Square computes
+        // the authoritative total from its catalog (variation/modifier prices
+        // + any member discount), so we trust its returned totalPence over
+        // any client-supplied number.
+        // Square promotional discounts ("deals") auto-apply on the kiosk by
+        // default; the owner can flip this off per surface from the staff
+        // portal (e.g. to keep the kiosk full-price during a busy event
+        // without disabling the deal in Square itself).
+        const kioskDealsEnabled = (await storage.getSetting("square_deals_kiosk_enabled")) !== "false";
+        await kioskRecovery.stage(res, "creating_order");
+        const createdSquare = await square.createSquareOrderForCheckout(
           squareItems,
           tableNote,
           customer,
@@ -7120,6 +7141,10 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           kioskDealsEnabled,
           kioskCustomer?.squareCustomerId,
         );
+        squareOrderId = createdSquare.orderId;
+        squareTotalPence = createdSquare.totalPence;
+        appliedSquareDiscounts = createdSquare.orderDiscounts;
+      }
 
       const receiptToken = randomBytes(32).toString("hex");
       const created = await storage.createAppOrder({
@@ -7166,10 +7191,26 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
       // order is already saved as counter-pay, so staff can fall back to
       // charging it manually on whichever POS they have to hand.
       let terminalCheckoutPushed = false;
-      let terminalProvider: "square" | "teya" | null = null;
+      let terminalProvider: "square" | "teya" | "test" | null = null;
       try {
         const activeTerminal = (await storage.getSetting("active_kiosk_terminal")) || "square";
-        if (activeTerminal === "teya") {
+        if (activeTerminal === "test") {
+          await kioskRecovery.stage(res, "requesting_payment");
+          terminalCheckoutPushed = true;
+          terminalProvider = "test";
+          console.log(`[KIOSK] TEST MODE order #${created.id} ticket #${ticketNumber} — simulating payment completion in 2s (no card charged, no Square/KDS order)`);
+          setTimeout(async () => {
+            try {
+              const ok = await storage.markAppOrderPaidAtCounter(created.id);
+              if (ok) {
+                try { await storage.logOrderAction({ orderId: created.id, staffUsername: "kiosk-test-mode", action: "mark-paid-test" }); } catch {}
+                console.log(`[KIOSK] TEST MODE order #${created.id} marked paid (simulated)`);
+              }
+            } catch (err: any) {
+              console.warn(`[KIOSK] TEST MODE order #${created.id} simulated payment update failed:`, err?.message || err);
+            }
+          }, 2000);
+        } else if (activeTerminal === "teya") {
           const [teyaEnabled, teyaStoreId, teyaTerminalId] = await Promise.all([
             storage.getSetting("teya_enabled"),
             storage.getSetting("teya_store_id"),
@@ -7469,8 +7510,8 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
   app.put("/api/staff/active-terminal", staffAuth, managerAuth, async (req, res) => {
     const provider = String(req.body?.provider || "");
-    if (!["square", "teya", "none"].includes(provider)) {
-      return res.status(400).json({ message: "provider must be 'square', 'teya' or 'none'" });
+    if (!["square", "teya", "test", "none"].includes(provider)) {
+      return res.status(400).json({ message: "provider must be 'square', 'teya', 'test' or 'none'" });
     }
     await storage.setSetting("active_kiosk_terminal", provider);
     console.log(`[KIOSK] Active terminal vendor set to: ${provider}`);
@@ -7737,9 +7778,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
   // small status dot in the staff portal's Active Terminal row so owners
   // can see at a glance whether the chosen terminal is reachable right now.
   app.get("/api/staff/active-terminal/health", staffAuth, managerAuth, async (_req, res) => {
-    const provider = ((await storage.getSetting("active_kiosk_terminal")) || "square") as "square" | "teya" | "none";
+    const provider = ((await storage.getSetting("active_kiosk_terminal")) || "square") as "square" | "teya" | "test" | "none";
     if (provider === "none") {
       return res.json({ provider, healthy: true, reason: "Off — kiosk orders go straight to counter pay." });
+    }
+    if (provider === "test") {
+      return res.json({ provider, healthy: true, reason: "Test Mode active — kiosk payments are simulated (no real charge or kitchen KDS ticket)." });
     }
     if (provider === "teya") {
       try {

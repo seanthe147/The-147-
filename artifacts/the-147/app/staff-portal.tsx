@@ -1348,7 +1348,7 @@ function TeyaTerminalModal({ visible, onClose }: { visible: boolean; onClose: ()
 function ActiveTerminalRow() {
   const { styles, Colors } = useThemedStyles();
   const queryClient = useQueryClient();
-  const { data } = useQuery<{ provider: "square" | "teya" | "none" }>({
+  const { data } = useQuery<{ provider: "square" | "teya" | "test" | "none" }>({
     queryKey: ["/api/staff/active-terminal"],
   });
   // Health probe — small dot/label so the owner knows whether the chosen
@@ -1359,21 +1359,25 @@ function ActiveTerminalRow() {
     refetchInterval: 30_000,
   });
   const provider = data?.provider || "square";
-  const [busy, setBusy] = useState<"square" | "teya" | "none" | null>(null);
-  const set = async (next: "square" | "teya" | "none") => {
+  const [busy, setBusy] = useState<"square" | "teya" | "test" | "none" | null>(null);
+  const set = async (next: "square" | "teya" | "test" | "none") => {
     if (provider === next || busy) return;
     setBusy(next);
     try {
       await apiRequest("PUT", "/api/staff/active-terminal", { provider: next });
-      await queryClient.invalidateQueries({ queryKey: ["/api/staff/active-terminal"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/staff/active-terminal"] }),
+        queryClient.invalidateQueries({ queryKey: ["/api/staff/active-terminal/health"] }),
+      ]);
     } catch (err: any) {
       Alert.alert("Could not update", err?.message || "Please try again");
     } finally {
       setBusy(null);
     }
   };
-  const Btn = ({ value, label }: { value: "square" | "teya" | "none"; label: string }) => {
+  const Btn = ({ value, label }: { value: "square" | "teya" | "test" | "none"; label: string }) => {
     const active = provider === value;
+    const activeBg = value === "test" ? "#D97706" : Colors.brand.blue;
     return (
       <Pressable
         onPress={() => set(value)}
@@ -1381,15 +1385,15 @@ function ActiveTerminalRow() {
         style={({ pressed }) => [
           styles.activeTerminalBtn,
           {
-            backgroundColor: active ? Colors.brand.blue : "transparent",
+            backgroundColor: active ? activeBg : "transparent",
             opacity: pressed || busy ? 0.7 : 1,
           },
         ]}
       >
         {busy === value ? (
-          <ActivityIndicator size="small" color={active ? "#fff" : Colors.brand.blue} />
+          <ActivityIndicator size="small" color={active ? "#fff" : activeBg} />
         ) : (
-          <Text style={[styles.activeTerminalBtnText, { color: active ? "#fff" : Colors.brand.blue }]}>{label}</Text>
+          <Text style={[styles.activeTerminalBtnText, { color: active ? "#fff" : activeBg }]}>{label}</Text>
         )}
       </Pressable>
     );
@@ -1400,20 +1404,23 @@ function ActiveTerminalRow() {
         <Text style={[styles.activeTerminalTitle, { flex: 1 }]}>Active card terminal</Text>
         {health && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <View style={[styles.terminalStatusDot, { backgroundColor: health.healthy ? Colors.brand.green : "#EF4444" }]} />
-            <Text style={{ fontFamily: "Montserrat_600SemiBold", fontSize: 11, color: health.healthy ? Colors.brand.green : "#EF4444" }}>
-              {health.healthy ? "REACHABLE" : "UNREACHABLE"}
+            <View style={[styles.terminalStatusDot, { backgroundColor: provider === "test" ? "#D97706" : health.healthy ? Colors.brand.green : "#EF4444" }]} />
+            <Text style={{ fontFamily: "Montserrat_600SemiBold", fontSize: 11, color: provider === "test" ? "#D97706" : health.healthy ? Colors.brand.green : "#EF4444" }}>
+              {provider === "test" ? "TEST MODE" : health.healthy ? "REACHABLE" : "UNREACHABLE"}
             </Text>
           </View>
         )}
       </View>
       <Text style={styles.activeTerminalSub}>
-        Kiosk orders push to whichever vendor you pick here. Each must be paired and enabled in its own panel above for the push to fire.
+        {provider === "test"
+          ? "TEST MODE ACTIVE — Kiosk payments are simulated. No card is charged and no ticket is sent to Square or the kitchen KDS. Switch back when finished testing."
+          : "Kiosk orders push to whichever vendor you pick here. Each must be paired and enabled in its own panel above for the push to fire."}
         {health && !health.healthy ? `\n\n${health.reason}` : ""}
       </Text>
       <View style={styles.activeTerminalRow}>
         <Btn value="square" label="Square" />
         <Btn value="teya" label="Teya" />
+        <Btn value="test" label="Test" />
         <Btn value="none" label="Off" />
       </View>
     </View>

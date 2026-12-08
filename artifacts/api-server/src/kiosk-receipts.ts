@@ -5,6 +5,7 @@ type ReceiptOrder = {
   id: number; ticketNumber: number | null; confirmationToken: string | null;
   createdAt: Date; paymentMethod: string; status: string;
   tableNote: string | null; totalPence: number; squareOrderId?: string | null;
+  itemsJson?: string | null;
 };
 
 export function mayReadKioskReceipt(order: ReceiptOrder | null, token: unknown, now = Date.now()): order is ReceiptOrder {
@@ -53,6 +54,35 @@ export function buildKioskReceipt(order: ReceiptOrder, squareOrder: any) {
   };
 }
 
+export function buildTestKioskReceipt(order: ReceiptOrder) {
+  let rawItems: any[] = [];
+  try {
+    const parsed = order.itemsJson ? JSON.parse(order.itemsJson) : [];
+    if (Array.isArray(parsed)) rawItems = parsed;
+  } catch {
+    rawItems = [];
+  }
+  const lines = rawItems.map((item: any) => {
+    const qty = Math.max(1, Math.min(99, Number(item?.quantity ?? 1) | 0));
+    const unitPence = Math.max(0, Number(item?.price ?? 0) | 0);
+    return {
+      name: String(item?.name ?? "Test item").slice(0, 240),
+      quantity: String(qty),
+      totalPence: unitPence * qty,
+      modifiers: Array.isArray(item?.modifiers) ? item.modifiers.map((m: any) => String(m ?? "").slice(0, 120)) : [],
+    };
+  });
+  return {
+    orderId: order.id,
+    ticketNumber: order.ticketNumber!,
+    createdAt: new Date(order.createdAt).toISOString(),
+    table: order.tableNote ?? "",
+    totalPence: order.totalPence,
+    simulated: true,
+    lines: lines.length > 0 ? lines : [{ name: "Test order", quantity: "1", totalPence: order.totalPence, modifiers: [] }],
+  };
+}
+
 export function registerKioskReceiptRoute(app: Express, dependencies: {
   getOrder: (id: number) => Promise<ReceiptOrder | null>;
   getSquareOrder: (id: string) => Promise<unknown>;
@@ -78,6 +108,10 @@ export function registerKioskReceiptRoute(app: Express, dependencies: {
       if (status !== "paid") { res.json({ status }); return; }
       if (!order.squareOrderId) {
         res.status(503).json({ message: "Paid receipt is not ready. Please ask staff." }); return;
+      }
+      if (order.squareOrderId.startsWith("TEST-KIOSK-")) {
+        res.json({ status: "paid", receipt: buildTestKioskReceipt(order) });
+        return;
       }
       const squareOrder = await dependencies.getSquareOrder(order.squareOrderId);
       const receipt = buildKioskReceipt(order, squareOrder);
