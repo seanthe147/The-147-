@@ -1986,6 +1986,7 @@ const MEMBER_DISCOUNT_EXCLUDED_ITEM_IDS = new Set([
   "JZ7SZSGOYKY5RV3VG3WBBZJM", // Fosters
   "HNDZFILFTLJVB23X5WLWZGX5", // Legacy The 147 Lager*
   "XJEZEEDYSLEA4L6TUHTYCKHD", // Current The 147 (Pint and Half)
+  "2KBZVKM7Y2M6YDX3C7VGEZ6H", // Carlsberg (Pint, Half, Shandy Pint, Shandy Half)
 ]);
 
 export function getMemberDiscountExcludedItemIds(): string[] {

@@ -158,7 +158,7 @@ test("honors a hidden category across every Square category assigned to an item"
   assert.equal(itemUsesAnyMenuCategory(item, new Set(["wine"])), false);
 });
 
-test("excludes every variation of Fosters and The 147 Lager from member discounts", () => {
+test("excludes every variation of Fosters, The 147 Lager, and Carlsberg from member discounts", () => {
   const excludedIds = getMemberDiscountExcludedItemIds();
 
   assert.deepEqual(
@@ -167,11 +167,13 @@ test("excludes every variation of Fosters and The 147 Lager from member discount
       "JZ7SZSGOYKY5RV3VG3WBBZJM",
       "HNDZFILFTLJVB23X5WLWZGX5",
       "XJEZEEDYSLEA4L6TUHTYCKHD",
+      "2KBZVKM7Y2M6YDX3C7VGEZ6H",
     ]),
   );
   assert.equal(isMemberDiscountExcludedItem("JZ7SZSGOYKY5RV3VG3WBBZJM"), true);
   assert.equal(isMemberDiscountExcludedItem("HNDZFILFTLJVB23X5WLWZGX5"), true);
   assert.equal(isMemberDiscountExcludedItem("XJEZEEDYSLEA4L6TUHTYCKHD"), true);
+  assert.equal(isMemberDiscountExcludedItem("2KBZVKM7Y2M6YDX3C7VGEZ6H"), true);
   assert.equal(isMemberDiscountExcludedItem("4PG6COZWTPBHCDV2XLPLAVSJ"), false);
   assert.equal(isMemberDiscountExcludedItem("D4FG2XLD4VQY4S6XDKCGFHCP"), false);
 });
