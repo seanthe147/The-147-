@@ -4,6 +4,7 @@ import { membershipAuditLog, membershipSubscriptions, bookings as bookingTable, 
 import { db, storage } from "./storage";
 import { membershipBillingDetails } from "./membership-billing";
 import { hashEmail } from "./encryption";
+import { getCustomerTillAccountStatus } from "./customer-till-review";
 
 export function registerCustomerAccount(app: Express, staffAuth: RequestHandler) {
   app.get("/api/staff/customers/:id/account", staffAuth, async (req, res) => {
@@ -28,6 +29,11 @@ export function registerCustomerAccount(app: Express, staffAuth: RequestHandler)
       catch { billingError = "Square billing could not be verified. History is available; billing changes are disabled until verification succeeds."; }
       const role = (req as any).staffRole ?? "staff";
       const canReview = role === "manager" || role === "owner";
+      let qrStatus = null;
+      if (canReview) {
+        try { qrStatus = await getCustomerTillAccountStatus(id, role); }
+        catch (qrErr) { console.warn("[CUSTOMER-ACCOUNT] Could not load QR status", qrErr); }
+      }
       const linkCandidates = uniqueId !== id && canReview ? [
         ...(await db.select({ id: bookingTable.id, date: bookingTable.date, label: bookingTable.tableType })
           .from(bookingTable).where(and(isNull(bookingTable.customerId), or(
@@ -53,7 +59,7 @@ export function registerCustomerAccount(app: Express, staffAuth: RequestHandler)
           status: m.status, source: m.source, startDate: m.currentPeriodStart ?? m.createdAt,
           currentPeriodEnd: m.currentPeriodEnd, prepaidUntilDate: m.prepaidUntilDate })),
         audit: audit.map(a => ({ id: a.id, action: a.action, staffUsername: a.staffUsername, note: a.note, createdAt: a.createdAt })),
-        billing, billingError, permissions: { role, canDowngradePlatinum: role === "manager" || role === "owner" },
+        billing, billingError, qrStatus, permissions: { role, canDowngradePlatinum: role === "manager" || role === "owner" },
         linking: { candidates: linkCandidates, canReview, message: uniqueId === id
           ? "Bookings and app orders are linked by customer ID. Previously unlinked records are matched only by an unambiguous exact email. Anonymous till sales are not included."
           : "This email matches multiple accounts. Booking and order matching is withheld for manager review; no accounts were merged." },

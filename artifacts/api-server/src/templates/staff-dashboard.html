@@ -13477,6 +13477,78 @@
     id=Number(id);
     return '<button type="button" class="btn btn-secondary btn-sm" onclick="openCustomerAccount('+id+')">Open account #'+id+'</button>';
   }
+  function renderCustomerQrFactChips(summary){
+    if(!summary)return '';
+    var chips=[];
+    chips.push('<span class="pill '+(summary.emailVerified?'pill-green':'pill-amber')+'">'+(summary.emailVerified?'Email verified':'Email unverified')+'</span>');
+    chips.push('<span class="pill '+(summary.hasActiveMembership?'pill-green':'pill-gray')+'">'+(summary.hasActiveMembership?'Active membership':'No active membership')+'</span>');
+    chips.push('<span class="pill '+(summary.hasQrReference?'pill-green':'pill-gray')+'">'+(summary.hasQrReference?'QR active':'No QR')+'</span>');
+    return chips.join(' ');
+  }
+  function renderCustomerQrFixActions(accountId,fix,context){
+    var isOwner=state&&state.role==='owner';
+    var btns=[];
+    if(fix&&fix.action==='unlink_duplicate'&&fix.safeToApply&&fix.targetAccountId){
+      if(isOwner){
+        btns.push('<button type="button" class="btn btn-primary btn-sm" onclick="customerQrUnlinkDuplicate('+Number(fix.targetAccountId)+',\''+context+'\')">'+esc(fix.label||'Unlink duplicate')+'</button>');
+      } else {
+        btns.push('<span style="font-size:12px;color:var(--text-2)">Owner login required to apply this fix.</span>');
+      }
+    } else if(fix&&fix.action==='reset_reservation'&&fix.safeToApply&&fix.targetAccountId){
+      if(isOwner){
+        btns.push('<button type="button" class="btn btn-primary btn-sm" onclick="customerQrResetReservation('+Number(fix.targetAccountId)+',\''+context+'\')">'+esc(fix.label||'Clear stalled reservation')+'</button>');
+      } else {
+        btns.push('<span style="font-size:12px;color:var(--text-2)">Owner login required to apply this fix.</span>');
+      }
+    }
+    btns.push('<button type="button" class="btn btn-secondary btn-sm" onclick="customerQrRecheck('+Number(accountId)+',\''+context+'\')">Re-verify with Square</button>');
+    return btns.join(' ');
+  }
+  async function customerQrRecheck(accountId,context){
+    try{
+      var r=await api('/api/staff/customer-qr/cases/'+encodeURIComponent(accountId)+'/recheck',{method:'POST'});
+      var d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not re-verify with Square');
+      toast(d.message||'Re-verified with Square',d.resolved?'success':'info');
+      if(context==='account'&&ca.id)await loadAccount(ca.id,{kind:d.resolved?'ok':'info',html:esc(d.message||'QR status re-verified.')});
+      else await loadCustomerQrReview();
+    }catch(e){
+      toast(e.message||'Could not re-verify with Square','error');
+    }
+  }
+  window.customerQrRecheck=customerQrRecheck;
+  async function customerQrUnlinkDuplicate(targetAccountId,context){
+    var reason=window.prompt('Enter a short reason for removing the duplicate Square link from Account #'+targetAccountId+':','Confirmed duplicate unverified account; keeping active member account link');
+    if(!reason||!reason.trim())return;
+    if(!window.confirm('Remove the duplicate Square link from Account #'+targetAccountId+'? The active member account and its QR code will stay untouched.'))return;
+    try{
+      var r=await api('/api/staff/customer-qr/cases/'+encodeURIComponent(targetAccountId)+'/unlink-duplicate',{method:'POST',body:JSON.stringify({confirmed:true,reason:reason.trim()})});
+      var d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not unlink duplicate Square link');
+      toast(d.message||'Duplicate Square link removed');
+      if(context==='account'&&ca.id)await loadAccount(ca.id,{kind:'ok',html:esc(d.message||'Duplicate Square link removed.')});
+      else await loadCustomerQrReview();
+    }catch(e){
+      toast(e.message||'Could not unlink duplicate Square link','error');
+    }
+  }
+  window.customerQrUnlinkDuplicate=customerQrUnlinkDuplicate;
+  async function customerQrResetReservation(targetAccountId,context){
+    var reason=window.prompt('Enter a short reason for clearing the unsent QR reservation on Account #'+targetAccountId+':','Cleared unsent stalled QR reservation so customer can retry setup');
+    if(!reason||!reason.trim())return;
+    if(!window.confirm('Clear the unsent QR reservation on Account #'+targetAccountId+'?'))return;
+    try{
+      var r=await api('/api/staff/customer-qr/cases/'+encodeURIComponent(targetAccountId)+'/reset-reservation',{method:'POST',body:JSON.stringify({confirmed:true,reason:reason.trim()})});
+      var d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.message||'Could not clear reservation');
+      toast(d.message||'Stalled reservation cleared');
+      if(context==='account'&&ca.id)await loadAccount(ca.id,{kind:'ok',html:esc(d.message||'Stalled reservation cleared.')});
+      else await loadCustomerQrReview();
+    }catch(e){
+      toast(e.message||'Could not clear reservation','error');
+    }
+  }
+  window.customerQrResetReservation=customerQrResetReservation;
   function renderCustomerQrReview(){
     var box=el('customerQrReviewContent');if(!box)return;
     var rows=_customerQrReview.cases||[];
@@ -13488,13 +13560,19 @@
     box.innerHTML=rows.map(function(row){
       var info=_customerQrIssueText[row.issue]||_customerQrIssueText.square_unavailable;
       var related=(row.relatedAccountIds||[]).map(Number).filter(function(id){return Number.isSafeInteger(id)&&id>0;});
+      var reasonText=row.reason||info.detail;
+      var fix=row.suggestedFix||null;
+      var relButtons=related.map(function(id){return customerQrAccountButton(id);}).join(' ');
       return '<article class="ca-card" style="margin-bottom:12px" data-testid="customer-qr-review-'+Number(row.accountId)+'">'+
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">'+
           '<div style="min-width:220px;flex:1"><div style="font-size:15px;font-weight:700;color:var(--text)">'+esc(info.title)+'</div>'+
             '<div style="font-size:12px;color:var(--text-2);margin-top:5px">Customer account #'+Number(row.accountId)+(related.length?' · related accounts '+related.map(function(id){return '#'+id;}).join(', '):'')+'</div>'+
-          '</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+customerQrAccountButton(row.accountId)+'</div>'+
-        '</div><p style="font-size:13px;line-height:1.55;color:var(--text-2);margin:12px 0 7px">'+esc(info.detail)+'</p>'+
-        '<div style="font-size:12px;line-height:1.55;color:var(--text)"><strong>Next step:</strong> '+esc(info.next)+'</div>'+
+            (row.accountSummary?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+renderCustomerQrFactChips(row.accountSummary)+'</div>':'')+
+          '</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+customerQrAccountButton(row.accountId)+(relButtons?' '+relButtons:'')+'</div>'+
+        '</div>'+
+        '<p style="font-size:13px;line-height:1.55;color:var(--text);margin:12px 0 8px"><strong>Reason:</strong> '+esc(reasonText)+'</p>'+
+        '<div style="font-size:12px;line-height:1.55;color:var(--text-2);margin-bottom:12px"><strong>Solution:</strong> '+esc(fix&&fix.description?fix.description:info.next)+'</div>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+renderCustomerQrFixActions(row.accountId,fix,'review')+'</div>'+
       '</article>';
     }).join('')+(_customerQrReview.hasMore?
       '<div style="text-align:center;padding:8px"><button type="button" class="btn btn-secondary" onclick="loadMoreCustomerQrReview()" '+(_customerQrReview.loading?'disabled':'')+'>Load more cases</button></div>':'');
@@ -15169,6 +15247,7 @@
     let h='<div class="ca-hero"><span class="ca-av" aria-hidden="true">'+esc(ini(c.name))+'</span><div style="min-width:0;position:relative;z-index:1"><div class="ca-hero-name">'+esc(c.name||'Unnamed customer')+'</div><div class="ca-hero-meta"><span>'+esc(c.email||'No email')+'</span><span>'+esc(c.phone||'No phone')+'</span><span>Customer since '+d(c.createdAt)+'</span><span>ID '+Number(c.id)+'</span></div></div>'+
       '<div class="ca-hero-actions"><button class="btn btn-sm" type="button" id="caRefreshBtn">Refresh</button>'+(mgr&&c.email?'<button class="btn btn-sm" type="button" id="caResetBtn">Reset password</button>':'')+'</div></div>';
     if(flash)h+='<div class="ca-notice '+flash.kind+'" role="status">'+flash.html+'</div>';
+    h+=renderCustomerQrCard(a);
     h+=renderMembership(a);
     h+=renderHistory(a);
     if(a.linking&&a.linking.message)h+='<div class="ca-notice info">'+esc(a.linking.message)+'</div>';
@@ -15209,6 +15288,31 @@
         await loadAccount(ca.id,{kind:'ok',html:esc(c.kind)+' #'+Number(c.id)+' linked. Account refreshed.'});
       }catch(e){show('Not linked: '+e.message);b.disabled=false;b.textContent='Link record'}
     });
+  }
+
+  function renderCustomerQrCard(a){
+    const q=a&&a.qrStatus;
+    if(!q)return '';
+    const pillClass=q.state==='active'?'pill-green':q.state==='needs_review'?'pill-red':q.state==='unverified'?'pill-amber':'pill-gray';
+    const pillLabel=q.state==='active'?'QR Active':q.state==='needs_review'?'Needs Review':q.state==='unverified'?'Email Unverified':'Not Set Up';
+    const rel=(q.relatedAccountIds||[]).map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
+    let h='<div class="ca-card"><div class="ca-card-hd"><div class="ca-card-title">Customer QR code</div><span class="pill '+pillClass+'">'+esc(pillLabel)+'</span></div>';
+    h+='<div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px">'+esc(q.headline)+'</div>';
+    h+='<p style="font-size:13px;line-height:1.55;color:var(--text-2);margin:0 0 10px"><strong>Reason:</strong> '+esc(q.reason)+'</p>';
+    if(q.accountSummary){
+      h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+renderCustomerQrFactChips(q.accountSummary)+'</div>';
+    }
+    if(rel.length){
+      h+='<div style="font-size:12px;color:var(--text-2);margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Conflicting account(s):</span>'+rel.map(id=>customerQrAccountButton(id)).join(' ')+'</div>';
+    }
+    if(q.suggestedFix){
+      h+='<div class="ca-notice '+(q.state==='needs_review'?'warn':'info')+'" style="margin:0 0 10px"><strong>Solution:</strong> '+esc(q.suggestedFix.description)+'</div>';
+    }
+    if(q.state==='needs_review'||q.suggestedFix){
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+renderCustomerQrFixActions(a.customer.id,q.suggestedFix,'account')+'</div>';
+    }
+    h+='</div>';
+    return h;
   }
 
   function renderMembership(a){

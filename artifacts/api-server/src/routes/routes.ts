@@ -31,7 +31,12 @@ import { birthdayError } from "../customer-birthday";
 import { notifyMembershipPaymentFailure } from "../membership-failure-notifications";
 import { alignBillingStart, billingState, recordBillingTerms, migrationOffer, prepareMigrationOffer, migrationBillingStart, membershipSignupGuard, reconcileScheduledMembership, registerMembershipBilling, syncPaidMembershipGroups } from "../membership-billing";
 import { registerCustomerTillCode } from "../customer-till-code";
-import { listCustomerTillReviewCases } from "../customer-till-review";
+import {
+  listCustomerTillReviewCases,
+  recheckCustomerTillCase,
+  resetStalledCustomerQrReservation,
+  unlinkDuplicateCustomerSquareLink,
+} from "../customer-till-review";
 import { registerCustomerWalletPass } from "../wallet/customer-pass";
 import { queueWalletMembershipRefresh } from "../wallet/update-store";
 import { processSquareMembershipEvent, processMembershipPosPayment, refreshExternalSquareMembership, registerSquareMembershipSync, recordLegacyMembershipPayment, validatePosMapping } from "../membership-square-sync";
@@ -2628,6 +2633,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch {
       logger.warn("Manager customer QR review list could not be loaded");
       res.status(503).json({ message: "Customer QR review is temporarily unavailable." });
+    }
+  });
+
+  app.post("/api/staff/customer-qr/cases/:accountId/recheck", staffAuth, managerAuth, async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const accountId = Number(req.params.accountId);
+    if (!Number.isSafeInteger(accountId) || accountId < 1) {
+      res.status(400).json({ message: "Invalid customer account ID." });
+      return;
+    }
+    try {
+      const role = (req as any).staffRole ?? "manager";
+      res.json(await recheckCustomerTillCase(accountId, role));
+    } catch (err: any) {
+      const status = typeof err?.status === "number" ? err.status : 503;
+      res.status(status).json({ message: err?.message || "Could not re-verify customer QR status." });
+    }
+  });
+
+  app.post("/api/staff/customer-qr/cases/:accountId/unlink-duplicate", staffAuth, ownerAuth, async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const accountId = Number(req.params.accountId);
+    const { confirmed, reason } = req.body ?? {};
+    if (!Number.isSafeInteger(accountId) || accountId < 1 || confirmed !== true || typeof reason !== "string" || !reason.trim()) {
+      res.status(400).json({ message: "Confirm the unlink action and enter a short reason." });
+      return;
+    }
+    try {
+      const staffUsername = (req as any).staffUsername ?? "owner";
+      res.json(await unlinkDuplicateCustomerSquareLink(accountId, staffUsername, reason));
+    } catch (err: any) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      res.status(status).json({ message: err?.message || "Could not unlink duplicate Square profile." });
+    }
+  });
+
+  app.post("/api/staff/customer-qr/cases/:accountId/reset-reservation", staffAuth, ownerAuth, async (req, res): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const accountId = Number(req.params.accountId);
+    const { confirmed, reason } = req.body ?? {};
+    if (!Number.isSafeInteger(accountId) || accountId < 1 || confirmed !== true || typeof reason !== "string" || !reason.trim()) {
+      res.status(400).json({ message: "Confirm the reset action and enter a short reason." });
+      return;
+    }
+    try {
+      const staffUsername = (req as any).staffUsername ?? "owner";
+      res.json(await resetStalledCustomerQrReservation(accountId, staffUsername, reason));
+    } catch (err: any) {
+      const status = typeof err?.status === "number" ? err.status : 500;
+      res.status(status).json({ message: err?.message || "Could not clear stalled QR reservation." });
     }
   });
 
