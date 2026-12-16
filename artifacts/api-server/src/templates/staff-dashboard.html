@@ -3872,7 +3872,10 @@
 <script>
 (function(){
   'use strict';
-  const TOKEN_KEY='staffToken147';
+  const SESSION_KEY='staffSession147';
+  // Immediately wipe any legacy bearer token left in localStorage from before
+  // web sessions moved to HttpOnly cookies.
+  try{localStorage.removeItem('staffToken147');}catch(_){}
   let state={role:'staff',username:null,displayName:null,currentDate:todayStr(),bookings:[],upcomingDates:[],upcomingFetchedAt:0,msgFilter:'all',tableFilter:'all',searchQ:''};
   let editingId=null,currentMsgId=null;
 
@@ -3882,10 +3885,10 @@
   function esc(s){const d=document.createElement('div');d.textContent=s??'';return d.innerHTML}
   function escHtml(s){return esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
   function el(id){return document.getElementById(id)}
-  function getToken(){return localStorage.getItem(TOKEN_KEY)}
-  function setToken(t){localStorage.setItem(TOKEN_KEY,t)}
-  function clearToken(){localStorage.removeItem(TOKEN_KEY)}
-  const staffIdle=window.installStaffIdle({getToken:getToken,clearToken:clearToken});
+  function getToken(){return localStorage.getItem(SESSION_KEY)}
+  function setToken(t){localStorage.setItem(SESSION_KEY,t)}
+  function clearToken(){localStorage.removeItem(SESSION_KEY)}
+  const staffIdle=window.installStaffIdle({getToken:getToken,clearToken:clearToken,useCookie:true,sessionKey:SESSION_KEY});
   function formatDateLabel(s){const d=new Date(s+'T12:00:00');return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]+', '+d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getFullYear()}
   function formatDateTime(s){try{return new Date(s).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Europe/London'})}catch{return s}}
   function formatRelativeTime(value){
@@ -3978,8 +3981,7 @@
     opts=opts||{};
     opts.headers=opts.headers||{};
     opts.headers['Content-Type']='application/json';
-    const tok=getToken();
-    if(tok)opts.headers['Authorization']='Bearer '+tok;
+    opts.credentials='same-origin';
     const r=await fetch(url,opts);
     if(r.status===401){clearToken();showLogin();throw new Error('Session expired')}
     // 403 with `mustChangePassword: true` is the server telling us this
@@ -4077,10 +4079,10 @@
         // shortcut was removed). The credential field is sent as `pin` for
         // backward compat — the server accepts a PIN or password under that key.
         const body={username,pin,client:'staff-web'};
-        const r=await fetch('/api/staff/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const r=await fetch('/api/staff/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         const d=await r.json();
         if(!r.ok){el('loginError').textContent=d.message||'Login failed';return}
-        setToken(d.token);
+        setToken('cookie-'+Date.now());
         staffIdle.start(d.idleExpiresAt,d.serverNow);
         state.role=d.role||'staff';
         state.username=d.username||username;
@@ -15459,12 +15461,23 @@
 })();
   /* Initialise after the account module has registered its handlers. */
   updateDateUI();
-  if(getToken()){bootApp()}else{
+  (async function initStaffSession(){
+    try{
+      const r=await fetch('/api/staff/verify',{credentials:'same-origin',headers:{'X-Staff-Client':'web'}});
+      if(r.ok){
+        const d=await r.json();
+        if(!getToken())setToken('cookie-'+Date.now());
+        if(d.idleExpiresAt&&d.serverNow)staffIdle.start(d.idleExpiresAt,d.serverNow);
+        bootApp();
+        return;
+      }
+    }catch(_){}
+    clearToken();
     showLogin();
     if(new URLSearchParams(window.location.search).get('signedOut')==='idle'){
       el('loginError').textContent='You were signed out after 15 minutes of inactivity. Unsaved changes were not saved.';
     }
-  }
+  })();
 })();
 </script>
 </body>

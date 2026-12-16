@@ -3,10 +3,16 @@
   'use strict';
   window.installStaffIdle = function (options) {
     const key = 'staffIdle147';
+    const useCookie = !!(options && options.useCookie);
+    const sessionKey = (options && options.sessionKey) || (useCookie ? 'staffSession147' : 'staffToken147');
     const nativeFetch = window.fetch.bind(window);
     let token = null, deadline = 0, stopped = false, pending = null, inFlight = false;
     let lastSent = 0, lastHuman = 0, warning = null, warningText = null;
     let aborter = new AbortController();
+
+    function isPublicAuthPath(pathname) {
+      return pathname === '/api/staff/login' || pathname === '/api/staff/register' || pathname === '/api/staff/logout';
+    }
 
     function readShared() {
       try {
@@ -34,7 +40,10 @@
       document.body.appendChild(message);
       document.documentElement.style.visibility = 'visible';
       if (oldToken && revoke !== false) {
-        nativeFetch('/api/staff/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + oldToken }, keepalive: true }).catch(function () {});
+        const logoutInit = useCookie
+          ? { method: 'POST', credentials: 'same-origin', keepalive: true }
+          : { method: 'POST', headers: { Authorization: 'Bearer ' + oldToken }, keepalive: true };
+        nativeFetch('/api/staff/logout', logoutInit).catch(function () {});
       }
       window.location.replace(window.location.pathname + '?signedOut=' + (reason === 'idle' ? 'idle' : 'session'));
     }
@@ -75,8 +84,13 @@
       if (elapsedMs > 15_000) return; // no queued heartbeat while a device sleeps
       inFlight = true; lastSent = Date.now();
       try {
+        const headers = useCookie
+          ? { 'Content-Type': 'application/json' }
+          : { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
         const response = await window.fetch('/api/staff/activity', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          method: 'POST',
+          headers: headers,
+          credentials: useCookie ? 'same-origin' : undefined,
           body: JSON.stringify({ elapsedMs: elapsedMs }),
         });
         if (!response.ok && warningText) warningText.textContent = 'Unable to extend your session. Try Stay signed in again before the timeout.';
@@ -121,13 +135,25 @@
       const headers = new Headers(init && init.headers || (input instanceof Request ? input.headers : undefined));
       const auth = headers.get('Authorization');
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      const protectedRequest = url.origin === window.location.origin && auth && auth.startsWith('Bearer ');
-      const requestToken = protectedRequest ? auth.slice(7) : null;
+      const sameOriginApi = url.origin === window.location.origin && url.pathname.startsWith('/api/') && !isPublicAuthPath(url.pathname);
+      const protectedRequest = useCookie
+        ? (sameOriginApi && !!token)
+        : (url.origin === window.location.origin && !!auth && auth.startsWith('Bearer '));
+      const requestToken = useCookie ? token : (protectedRequest ? auth.slice(7) : null);
+      if (useCookie && sameOriginApi) {
+        // Never send a local marker string as a Bearer token; the browser
+        // attaches the HttpOnly staff_session_147 cookie automatically.
+        if (auth && auth.startsWith('Bearer cookie-')) headers.delete('Authorization');
+      }
       if (protectedRequest) {
         if (!valid() || requestToken !== token) throw new Error('Session expired');
         headers.set('X-Staff-Client', 'web');
         const signal = init && init.signal || (input instanceof Request ? input.signal : undefined);
-        init = Object.assign({}, init, { headers: headers, signal: signal && AbortSignal.any ? AbortSignal.any([signal, aborter.signal]) : aborter.signal });
+        init = Object.assign({}, init, {
+          headers: headers,
+          credentials: useCookie ? 'same-origin' : (init && init.credentials),
+          signal: signal && AbortSignal.any ? AbortSignal.any([signal, aborter.signal]) : aborter.signal,
+        });
       }
       const response = await nativeFetch(input, init);
       if (protectedRequest) {
@@ -146,7 +172,7 @@
       document.addEventListener(name, activity, { passive: true, capture: true });
     });
     window.addEventListener('storage', function (event) {
-      if (event.key === key || event.key === 'staffToken147') check();
+      if (event.key === key || event.key === sessionKey || event.key === 'staffToken147') check();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden' && token) document.documentElement.style.visibility = 'hidden';

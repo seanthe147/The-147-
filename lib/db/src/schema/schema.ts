@@ -323,6 +323,22 @@ export const teyaPaymentRequests = pgTable("teya_payment_requests", {
 export type TeyaPaymentRequest = typeof teyaPaymentRequests.$inferSelect;
 export type InsertTeyaPaymentRequest = typeof teyaPaymentRequests.$inferInsert;
 
+/**
+ * Durable brute-force login lockouts shared across restarts and autoscale
+ * instances. Keyed by `<scope>:<sha256(ip)>` so raw IPs are not stored.
+ */
+export const loginLockouts = pgTable("login_lockouts", {
+  key: text("key").primaryKey(),
+  attempts: integer("attempts").notNull().default(0),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).defaultNow().notNull(),
+  blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index("login_lockouts_updated_at_idx").on(table.updatedAt),
+]);
+
+export type LoginLockout = typeof loginLockouts.$inferSelect;
+
 export const marketingPages = pgTable("marketing_pages", {
   slug: text("slug").primaryKey(),
   title: text("title").notNull(),

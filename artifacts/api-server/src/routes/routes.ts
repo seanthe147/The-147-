@@ -46,6 +46,12 @@ import { publicMembershipPlans, renderPublicMembershipPlans, membershipPlanJson 
 import { addCalendarMonths, billingPeriodEnd, minimumTermMonths, snookerRateDiscountPercent, squareCadenceForPlan, validDate, variationForFrequency } from "../membership-billing-policy";
 import * as teya from "../teya";
 import { createTeyaReconciler } from "../teya-reconciliation";
+import { loginLockout } from "../login-lockout";
+import {
+  clearStaffSessionCookie,
+  extractStaffSessionToken,
+  setStaffSessionCookie,
+} from "../staff-cookie";
 import { buildReorderPayload, type ReorderMenuItem, type ReorderRawItem } from "../reorder-matching";
 import {
   isValidExpoPushToken,
@@ -1230,23 +1236,27 @@ function attachStaffActionAudit(req: Request, res: Response): void {
 }
 
 export async function staffAuth(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  const { token, viaCookie } = extractStaffSessionToken(req);
+  if (!token) {
     return res.status(401).json({ message: "Authentication required" });
   }
-  const token = authHeader.slice(7);
   if (token.length < 32 || token.length > 128) {
+    if (viaCookie) clearStaffSessionCookie(res, req);
     return res.status(401).json({ message: "Invalid session" });
   }
   const session = await storage.validateStaffSession(token);
   if (!session) {
+    if (viaCookie) clearStaffSessionCookie(res, req);
     return res.status(401).json({ message: "Invalid or expired session" });
   }
   // Existing website logins must authenticate again to receive an idle-limited
   // token. Never convert a native session merely because a caller sent a header.
-  if (req.headers["x-staff-client"] === "web" && !session.idleExpiresAt) {
+  if ((req.headers["x-staff-client"] === "web" || viaCookie) && !session.idleExpiresAt) {
+    if (viaCookie) clearStaffSessionCookie(res, req);
     return res.status(401).json({ message: "Please sign in again to use the staff website." });
   }
+  (req as any).staffToken = token;
+  (req as any).staffIdleExpiresAt = session.idleExpiresAt ? session.idleExpiresAt.toISOString() : null;
   if (session.idleExpiresAt) {
     res.setHeader("X-Staff-Idle-Expires-At", session.idleExpiresAt.toISOString());
     res.setHeader("X-Staff-Server-Time", new Date().toISOString());
@@ -1258,14 +1268,17 @@ export async function staffAuth(req: Request, res: Response, next: NextFunction)
     // staff are kicked out immediately rather than waiting for token expiry.
     if (!user) {
       await storage.invalidateStaffSession(token).catch(() => undefined);
+      if (viaCookie) clearStaffSessionCookie(res, req);
       return res.status(401).json({ message: "Account no longer exists" });
     }
     if (user.active === false) {
       await storage.invalidateStaffSessionsByUserId(user.id).catch(() => undefined);
+      if (viaCookie) clearStaffSessionCookie(res, req);
       return res.status(401).json({ message: "Account is locked" });
     }
     if (user.approvalStatus === "rejected" || user.approvalStatus === "pending") {
       await storage.invalidateStaffSessionsByUserId(user.id).catch(() => undefined);
+      if (viaCookie) clearStaffSessionCookie(res, req);
       return res.status(401).json({ message: "Account is not approved" });
     }
     // Block sessions that still require a forced password change from reaching
@@ -1879,7 +1892,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/staff/login", async (req, res) => {
     const clientIp = getClientIp(req);
-    const rateCheck = checkLoginRateLimit(clientIp);
+    const rateCheck = await loginLockout.check("staff", clientIp);
     if (!rateCheck.allowed) {
       res.setHeader("Retry-After", String(rateCheck.retryAfter));
       return res.status(429).json({
@@ -1904,14 +1917,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // manager bearer token. Manager access is now only granted to real
     // approved manager/owner accounts that authenticate by username.
     if (!username || typeof username !== "string" || username.trim().length === 0) {
-      recordFailedLogin(clientIp);
+      await loginLockout.recordFailure("staff", clientIp);
       return res.status(400).json({ message: "Username and password are required" });
     }
 
     {
       const staffUser = await storage.getStaffUserByUsername(username.trim());
       if (!staffUser || !staffUser.active) {
-        recordFailedLogin(clientIp);
+        await loginLockout.recordFailure("staff", clientIp);
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
@@ -1968,16 +1981,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (!authed) {
-        recordFailedLogin(clientIp);
+        await loginLockout.recordFailure("staff", clientIp);
         return res.status(401).json({ message: "Invalid credentials" });
       }
 
-      clearFailedLogins(clientIp);
+      await loginLockout.clear("staff", clientIp);
       const token = randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const session = await storage.createStaffSession(token, expiresAt, staffUser.id, staffUser.username, req.body.client === "staff-web");
+      const isWebPortal = req.body.client === "staff-web";
+      const session = await storage.createStaffSession(token, expiresAt, staffUser.id, staffUser.username, isWebPortal);
+      if (isWebPortal) {
+        setStaffSessionCookie(res, req, session.token, session.expiresAt);
+      }
       return res.json({
-        token: session.token,
+        ...(isWebPortal ? { cookieAuth: true } : { token: session.token }),
         expiresAt: session.expiresAt,
         idleExpiresAt: session.idleExpiresAt,
         serverNow: new Date().toISOString(),
@@ -1990,10 +2007,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/staff/logout", async (req, res) => {
-    const authHeader = req.headers.authorization;
-    if (authHeader?.startsWith("Bearer ")) {
-      await storage.invalidateStaffSession(authHeader.slice(7));
+    const { token } = extractStaffSessionToken(req);
+    if (token) {
+      await storage.invalidateStaffSession(token);
     }
+    clearStaffSessionCookie(res, req);
     res.status(204).send();
   });
 
@@ -2002,7 +2020,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (typeof elapsed !== "number" || !Number.isFinite(elapsed) || elapsed < 0 || elapsed > 15_000) {
       return res.status(400).json({ message: "Invalid activity interval" });
     }
-    const session = await storage.recordStaffWebActivity(req.headers.authorization!.slice(7), elapsed);
+    const staffToken = (req as any).staffToken as string;
+    const session = await storage.recordStaffWebActivity(staffToken, elapsed);
     if (!session?.idleExpiresAt) return res.status(401).json({ message: "Session expired. Please sign in again." });
     res.setHeader("X-Staff-Idle-Expires-At", session.idleExpiresAt.toISOString());
     res.setHeader("X-Staff-Server-Time", new Date().toISOString());
@@ -2020,6 +2039,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // over from the prior login response.
       displayName: staffUser?.displayName || null,
       mustChangePassword: staffUser ? (staffUser.mustChangePassword === true) : false,
+      idleExpiresAt: (req as any).staffIdleExpiresAt || null,
+      serverNow: new Date().toISOString(),
     });
   });
 
@@ -2079,8 +2100,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Self-initiated rotation: revoke every OTHER session for this user so a
     // forgotten device or stolen token cannot survive the change. The token
     // making this request stays valid — the user remains signed in.
-    const currentToken = req.headers.authorization?.startsWith("Bearer ")
-      ? req.headers.authorization.slice(7) : undefined;
+    const currentToken = (req as any).staffToken as string | undefined;
     await storage.invalidateStaffSessionsByUserId(staffUser.id, currentToken).catch(() => undefined);
     res.json({ message: "PIN changed successfully" });
   });
@@ -2144,8 +2164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Self-initiated rotation: revoke every OTHER session for this user. The
     // bearer token making this request is preserved so the user stays signed
     // in after the change.
-    const currentToken = req.headers.authorization?.startsWith("Bearer ")
-      ? req.headers.authorization.slice(7) : undefined;
+    const currentToken = (req as any).staffToken as string | undefined;
     await storage.invalidateStaffSessionsByUserId(staffUser.id, currentToken).catch(() => undefined);
     res.json({ message: "Password updated successfully" });
   });
@@ -11620,7 +11639,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
 
   app.post("/api/customers/login", async (req, res) => {
     const clientIp = getClientIp(req);
-    const rateCheck = checkCustomerRateLimit(clientIp);
+    const rateCheck = await loginLockout.check("customer", clientIp);
     if (!rateCheck.allowed) {
       res.setHeader("Retry-After", String(rateCheck.retryAfter));
       return res.status(429).json({ message: "Too many attempts. Please try again later." });
@@ -11632,12 +11651,12 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
     try {
       const customer = await storage.getCustomerByEmail(email);
       if (!customer) {
-        recordCustomerLoginFailure(clientIp);
+        await loginLockout.recordFailure("customer", clientIp);
         return res.status(401).json({ message: "Invalid email or password" });
       }
       const [salt, storedHash] = customer.passwordHash.split(":");
       if (!salt || !storedHash || !await verifyPin(password, storedHash, salt)) {
-        recordCustomerLoginFailure(clientIp);
+        await loginLockout.recordFailure("customer", clientIp);
         return res.status(401).json({ message: "Invalid email or password" });
       }
       if (customer.expiresAt && customer.expiresAt.getTime() < Date.now()) {
@@ -11649,6 +11668,7 @@ h1{color:#d4a843;font-size:28px;margin:0 0 12px;}p{color:rgba(255,255,255,0.7);l
           message: "Please verify your email address before signing in.",
         });
       }
+      await loginLockout.clear("customer", clientIp);
       const token = randomBytes(48).toString("hex");
       const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
       await storage.createCustomerSession(token, customer.id, expiresAt);

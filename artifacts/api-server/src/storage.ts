@@ -495,6 +495,20 @@ export async function runStartupMigrations() {
         ON teya_payment_requests (app_order_id);
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS login_lockouts (
+        key TEXT PRIMARY KEY,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        blocked_until TIMESTAMPTZ,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS login_lockouts_updated_at_idx
+        ON login_lockouts (updated_at);
+    `);
+
     // Generic staff action log — catch-all audit trail of every state-changing
     // API call made by an authenticated staff/manager session. Captured by the
     // staffAuth middleware so coverage is uniform across all endpoints.

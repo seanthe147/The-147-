@@ -94,3 +94,47 @@ test("a response arriving after expiry is rejected before it can repopulate the 
   assert.equal(h.scrubbed(),true);
   assert.equal(h.data.has("staffToken147"),false);
 });
+
+test("cookie mode authenticates with credentials same-origin without storing or sending a Bearer token", async () => {
+  let now = 1_800_000_000_000, scrubbed = false;
+  const listeners: Record<string, Function> = {}, intervals: Function[] = [];
+  const data = new Map([
+    ["staffSession147", "cookie-123"],
+    ["staffIdle147", JSON.stringify({ token: "cookie-123", deadline: now + 900_000 })],
+  ]);
+  const requests: any[] = [], redirects: string[] = [];
+  const dialog: any = { open: false, style: {}, setAttribute() {}, querySelector() { return { textContent: "", addEventListener() {} }; }, addEventListener() {}, showModal() { this.open = true; }, close() { this.open = false; } };
+  const doc: any = { visibilityState: "visible", documentElement: { style: {} }, body: { replaceChildren() { scrubbed = true; }, appendChild() {} }, createElement: () => dialog, addEventListener: (n: string, fn: Function) => { listeners[n] = fn; } };
+  const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) };
+  const win: any = {
+    location: { href: "https://test.test/staff", origin: "https://test.test", pathname: "/staff", replace: (s: string) => redirects.push(s) },
+    addEventListener: (n: string, fn: Function) => { listeners[n] = fn; },
+    fetch: async (input: any, init: any) => {
+      requests.push({ input, init });
+      return new Response("{}", { headers: String(input).endsWith("/activity") ? { "X-Staff-Idle-Expires-At": new Date(now + 900_000).toISOString(), "X-Staff-Server-Time": new Date(now).toISOString() } : {} });
+    },
+  };
+  const context = vm.createContext({
+    window: win, document: doc, localStorage, Date: { now: () => now, parse: Date.parse },
+    Headers, Request, Response, URL, AbortController, AbortSignal,
+    setInterval: (fn: Function) => intervals.push(fn), setTimeout: () => 0, clearTimeout: () => {},
+  });
+  vm.runInContext(code, context);
+  win.installStaffIdle({
+    getToken: () => localStorage.getItem("staffSession147"),
+    clearToken: () => localStorage.removeItem("staffSession147"),
+    useCookie: true,
+    sessionKey: "staffSession147",
+  });
+
+  await win.fetch("/api/bookings", { headers: { Authorization: "Bearer cookie-123" } });
+  assert.equal(requests[0].init.credentials, "same-origin");
+  assert.equal(requests[0].init.headers.get("X-Staff-Client"), "web");
+  assert.equal(requests[0].init.headers.get("Authorization"), null, "cookie mode must strip dummy Bearer header");
+
+  now += 901_000;
+  intervals.forEach(fn => fn());
+  assert.equal(scrubbed, true);
+  assert.equal(requests[1].input, "/api/staff/logout");
+  assert.equal(requests[1].init.credentials, "same-origin");
+});
