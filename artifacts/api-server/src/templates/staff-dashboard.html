@@ -2901,6 +2901,23 @@
 
       <div class="page" id="pageSettings">
         <div class="page-body">
+          <!-- Seasonal app effects — managers & owners -->
+          <div class="settings-section" id="seasonalEffectsSection">
+            <div class="settings-title">Customer App — Seasonal Effects</div>
+            <div class="settings-desc">
+              Turn the animated snowing background on or off across the customer mobile app remotely — no App Store update required once v2.8.17 is installed.
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
+              <div>
+                <div style="font-weight:600;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px">
+                  Snowing Background
+                  <span id="snowfallStatusBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--green-light);color:var(--green)">ON</span>
+                </div>
+                <div id="snowfallStatusNote" style="font-size:12px;color:var(--text-2);margin-top:3px">Customers on v2.8.17+ see drifting snow automatically (hidden if Reduce Motion is enabled on their phone).</div>
+              </div>
+              <button type="button" class="btn btn-secondary" id="snowfallToggleBtn" onclick="toggleSnowfallSetting()">Turn Off</button>
+            </div>
+          </div>
           <!-- Data backup — owner only, populated by loadBackupPanel() -->
           <div class="settings-section" id="backupSection" style="display:none">
             <div class="settings-title">Data Backup</div>
@@ -4452,7 +4469,7 @@
     if(page==='comms'){switchCommsTab('notices');loadNotices();loadPopups();}
     if(page==='staff')loadStaff();
     if(page==='memberships')loadMemberships();
-    if(page==='settings'&&state.role==='owner')loadBackupPanel();
+    if(page==='settings'){loadSnowfallSetting();if(state.role==='owner')loadBackupPanel();}
     if(page==='loyaltygame')loadGamePanel();
     if(page==='venuerewards')loadVenueRewards();
     if(page==='menu'){switchMenuTab('orders');loadOrders();loadOrderingSchedule();}
@@ -4876,6 +4893,53 @@
       bar.innerHTML=fixtureFeedWarningHtml();
       bar.style.display='';
       scheduleFixturesRefresh([],5*60*1000);
+    }
+  }
+
+  /* ── Seasonal Effects (Settings tab, managers & owners) ── */
+  let _snowfallEnabled=true;
+  function renderSnowfallSettingUI(){
+    const badge=el('snowfallStatusBadge');
+    const btn=el('snowfallToggleBtn');
+    const note=el('snowfallStatusNote');
+    if(!badge||!btn)return;
+    badge.textContent=_snowfallEnabled?'ON':'OFF';
+    badge.style.background=_snowfallEnabled?'var(--green-light)':'var(--surface-2, rgba(148,163,184,0.18))';
+    badge.style.color=_snowfallEnabled?'var(--green)':'var(--text-2)';
+    btn.textContent=_snowfallEnabled?'Turn Off':'Turn On';
+    btn.className=_snowfallEnabled?'btn btn-secondary':'btn btn-primary';
+    if(note){
+      note.textContent=_snowfallEnabled
+        ?'Customers on v2.8.17+ see drifting snow automatically (hidden if Reduce Motion is enabled on their phone).'
+        :'Snowing background is currently hidden for all customers.';
+    }
+  }
+  async function loadSnowfallSetting(){
+    try{
+      const r=await fetch('/api/settings/snowfall_enabled',{credentials:'same-origin'});
+      if(!r.ok)return;
+      const d=await r.json();
+      _snowfallEnabled=d.value!=='false';
+      renderSnowfallSettingUI();
+    }catch(_){}
+  }
+  async function toggleSnowfallSetting(){
+    const btn=el('snowfallToggleBtn');
+    const next=!_snowfallEnabled;
+    if(btn)btn.disabled=true;
+    try{
+      const r=await api('/api/settings/snowfall_enabled',{
+        method:'PUT',
+        body:JSON.stringify({value:next?'true':'false'}),
+      });
+      if(!r.ok)throw new Error('Save failed');
+      _snowfallEnabled=next;
+      renderSnowfallSettingUI();
+      toast(next?'Snowing background turned ON':'Snowing background turned OFF');
+    }catch(e){
+      toast(e.message||'Failed to update snowfall setting','error');
+    }finally{
+      if(btn)btn.disabled=false;
     }
   }
 

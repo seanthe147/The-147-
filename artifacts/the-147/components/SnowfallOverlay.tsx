@@ -8,6 +8,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useQuery } from "@tanstack/react-query";
 
 import { snowPalette } from "@/constants/colors";
 import { useAppearance } from "@/contexts/AppearanceContext";
@@ -161,6 +162,12 @@ export function SnowfallOverlay() {
   const { width, height } = useWindowDimensions();
   const { resolvedAppearance } = useAppearance();
   const [reduceMotion, setReduceMotion] = useState(false);
+  const { data: settings } = useQuery<Record<string, string>>({
+    queryKey: ["/api/settings"],
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
 
   useEffect(() => {
     let mounted = true;
@@ -185,8 +192,9 @@ export function SnowfallOverlay() {
     [resolvedAppearance],
   );
   const opacityScale = resolvedAppearance === "light" ? 0.65 : 1;
+  const snowEnabled = settings?.snowfall_enabled !== "false";
 
-  if (reduceMotion || width <= 0 || height <= 0) {
+  if (!snowEnabled || reduceMotion || width <= 0 || height <= 0) {
     return null;
   }
 
