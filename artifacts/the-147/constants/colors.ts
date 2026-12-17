@@ -5,6 +5,11 @@ const BRAND_NAVY = "#132742";
 const BRAND_GOLD = "#D4A843";
 // Scanner contrast must remain fixed regardless of app appearance.
 export const qrPalette = { foreground: "#000000", background: "#FFFFFF" };
+// Subtle theme-aware flake tints for the seasonal snowfall overlay.
+export const snowPalette = {
+  dark: ["#FFFFFF", "#E6F2FF", "#CFE4FF"] as const,
+  light: ["#7AA7D9", "#98BDE6", "#5E8EC7"] as const,
+};
 
 export interface AppPalette {
   scheme: "light" | "dark";

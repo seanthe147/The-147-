@@ -10,7 +10,7 @@ test("customer module shares portal scope and initializes before boot", () => {
   assert.ok(script);
   new vm.Script(script[1]);
   assert.ok(script[1].includes("window.caInitPage=function"), "customer helpers must remain inside portal script");
-  assert.ok(script[1].indexOf("window.caInitPage=function") < script[1].lastIndexOf("if(getToken()){bootApp()}"));
+  assert.ok(script[1].indexOf("window.caInitPage=function") < script[1].lastIndexOf("initStaffSession()"));
 });
 test("customer search input issues authenticated helper request and renders account results", async () => {
   const marker = html.indexOf("/* ── Customer accounts (all approved staff)");

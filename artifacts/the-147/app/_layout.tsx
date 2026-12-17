@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ConsentBanner } from "@/components/ConsentBanner";
+import { SnowfallOverlay } from "@/components/SnowfallOverlay";
 import { TabBarProvider } from "@/contexts/TabBarContext";
 import { CartProvider } from "@/contexts/CartContext";
 import { KioskProvider } from "@/contexts/KioskContext";
@@ -106,6 +107,7 @@ function RootLayoutNav() {
           <Stack.Screen key="order-confirmation" name="order-confirmation" options={{ headerShown: false, presentation: "modal", gestureEnabled: false }} />,
         ]}
       </Stack>
+      <SnowfallOverlay />
       <ConsentBanner />
     </>
   );
