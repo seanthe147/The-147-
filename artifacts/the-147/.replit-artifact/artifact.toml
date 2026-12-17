@@ -19,8 +19,8 @@ localPort = 19289
 run = "pnpm --filter @workspace/the-147 run dev"
 
 [services.production]
-build = [ "pnpm --filter @workspace/the-147", "run", "build" ]
-run = [ "pnpm --filter @workspace/the-147", "run", "serve" ]
+build = [ "pnpm", "--filter", "@workspace/the-147", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/the-147", "run", "serve" ]
 
 [services.env]
 PORT = "19289"
