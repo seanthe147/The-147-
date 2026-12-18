@@ -5,10 +5,36 @@ const BRAND_NAVY = "#132742";
 const BRAND_GOLD = "#D4A843";
 // Scanner contrast must remain fixed regardless of app appearance.
 export const qrPalette = { foreground: "#000000", background: "#FFFFFF" };
-// Subtle theme-aware flake tints for the seasonal snowfall overlay.
-export const snowPalette = {
-  dark: ["#FFFFFF", "#E6F2FF", "#CFE4FF"] as const,
-  light: ["#7AA7D9", "#98BDE6", "#5E8EC7"] as const,
+// Theme-aware particle tints for the remote-controlled seasonal overlay.
+export const seasonalPalettes = {
+  winter: {
+    dark: ["#FFFFFF", "#E6F2FF", "#CFE4FF"] as const,
+    light: ["#7AA7D9", "#98BDE6", "#5E8EC7"] as const,
+  },
+  christmas: {
+    dark: ["#FFFFFF", "#F7D070", "#EF4444", "#E6F2FF"] as const,
+    light: ["#D97706", "#DC2626", "#7AA7D9", "#15803D"] as const,
+  },
+  new_year: {
+    dark: ["#F7D070", "#FFFFFF", "#60A5FA", "#FDE68A"] as const,
+    light: ["#B45309", "#1D4ED8", "#D97706", "#64748B"] as const,
+  },
+  spring: {
+    dark: ["#FBCFE8", "#F9A8D4", "#FDF2F8", "#FDE68A"] as const,
+    light: ["#EC4899", "#F472B6", "#DB2777", "#F59E0B"] as const,
+  },
+  summer: {
+    dark: ["#FDE68A", "#FBBF24", "#FEF3C7", "#F59E0B"] as const,
+    light: ["#D97706", "#F59E0B", "#EA580C", "#EAB308"] as const,
+  },
+  autumn: {
+    dark: ["#F59E0B", "#EA580C", "#DC2626", "#FBBF24"] as const,
+    light: ["#B45309", "#C2410C", "#B91C1C", "#D97706"] as const,
+  },
+  halloween: {
+    dark: ["#F97316", "#A855F7", "#FB923C", "#C084FC"] as const,
+    light: ["#EA580C", "#7E22CE", "#C2410C", "#9333EA"] as const,
+  },
 };
 
 export interface AppPalette {
