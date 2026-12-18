@@ -37,6 +37,74 @@ export const seasonalPalettes = {
   },
 };
 
+export interface SeasonalThemeSpec {
+  heroGradient: readonly [string, string, string];
+  heroImageOverlay: readonly [string, string, string];
+  cardGradient: readonly [string, string];
+  accent: string;
+  border: string;
+  badgeBg: string;
+}
+
+export const seasonalThemes: Record<keyof typeof seasonalPalettes, SeasonalThemeSpec> = {
+  winter: {
+    heroGradient: ["#081529", "#123254", "#2563EB55"],
+    heroImageOverlay: ["transparent", "rgba(12,35,66,0.58)", "rgba(8,21,41,0.92)"],
+    cardGradient: ["#0F2744", "#183C66"],
+    accent: "#93C5FD",
+    border: "rgba(147,197,253,0.45)",
+    badgeBg: "rgba(147,197,253,0.18)",
+  },
+  christmas: {
+    heroGradient: ["#0B2418", "#16422C", "#7F1D1D80"],
+    heroImageOverlay: ["transparent", "rgba(15,48,30,0.62)", "rgba(11,36,24,0.94)"],
+    cardGradient: ["#143B27", "#6B161B"],
+    accent: "#F7D070",
+    border: "rgba(247,208,112,0.58)",
+    badgeBg: "rgba(247,208,112,0.20)",
+  },
+  new_year: {
+    heroGradient: ["#090D1F", "#1B1E3D", "#6B4F1475"],
+    heroImageOverlay: ["transparent", "rgba(20,22,48,0.60)", "rgba(9,13,31,0.94)"],
+    cardGradient: ["#161A36", "#3D2D0E"],
+    accent: "#F7D070",
+    border: "rgba(247,208,112,0.62)",
+    badgeBg: "rgba(247,208,112,0.22)",
+  },
+  spring: {
+    heroGradient: ["#1C1326", "#3B1C3D", "#9D174D55"],
+    heroImageOverlay: ["transparent", "rgba(50,24,52,0.56)", "rgba(28,19,38,0.92)"],
+    cardGradient: ["#34193B", "#5E1F47"],
+    accent: "#F9A8D4",
+    border: "rgba(249,168,212,0.48)",
+    badgeBg: "rgba(249,168,212,0.18)",
+  },
+  summer: {
+    heroGradient: ["#0A2233", "#124559", "#B4530966"],
+    heroImageOverlay: ["transparent", "rgba(16,58,76,0.56)", "rgba(10,34,51,0.92)"],
+    cardGradient: ["#124156", "#6B380B"],
+    accent: "#FBBF24",
+    border: "rgba(251,191,36,0.52)",
+    badgeBg: "rgba(251,191,36,0.20)",
+  },
+  autumn: {
+    heroGradient: ["#22110B", "#4A1C0E", "#B4530966"],
+    heroImageOverlay: ["transparent", "rgba(62,24,12,0.60)", "rgba(34,17,11,0.94)"],
+    cardGradient: ["#43190C", "#7C2D12"],
+    accent: "#F59E0B",
+    border: "rgba(245,158,11,0.52)",
+    badgeBg: "rgba(245,158,11,0.20)",
+  },
+  halloween: {
+    heroGradient: ["#150A26", "#2E1065", "#9A341275"],
+    heroImageOverlay: ["transparent", "rgba(40,14,78,0.62)", "rgba(21,10,38,0.94)"],
+    cardGradient: ["#2B1055", "#6E230E"],
+    accent: "#FB923C",
+    border: "rgba(251,146,60,0.58)",
+    badgeBg: "rgba(251,146,60,0.22)",
+  },
+};
+
 export interface AppPalette {
   scheme: "light" | "dark";
   text: string;

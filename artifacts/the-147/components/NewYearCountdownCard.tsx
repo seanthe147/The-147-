@@ -4,8 +4,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 
-import Colors from "@/constants/colors";
+import Colors, { seasonalThemes } from "@/constants/colors";
 import { useColors } from "@/hooks/useColors";
+import { resolveSeasonalEffect } from "@/components/SeasonalOverlay";
 
 interface CountdownState {
   targetYear: number;
@@ -93,7 +94,14 @@ export function SeasonalMessageBanner() {
   const message = (settings?.seasonal_message || "").trim();
   if (!message) return null;
 
-  const effect = (settings?.seasonal_effect || "winter").trim().toLowerCase();
+  const effect = resolveSeasonalEffect(settings);
+  const theme = effect !== "off" ? seasonalThemes[effect] : null;
+  const accentColor = theme?.accent ?? Colors.brand.gold;
+  const cardColors: readonly [string, string] =
+    theme?.cardGradient ??
+    (colors.scheme === "light"
+      ? [Colors.brand.navy, Colors.brand.blue]
+      : [Colors.brand.navy, Colors.brand.dark]);
   const iconName: keyof typeof Ionicons.glyphMap =
     effect === "christmas"
       ? "gift"
@@ -110,17 +118,21 @@ export function SeasonalMessageBanner() {
   return (
     <View style={styles.messageWrap} testID="seasonal-message-banner">
       <LinearGradient
-        colors={
-          colors.scheme === "light"
-            ? [Colors.brand.navy, Colors.brand.blue]
-            : [Colors.brand.navy, Colors.brand.dark]
-        }
+        colors={cardColors}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.messageCard}
+        style={[
+          styles.messageCard,
+          theme ? { borderColor: theme.border } : null,
+        ]}
       >
-        <View style={styles.messageIconWrap}>
-          <Ionicons name={iconName} size={18} color={Colors.brand.gold} />
+        <View
+          style={[
+            styles.messageIconWrap,
+            theme ? { backgroundColor: theme.badgeBg, borderColor: theme.border } : null,
+          ]}
+        >
+          <Ionicons name={iconName} size={18} color={accentColor} />
         </View>
         <Text style={styles.messageText}>{message}</Text>
       </LinearGradient>

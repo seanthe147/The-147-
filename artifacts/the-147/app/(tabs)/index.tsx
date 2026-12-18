@@ -26,8 +26,9 @@ import { useCustomerGreeting } from "@/hooks/useCustomerGreeting";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useResponsive } from "@/hooks/useResponsive";
 import { getBannerFrame, getBannerPageOffset } from "@/lib/responsive-banner-layout";
-import Colors from "@/constants/colors";
+import Colors, { seasonalThemes } from "@/constants/colors";
 import { useColors } from "@/hooks/useColors";
+import { resolveSeasonalEffect } from "@/components/SeasonalOverlay";
 const baseColors = Colors;
 import type { Event, BannerImage, Offer } from "@workspace/db/schema";
 import { normalizeBannerLinkType, resolveBannerDestination } from "@workspace/db/schema";
@@ -545,13 +546,15 @@ export default function HomeScreen() {
     router.push("/contact");
   }, []);
 
+  const activeSeason = resolveSeasonalEffect(settings);
+  const seasonTheme = activeSeason !== "off" ? seasonalThemes[activeSeason] : null;
   const heroOverlay = (
     <LinearGradient
       pointerEvents="none"
       colors={
         bannerImageUrl
-          ? ["transparent", "rgba(10,22,40,0.55)", "rgba(10,22,40,0.92)"]
-          : [Colors.brand.dark, Colors.brand.navy, Colors.brand.blue + "70"]
+          ? (seasonTheme?.heroImageOverlay ?? ["transparent", "rgba(10,22,40,0.55)", "rgba(10,22,40,0.92)"])
+          : (seasonTheme?.heroGradient ?? [Colors.brand.dark, Colors.brand.navy, Colors.brand.blue + "70"])
       }
       locations={bannerImageUrl ? [0, 0.5, 1] : [0, 0.6, 1]}
       style={StyleSheet.absoluteFill}
