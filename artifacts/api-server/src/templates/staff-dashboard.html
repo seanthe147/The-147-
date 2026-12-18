@@ -843,6 +843,7 @@
       <div id="fixturesAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
       <div class="topbar">
+        <canvas id="staffSeasonalCanvas" aria-hidden="true" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;display:none"></canvas>
         <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Menu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
@@ -856,6 +857,7 @@
           <input type="search" id="globalSearchInput" placeholder="Search…" autocomplete="off" spellcheck="false" />
           <div class="global-search-results" id="globalSearchResults" hidden></div>
         </div>
+        <div id="staffNyCountdownPill" style="display:none;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:linear-gradient(135deg,#0A1628,#132742);border:1px solid rgba(212,168,67,0.55);color:#F7D070;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap"></div>
         <div id="orderingToggleWrap" style="margin-left:auto;display:flex;align-items:center;gap:10px">
           <div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;max-width:240px">
             <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-2)">Online Ordering</span>
@@ -4208,6 +4210,7 @@
       return;
     }
     setupUI();
+    loadSeasonalSettings();
     const isManagerUser=state.role==='manager'||state.role==='owner';
     // Honour an optional URL hash (e.g. #memberships) so external deep-links
     // — like the weekly leftover-membership audit email — can open straight
@@ -4921,8 +4924,149 @@
   ];
   let _seasonalEffect='winter';
   let _nyCountdownEnabled=false;
+  let _seasonalRaf=null;
+  let _seasonalNyTimer=null;
+  let _seasonalParticles=[];
+  let _seasonalActiveMode='off';
+
+  const STAFF_SEASONAL_STYLES={
+    winter:{colors:['#6EA4DE','#8BB9E8','#5289C7','#A8CCF0'],rises:false,shape:'circle',alpha:0.55},
+    christmas:{colors:['#6EA4DE','#D97706','#DC2626','#15803D'],rises:false,shape:'christmas',alpha:0.65},
+    new_year:{colors:['#D97706','#1D4ED8','#B45309','#64748B'],rises:false,shape:'confetti',alpha:0.65},
+    spring:{colors:['#EC4899','#F472B6','#F9A8D4','#F59E0B'],rises:false,shape:'petal',alpha:0.55},
+    summer:{colors:['#F59E0B','#FBBF24','#EA580C','#EAB308'],rises:true,shape:'bokeh',alpha:0.42},
+    autumn:{colors:['#B45309','#C2410C','#B91C1C','#D97706'],rises:false,shape:'leaf',alpha:0.62},
+    halloween:{colors:['#EA580C','#7E22CE','#C2410C','#9333EA'],rises:true,shape:'halloween',alpha:0.58},
+  };
+
+  function applyStaffSeasonalOverlay(effect){
+    const canvas=el('staffSeasonalCanvas');
+    if(!canvas)return;
+    const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(_seasonalRaf){cancelAnimationFrame(_seasonalRaf);_seasonalRaf=null;}
+    if(!effect||effect==='off'||reduced||!STAFF_SEASONAL_STYLES[effect]){
+      _seasonalActiveMode='off';
+      canvas.style.display='none';
+      const ctx=canvas.getContext('2d');
+      if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);
+      return;
+    }
+    _seasonalActiveMode=effect;
+    canvas.style.display='block';
+    const cfg=STAFF_SEASONAL_STYLES[effect];
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    function resize(){
+      canvas.width=Math.floor(window.innerWidth*dpr);
+      canvas.height=Math.floor(window.innerHeight*dpr);
+    }
+    resize();
+    if(!canvas._seasonalResizeBound){
+      canvas._seasonalResizeBound=true;
+      window.addEventListener('resize',()=>{if(_seasonalActiveMode!=='off')resize();});
+    }
+    const W=()=>window.innerWidth;
+    const H=()=>window.innerHeight;
+    _seasonalParticles=Array.from({length:40},(_,i)=>{
+      const layer=i%3;
+      return {
+        x:Math.random()*W(),
+        y:Math.random()*H(),
+        size:layer===0?3+Math.random()*1.8:layer===1?5+Math.random()*2.2:7+Math.random()*2.8,
+        speed:layer===0?0.35+Math.random()*0.25:layer===1?0.65+Math.random()*0.35:1.0+Math.random()*0.45,
+        phase:Math.random()*Math.PI*2,
+        sway:layer===0?0.25:layer===1?0.45:0.7,
+        angle:Math.random()*Math.PI*2,
+        spin:(Math.random()>0.5?1:-1)*(0.01+Math.random()*0.025),
+        color:cfg.colors[i%cfg.colors.length],
+        opacity:(layer===0?0.45:layer===1?0.7:0.95)*cfg.alpha,
+        idx:i,
+      };
+    });
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    function tick(){
+      if(_seasonalActiveMode!==effect)return;
+      const w=W(),h=H();
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,w,h);
+      for(const p of _seasonalParticles){
+        p.phase+=0.018;
+        p.x+=Math.sin(p.phase)*p.sway;
+        p.y+=cfg.rises?-p.speed:p.speed;
+        p.angle+=p.spin;
+        if(cfg.rises&&p.y<-20){p.y=h+20;p.x=Math.random()*w;}
+        else if(!cfg.rises&&p.y>h+20){p.y=-20;p.x=Math.random()*w;}
+        if(p.x<-20)p.x=w+20;
+        if(p.x>w+20)p.x=-20;
+        ctx.save();
+        ctx.globalAlpha=p.opacity;
+        ctx.fillStyle=p.color;
+        ctx.translate(p.x,p.y);
+        if(cfg.shape==='confetti'||cfg.shape==='petal'||cfg.shape==='leaf'||cfg.shape==='christmas'||cfg.shape==='halloween'){
+          ctx.rotate(p.angle);
+        }
+        if(cfg.shape==='circle'||cfg.shape==='bokeh'){
+          ctx.beginPath();
+          ctx.arc(0,0,p.size*(cfg.shape==='bokeh'?0.75:0.5),0,Math.PI*2);
+          ctx.fill();
+        }else if(cfg.shape==='confetti'){
+          ctx.fillRect(-p.size*0.6,-p.size*0.3,p.size*1.2,p.size*0.6);
+        }else if(cfg.shape==='petal'||cfg.shape==='leaf'){
+          ctx.beginPath();
+          ctx.ellipse(0,0,p.size*0.75,p.size*0.42,0,0,Math.PI*2);
+          ctx.fill();
+        }else if((cfg.shape==='christmas'&&p.idx%4===0)||(cfg.shape==='halloween'&&p.idx%3===0)){
+          const s=p.size*0.55;
+          ctx.fillRect(-s,-s,s*2,s*2);
+        }else{
+          ctx.beginPath();
+          ctx.arc(0,0,p.size*0.5,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      _seasonalRaf=requestAnimationFrame(tick);
+    }
+    _seasonalRaf=requestAnimationFrame(tick);
+  }
+
+  function updateStaffNyCountdownPill(){
+    const pill=el('staffNyCountdownPill');
+    if(!pill)return;
+    if(_seasonalNyTimer){clearInterval(_seasonalNyTimer);_seasonalNyTimer=null;}
+    if(!_nyCountdownEnabled){
+      pill.style.display='none';
+      return;
+    }
+    pill.style.display='inline-flex';
+    function renderTick(){
+      const now=new Date();
+      let year=now.getUTCFullYear(),month=now.getUTCMonth()+1,day=now.getUTCDate();
+      try{
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now);
+        year=Number(parts.find(p=>p.type==='year')?.value||year);
+        month=Number(parts.find(p=>p.type==='month')?.value||month);
+        day=Number(parts.find(p=>p.type==='day')?.value||day);
+      }catch(_){}
+      if(month===1&&day===1){
+        pill.textContent='Happy New Year '+year+'!';
+        return;
+      }
+      const targetYear=year+1;
+      const diff=Math.max(0,Math.floor((Date.UTC(targetYear,0,1,0,0,0)-now.getTime())/1000));
+      const d=Math.floor(diff/86400);
+      const h=String(Math.floor((diff%86400)/3600)).padStart(2,'0');
+      const m=String(Math.floor((diff%3600)/60)).padStart(2,'0');
+      const s=String(diff%60).padStart(2,'0');
+      pill.textContent='NY '+targetYear+': '+d+'d '+h+':'+m+':'+s;
+    }
+    renderTick();
+    _seasonalNyTimer=setInterval(renderTick,1000);
+  }
 
   function renderSeasonalSettingsUI(){
+    applyStaffSeasonalOverlay(_seasonalEffect);
+    updateStaffNyCountdownPill();
     const badge=el('seasonalEffectBadge');
     const wrap=el('seasonalEffectButtons');
     const activeOpt=SEASONAL_OPTIONS.find(o=>o.id===_seasonalEffect)||SEASONAL_OPTIONS[1];
