@@ -842,6 +842,7 @@
       <div id="fixturesBar" style="display:none;padding:10px 20px 10px;border-bottom:1px solid var(--border)"></div>
       <div id="fixturesAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
+      <div id="staffSeasonalMessageBar" style="display:none;padding:9px 20px;background:linear-gradient(135deg,#0A1628,#132742);border-bottom:1px solid rgba(212,168,67,0.45);color:#F7D070;font-size:13px;font-weight:700;text-align:center;letter-spacing:.2px"></div>
       <div class="topbar">
         <canvas id="staffSeasonalCanvas" aria-hidden="true" style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;display:none"></canvas>
         <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Menu">
@@ -2921,7 +2922,7 @@
               </div>
               <div id="seasonalEffectButtons" style="display:flex;flex-wrap:wrap;gap:8px"></div>
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:12px">
               <div>
                 <div style="font-weight:600;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px">
                   New Year Countdown Clock
@@ -2929,7 +2930,20 @@
                 </div>
                 <div id="nyCountdownNote" style="font-size:12px;color:var(--text-2);margin-top:3px">Shows a live UK-time countdown to midnight on the Home screen, switching to Happy New Year on 1 Jan.</div>
               </div>
-              <button type="button" class="btn btn-primary" id="nyCountdownToggleBtn" onclick="toggleNewYearCountdown()">Turn On</button>
+              <button type="button" class="btn btn-primary" id="nyCountdownToggleBtn">Turn On</button>
+            </div>
+            <div style="padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
+              <div style="font-weight:600;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                Seasonal Message Banner
+                <span id="seasonalMsgBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.18);color:var(--text-2)">OFF</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-2);margin-bottom:10px">Display a festive greeting banner at the top of the customer app Home screen and the Staff Portal.</div>
+              <div id="seasonalMsgPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input type="text" class="form-input" id="seasonalMsgInput" maxlength="140" placeholder="e.g. Merry Christmas from everyone at The 147!" style="flex:1;min-width:220px">
+                <button type="button" class="btn btn-primary btn-sm" id="seasonalMsgSaveBtn">Save Message</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="seasonalMsgClearBtn">Clear</button>
+              </div>
             </div>
           </div>
           <!-- Data backup — owner only, populated by loadBackupPanel() -->
@@ -4922,8 +4936,17 @@
     {id:'autumn',label:'Autumn Leaves'},
     {id:'halloween',label:'Halloween'},
   ];
+  const SEASONAL_MESSAGE_PRESETS=[
+    {label:'None',value:''},
+    {label:'Merry Christmas',value:'Merry Christmas from everyone at The 147!'},
+    {label:'Happy New Year',value:'Happy New Year from everyone at The 147!'},
+    {label:'Happy Halloween',value:'Happy Halloween from everyone at The 147!'},
+    {label:'Happy Easter',value:'Happy Easter from everyone at The 147!'},
+    {label:'Happy Summer',value:'Enjoy the summer with us at The 147!'},
+  ];
   let _seasonalEffect='winter';
   let _nyCountdownEnabled=false;
+  let _seasonalMessage='';
   let _seasonalRaf=null;
   let _seasonalNyTimer=null;
   let _seasonalParticles=[];
@@ -5064,9 +5087,23 @@
     _seasonalNyTimer=setInterval(renderTick,1000);
   }
 
+  function updateStaffSeasonalMessageBar(){
+    const bar=el('staffSeasonalMessageBar');
+    if(!bar)return;
+    const msg=(_seasonalMessage||'').trim();
+    if(!msg){
+      bar.style.display='none';
+      bar.textContent='';
+      return;
+    }
+    bar.style.display='block';
+    bar.textContent=msg;
+  }
+
   function renderSeasonalSettingsUI(){
     applyStaffSeasonalOverlay(_seasonalEffect);
     updateStaffNyCountdownPill();
+    updateStaffSeasonalMessageBar();
     const badge=el('seasonalEffectBadge');
     const wrap=el('seasonalEffectButtons');
     const activeOpt=SEASONAL_OPTIONS.find(o=>o.id===_seasonalEffect)||SEASONAL_OPTIONS[1];
@@ -5095,6 +5132,30 @@
       nyBtn.textContent=_nyCountdownEnabled?'Turn Off':'Turn On';
       nyBtn.className=_nyCountdownEnabled?'btn btn-secondary':'btn btn-primary';
     }
+    const msgBadge=el('seasonalMsgBadge');
+    const msgPresets=el('seasonalMsgPresets');
+    const msgInput=el('seasonalMsgInput');
+    const cleanMsg=(_seasonalMessage||'').trim();
+    if(msgBadge){
+      msgBadge.textContent=cleanMsg?'LIVE':'OFF';
+      msgBadge.style.background=cleanMsg?'var(--green-light)':'rgba(148,163,184,0.18)';
+      msgBadge.style.color=cleanMsg?'var(--green)':'var(--text-2)';
+    }
+    if(msgInput&&document.activeElement!==msgInput){
+      msgInput.value=cleanMsg;
+    }
+    if(msgPresets){
+      msgPresets.innerHTML=SEASONAL_MESSAGE_PRESETS.map((p,idx)=>{
+        const isActive=p.value===cleanMsg;
+        return '<button type="button" class="btn btn-sm '+(isActive?'btn-primary':'btn-secondary')+'" data-seasonal-msg-idx="'+idx+'">'+esc(p.label)+'</button>';
+      }).join('');
+      msgPresets.querySelectorAll('button[data-seasonal-msg-idx]').forEach(b=>{
+        b.addEventListener('click',()=>{
+          const preset=SEASONAL_MESSAGE_PRESETS[Number(b.getAttribute('data-seasonal-msg-idx'))];
+          if(preset)setSeasonalMessage(preset.value);
+        });
+      });
+    }
   }
   async function loadSeasonalSettings(){
     try{
@@ -5107,8 +5168,24 @@
         _seasonalEffect=d.snowfall_enabled==='false'?'off':'winter';
       }
       _nyCountdownEnabled=d.new_year_countdown_enabled==='true';
+      _seasonalMessage=(d.seasonal_message||'').trim();
       renderSeasonalSettingsUI();
     }catch(_){}
+  }
+  async function setSeasonalMessage(next){
+    const cleaned=String(next||'').trim().slice(0,140);
+    try{
+      const r=await api('/api/settings/seasonal_message',{
+        method:'PUT',
+        body:JSON.stringify({value:cleaned}),
+      });
+      if(!r.ok)throw new Error('Save failed');
+      _seasonalMessage=cleaned;
+      renderSeasonalSettingsUI();
+      toast(cleaned?'Seasonal message updated':'Seasonal message cleared');
+    }catch(e){
+      toast(e.message||'Failed to update seasonal message','error');
+    }
   }
   async function setSeasonalEffect(next){
     try{
@@ -5146,10 +5223,19 @@
   }
   window.setSeasonalEffect=setSeasonalEffect;
   window.toggleNewYearCountdown=toggleNewYearCountdown;
+  window.setSeasonalMessage=setSeasonalMessage;
   const _nyToggleBtnEl=el('nyCountdownToggleBtn');
   if(_nyToggleBtnEl){
     _nyToggleBtnEl.removeAttribute('onclick');
     _nyToggleBtnEl.addEventListener('click',toggleNewYearCountdown);
+  }
+  const _msgSaveBtnEl=el('seasonalMsgSaveBtn');
+  if(_msgSaveBtnEl){
+    _msgSaveBtnEl.addEventListener('click',()=>setSeasonalMessage(el('seasonalMsgInput')?.value||''));
+  }
+  const _msgClearBtnEl=el('seasonalMsgClearBtn');
+  if(_msgClearBtnEl){
+    _msgClearBtnEl.addEventListener('click',()=>setSeasonalMessage(''));
   }
 
   /* ── Data Backup Panel (owner-only, Settings tab) ── */

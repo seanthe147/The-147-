@@ -80,6 +80,54 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+export function SeasonalMessageBanner() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { data: settings } = useQuery<Record<string, string>>({
+    queryKey: ["/api/settings"],
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const message = (settings?.seasonal_message || "").trim();
+  if (!message) return null;
+
+  const effect = (settings?.seasonal_effect || "winter").trim().toLowerCase();
+  const iconName: keyof typeof Ionicons.glyphMap =
+    effect === "christmas"
+      ? "gift"
+      : effect === "winter"
+        ? "snow"
+        : effect === "summer"
+          ? "sunny"
+          : effect === "autumn"
+            ? "leaf"
+            : effect === "halloween"
+              ? "moon"
+              : "sparkles";
+
+  return (
+    <View style={styles.messageWrap} testID="seasonal-message-banner">
+      <LinearGradient
+        colors={
+          colors.scheme === "light"
+            ? [Colors.brand.navy, Colors.brand.blue]
+            : [Colors.brand.navy, Colors.brand.dark]
+        }
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.messageCard}
+      >
+        <View style={styles.messageIconWrap}>
+          <Ionicons name={iconName} size={18} color={Colors.brand.gold} />
+        </View>
+        <Text style={styles.messageText}>{message}</Text>
+      </LinearGradient>
+    </View>
+  );
+}
+
 export function NewYearCountdownCard() {
   const colors = useColors();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -160,6 +208,41 @@ export function NewYearCountdownCard() {
 
 function createStyles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
+    messageWrap: {
+      marginBottom: 14,
+    },
+    messageCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderRadius: Colors.radius.lg,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      borderWidth: 1,
+      borderColor: Colors.brand.gold + "55",
+      shadowColor: colors.cardShadow,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.22,
+      shadowRadius: 10,
+      elevation: 3,
+    },
+    messageIconWrap: {
+      width: 34,
+      height: 34,
+      borderRadius: Colors.radius.full,
+      backgroundColor: Colors.brand.gold + "22",
+      borderWidth: 1,
+      borderColor: Colors.brand.gold + "44",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    messageText: {
+      flex: 1,
+      color: Colors.brand.white,
+      fontSize: 14,
+      lineHeight: 20,
+      fontFamily: "Montserrat_600SemiBold",
+    },
     wrap: {
       marginBottom: 18,
     },
