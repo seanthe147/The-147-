@@ -33,6 +33,7 @@ import type { Event, BannerImage, Offer } from "@workspace/db/schema";
 import { normalizeBannerLinkType, resolveBannerDestination } from "@workspace/db/schema";
 import { openBannerDestination } from "@/lib/banner-navigation";
 import { EnableNotificationsBanner } from "@/components/EnableNotificationsBanner";
+import { NewYearCountdownCard } from "@/components/NewYearCountdownCard";
 import { trackEvent } from "@/lib/analytics";
 import { runNavigationAction } from "@/lib/navigation-action";
 import { AdaptiveGlassSurface } from "@/components/AdaptiveGlassSurface";
@@ -677,6 +678,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={[styles.body, isTablet && { maxWidth: 720, width: "100%", alignSelf: "center" }]}>
+          <NewYearCountdownCard />
           {/* FEATURE_PERSONALISED_HOME: personalised cards rendered above
               quick actions. The hook returns an empty array unless the
               flag is on, the customer is signed in, and there's something

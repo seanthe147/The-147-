@@ -2905,17 +2905,29 @@
           <div class="settings-section" id="seasonalEffectsSection">
             <div class="settings-title">Customer App — Seasonal Effects</div>
             <div class="settings-desc">
-              Turn the animated snowing background on or off across the customer mobile app remotely — no App Store update required once v2.8.17 is installed.
+              Switch the animated seasonal background and New Year countdown clock across the customer mobile app remotely — no App Store update required once v2.8.17 is installed.
+            </div>
+            <div style="padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:12px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+                <div>
+                  <div style="font-weight:600;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px">
+                    Seasonal Background
+                    <span id="seasonalEffectBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--green-light);color:var(--green)">Winter Snow</span>
+                  </div>
+                  <div id="seasonalEffectNote" style="font-size:12px;color:var(--text-2);margin-top:3px">Updates every customer's app automatically within 60 seconds (hidden if Reduce Motion is enabled on their phone).</div>
+                </div>
+              </div>
+              <div id="seasonalEffectButtons" style="display:flex;flex-wrap:wrap;gap:8px"></div>
             </div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px">
               <div>
                 <div style="font-weight:600;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px">
-                  Snowing Background
-                  <span id="snowfallStatusBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--green-light);color:var(--green)">ON</span>
+                  New Year Countdown Clock
+                  <span id="nyCountdownBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(148,163,184,0.18);color:var(--text-2)">OFF</span>
                 </div>
-                <div id="snowfallStatusNote" style="font-size:12px;color:var(--text-2);margin-top:3px">Customers on v2.8.17+ see drifting snow automatically (hidden if Reduce Motion is enabled on their phone).</div>
+                <div id="nyCountdownNote" style="font-size:12px;color:var(--text-2);margin-top:3px">Shows a live UK-time countdown to midnight on the Home screen, switching to Happy New Year on 1 Jan.</div>
               </div>
-              <button type="button" class="btn btn-secondary" id="snowfallToggleBtn" onclick="toggleSnowfallSetting()">Turn Off</button>
+              <button type="button" class="btn btn-primary" id="nyCountdownToggleBtn" onclick="toggleNewYearCountdown()">Turn On</button>
             </div>
           </div>
           <!-- Data backup — owner only, populated by loadBackupPanel() -->
@@ -4469,7 +4481,7 @@
     if(page==='comms'){switchCommsTab('notices');loadNotices();loadPopups();}
     if(page==='staff')loadStaff();
     if(page==='memberships')loadMemberships();
-    if(page==='settings'){loadSnowfallSetting();if(state.role==='owner')loadBackupPanel();}
+    if(page==='settings'){loadSeasonalSettings();if(state.role==='owner')loadBackupPanel();}
     if(page==='loyaltygame')loadGamePanel();
     if(page==='venuerewards')loadVenueRewards();
     if(page==='menu'){switchMenuTab('orders');loadOrders();loadOrderingSchedule();}
@@ -4896,48 +4908,91 @@
     }
   }
 
-  /* ── Seasonal Effects (Settings tab, managers & owners) ── */
-  let _snowfallEnabled=true;
-  function renderSnowfallSettingUI(){
-    const badge=el('snowfallStatusBadge');
-    const btn=el('snowfallToggleBtn');
-    const note=el('snowfallStatusNote');
-    if(!badge||!btn)return;
-    badge.textContent=_snowfallEnabled?'ON':'OFF';
-    badge.style.background=_snowfallEnabled?'var(--green-light)':'var(--surface-2, rgba(148,163,184,0.18))';
-    badge.style.color=_snowfallEnabled?'var(--green)':'var(--text-2)';
-    btn.textContent=_snowfallEnabled?'Turn Off':'Turn On';
-    btn.className=_snowfallEnabled?'btn btn-secondary':'btn btn-primary';
-    if(note){
-      note.textContent=_snowfallEnabled
-        ?'Customers on v2.8.17+ see drifting snow automatically (hidden if Reduce Motion is enabled on their phone).'
-        :'Snowing background is currently hidden for all customers.';
+  /* ── Seasonal Effects & New Year Countdown (Settings tab, managers & owners) ── */
+  const SEASONAL_OPTIONS=[
+    {id:'off',label:'Off'},
+    {id:'winter',label:'Winter Snow'},
+    {id:'christmas',label:'Christmas'},
+    {id:'new_year',label:'New Year'},
+    {id:'spring',label:'Spring Blossom'},
+    {id:'summer',label:'Summer Glow'},
+    {id:'autumn',label:'Autumn Leaves'},
+    {id:'halloween',label:'Halloween'},
+  ];
+  let _seasonalEffect='winter';
+  let _nyCountdownEnabled=false;
+
+  function renderSeasonalSettingsUI(){
+    const badge=el('seasonalEffectBadge');
+    const wrap=el('seasonalEffectButtons');
+    const activeOpt=SEASONAL_OPTIONS.find(o=>o.id===_seasonalEffect)||SEASONAL_OPTIONS[1];
+    if(badge){
+      badge.textContent=activeOpt.label;
+      badge.style.background=_seasonalEffect==='off'?'rgba(148,163,184,0.18)':'var(--green-light)';
+      badge.style.color=_seasonalEffect==='off'?'var(--text-2)':'var(--green)';
+    }
+    if(wrap){
+      wrap.innerHTML=SEASONAL_OPTIONS.map(opt=>{
+        const isActive=opt.id===_seasonalEffect;
+        return '<button type="button" class="btn btn-sm '+(isActive?'btn-primary':'btn-secondary')+'" onclick="setSeasonalEffect(\''+opt.id+'\')">'+esc(opt.label)+'</button>';
+      }).join('');
+    }
+    const nyBadge=el('nyCountdownBadge');
+    const nyBtn=el('nyCountdownToggleBtn');
+    if(nyBadge){
+      nyBadge.textContent=_nyCountdownEnabled?'ON':'OFF';
+      nyBadge.style.background=_nyCountdownEnabled?'var(--green-light)':'rgba(148,163,184,0.18)';
+      nyBadge.style.color=_nyCountdownEnabled?'var(--green)':'var(--text-2)';
+    }
+    if(nyBtn){
+      nyBtn.textContent=_nyCountdownEnabled?'Turn Off':'Turn On';
+      nyBtn.className=_nyCountdownEnabled?'btn btn-secondary':'btn btn-primary';
     }
   }
-  async function loadSnowfallSetting(){
+  async function loadSeasonalSettings(){
     try{
-      const r=await fetch('/api/settings/snowfall_enabled',{credentials:'same-origin'});
+      const r=await fetch('/api/settings',{credentials:'same-origin'});
       if(!r.ok)return;
       const d=await r.json();
-      _snowfallEnabled=d.value!=='false';
-      renderSnowfallSettingUI();
+      if(d.seasonal_effect&&SEASONAL_OPTIONS.some(o=>o.id===d.seasonal_effect)){
+        _seasonalEffect=d.seasonal_effect;
+      }else{
+        _seasonalEffect=d.snowfall_enabled==='false'?'off':'winter';
+      }
+      _nyCountdownEnabled=d.new_year_countdown_enabled==='true';
+      renderSeasonalSettingsUI();
     }catch(_){}
   }
-  async function toggleSnowfallSetting(){
-    const btn=el('snowfallToggleBtn');
-    const next=!_snowfallEnabled;
+  async function setSeasonalEffect(next){
+    try{
+      const r=await api('/api/settings/seasonal_effect',{
+        method:'PUT',
+        body:JSON.stringify({value:next}),
+      });
+      if(!r.ok)throw new Error('Save failed');
+      _seasonalEffect=next;
+      renderSeasonalSettingsUI();
+      const opt=SEASONAL_OPTIONS.find(o=>o.id===next);
+      toast('Seasonal background set to '+(opt?opt.label:next));
+    }catch(e){
+      toast(e.message||'Failed to update seasonal background','error');
+    }
+  }
+  async function toggleNewYearCountdown(){
+    const btn=el('nyCountdownToggleBtn');
+    const next=!_nyCountdownEnabled;
     if(btn)btn.disabled=true;
     try{
-      const r=await api('/api/settings/snowfall_enabled',{
+      const r=await api('/api/settings/new_year_countdown_enabled',{
         method:'PUT',
         body:JSON.stringify({value:next?'true':'false'}),
       });
       if(!r.ok)throw new Error('Save failed');
-      _snowfallEnabled=next;
-      renderSnowfallSettingUI();
-      toast(next?'Snowing background turned ON':'Snowing background turned OFF');
+      _nyCountdownEnabled=next;
+      renderSeasonalSettingsUI();
+      toast(next?'New Year countdown turned ON':'New Year countdown turned OFF');
     }catch(e){
-      toast(e.message||'Failed to update snowfall setting','error');
+      toast(e.message||'Failed to update New Year countdown','error');
     }finally{
       if(btn)btn.disabled=false;
     }
