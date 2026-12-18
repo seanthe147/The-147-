@@ -4934,8 +4934,11 @@
     if(wrap){
       wrap.innerHTML=SEASONAL_OPTIONS.map(opt=>{
         const isActive=opt.id===_seasonalEffect;
-        return '<button type="button" class="btn btn-sm '+(isActive?'btn-primary':'btn-secondary')+'" onclick="setSeasonalEffect(\''+opt.id+'\')">'+esc(opt.label)+'</button>';
+        return '<button type="button" class="btn btn-sm '+(isActive?'btn-primary':'btn-secondary')+'" data-seasonal-id="'+opt.id+'">'+esc(opt.label)+'</button>';
       }).join('');
+      wrap.querySelectorAll('button[data-seasonal-id]').forEach(b=>{
+        b.addEventListener('click',()=>setSeasonalEffect(b.getAttribute('data-seasonal-id')));
+      });
     }
     const nyBadge=el('nyCountdownBadge');
     const nyBtn=el('nyCountdownToggleBtn');
@@ -4996,6 +4999,13 @@
     }finally{
       if(btn)btn.disabled=false;
     }
+  }
+  window.setSeasonalEffect=setSeasonalEffect;
+  window.toggleNewYearCountdown=toggleNewYearCountdown;
+  const _nyToggleBtnEl=el('nyCountdownToggleBtn');
+  if(_nyToggleBtnEl){
+    _nyToggleBtnEl.removeAttribute('onclick');
+    _nyToggleBtnEl.addEventListener('click',toggleNewYearCountdown);
   }
 
   /* ── Data Backup Panel (owner-only, Settings tab) ── */
